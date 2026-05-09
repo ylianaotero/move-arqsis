@@ -141,3 +141,7 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Spec Kit / tooling local (no versionar)
+_spec-kit-upstream/
+.venv-specify/

@@ -32,8 +32,6 @@ Aceptado
 2. Se cumple el experimento que pide el R10. Se favorece la modificabilidad.
 3. Separacion de responsabilidades. Se gana modularidad.
 
-pruebas unitarias por filtro y por estrategia; ADR y diagramas alineados a la vista pipe-and-filter; cumplimiento explícito del experimento R10.
-
 **Negativas:** 
 1. Latencia acumulada por etapas. Mas etapas implican mas trabajo secuencial. 
 2. Se complejiza el flujo. Hay mas diseno de interfaces entre etapas, y hay que definir el orden de los pasos e implementar manejo de errores en todo el pipeline.
