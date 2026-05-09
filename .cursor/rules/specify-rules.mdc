@@ -1,9 +1,0 @@
----
-alwaysApply: true
----
-
-<!-- SPECKIT START -->
-For MOVE (Obligatorio ORT): read `AGENTS.md` at repo root, `.specify/memory/constitution.md`,
-and `docs/adrs/` for architecture decisions. For Spec Kit phases, use the active feature plan under
-`specs/*/plan.md` when present, alongside `specs/*/spec.md`.
-<!-- SPECKIT END -->

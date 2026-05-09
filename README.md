@@ -1,6 +1,6 @@
 # MOVE — Obligatorio Arquitectura de Software
 
-Monorepo del sistema MOVE (curso ORT). workspaces npm: `packages/*`, `modules/*`.
+Monorepo del sistema MOVE (curso ORT). Workspaces npm: `packages/*`, `modules/*`.
 
 ## Comandos
 
@@ -10,18 +10,12 @@ npm run build
 npm run typecheck
 ```
 
-## Documentación de arquitectura
+## Documentación
 
 - **ADRs**: [`docs/adrs/`](docs/adrs/)
-- **Guía para agentes de IA / Cursor**: [`AGENTS.md`](AGENTS.md) (inventario de artefactos § 1.7 del obligatorio)
-- **Constitución Spec Kit**: [`.specify/memory/constitution.md`](.specify/memory/constitution.md)
-- **Especificaciones de features**: [`specs/`](specs/) (se poblará con el flujo `/speckit-*`)
-
-## Spec Kit (Specify)
-
-El proyecto usa [GitHub Spec Kit](https://github.com/github/spec-kit): skills en `.cursor/skills/speckit-*` (invocación tipo `/speckit-specify`, `/speckit-plan`, …). Detalle en [`AGENTS.md`](AGENTS.md).
+- **Guía para agentes de IA (Cursor, Gemini, etc.) y principios del proyecto**: [`AGENTS.md`](AGENTS.md) (§ 1.7 obligatorio; los que usen Gemini deben cargar este archivo en el contexto del asistente)
 
 ## Referencias obligatorio
 
 - Enunciado y RNFs: material oficial del curso (**Obligatorio MOVE**).
-- Uso de IAG y agentes: revisar § 1.7 y políticas de IAG del obligatorio; los artefactos para instruir agentes están listados en [`AGENTS.md`](AGENTS.md).
+- Uso de IAG y agentes: § 1.7 y políticas de IAG del obligatorio; artefactos listados en [`AGENTS.md`](AGENTS.md).

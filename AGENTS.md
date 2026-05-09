@@ -1,6 +1,11 @@
-# Guía para agentes de código — proyecto MOVE
+# Guía para agentes — proyecto MOVE
 
-Este archivo cumple un doble rol: orientar a **Cursor (y herramientas similares)** y documentar ante la letra del obligatorio los **mecanismos usados para instruir agentes** (§ 1.7 — uso de agentes de desarrollo).
+Este archivo cumple un doble rol: orientar a los **asistentes de código** que usa el equipo (**Cursor**, **Gemini**, u otros) y documentar ante la letra del obligatorio los **mecanismos usados para instruir agentes** (§ 1.7 — uso de agentes de desarrollo).
+
+### Cursor y Gemini
+
+- **Cursor**: además de este archivo, aplica la regla persistente [`.cursor/rules/move-project.mdc`](.cursor/rules/move-project.mdc) (`alwaysApply`).
+- **Gemini** (IDE, CLI o web): incluir **`AGENTS.md`** y, cuando el cambio sea arquitectónico, los **ADR** pertinentes en el contexto (@ archivo, adjuntos o instrucciones equivalentes), porque Gemini no lee `.cursor/rules/` solo por estar en el repo.
 
 ## Qué es el proyecto
 
@@ -15,59 +20,62 @@ Sistema **MOVE** para el obligatorio de la materia Arquitectura de Software en O
 
 - Monorepo **npm workspaces** (`package.json` raíz).
 
-## Arquitectura y decisiones
+## Principios de gobierno (constitución del proyecto)
 
-- **ADRs** en [`docs/adrs/`](docs/adrs/): fuente de verdad para decisiones significativas. Antes de cambiar límites entre módulos o patrones globales, leer el ADR relevante.
-- Referencia teórica del curso: **SAP 4e** (*Software Architecture in Practice*).
-- **Constitución Spec Kit** (principios de gobierno del proceso spec-driven): [`.specify/memory/constitution.md`](.specify/memory/constitution.md).
+### I. Decisiones arquitectónicas explícitas
 
-## GitHub Spec Kit (Specify)
+Toda decisión que afecte límites entre módulos, estilos arquitectónicos, tácticas relevantes para RNFs o alternativas descartadas debe quedar registrada en un **ADR** bajo `docs/adrs/`, alineada con el marco de referencia del curso (**SAP 4e**, *Software Architecture in Practice*) cuando corresponda. Los ADRs los define el equipo, no la IAG. La IAG debe **consultar siempre los ADRs existentes** al sugerir algo, para no ir en contra de los acuerdos y decisiones que el equipo tomó.
 
-El repo está inicializado con **Spec Kit** y la integración **Cursor**:
+### II. Organización service-based
 
-| Artefacto | Ubicación |
-|-----------|-----------|
-| Constitución | `.specify/memory/constitution.md` |
-| Plantillas (spec / plan / tasks) | `.specify/templates/` |
-| Scripts bash (features, prereqs, etc.) | `.specify/scripts/bash/` |
-| Skills Cursor (`/speckit-*`) | `.cursor/skills/speckit-*/SKILL.md` |
-| Reglas Cursor (contexto Spec Kit) | `.cursor/rules/specify-rules.mdc` |
+El código se organiza según la **arquitectura orientada a servicios** acordada en los ADRs (p. ej. `api`, `bookings`, `catalog`, `transfers`, `telemetry`, `payments` como unidades lógicas). Los paquetes compartidos viven en `packages/` (p. ej. `@move/filters`). No se introduce granularidad tipo microservicio.
 
-Flujo habitual para una feature nueva: **`/speckit-constitution`** (si hay que ajustar principios) → **`/speckit-specify`** → **`/speckit-plan`** → **`/speckit-tasks`** → **`/speckit-implement`**. Opcionales: **`/speckit-clarify`**, **`/speckit-analyze`**, **`/speckit-checklist`**.
+### III. Requisitos no funcionales conscientes
 
-Las especificaciones por feature suelen vivir bajo `specs/<número>-<nombre>/` una vez creadas con los scripts o skills (no commitear borradores incompletos como si fueran definitivos sin revisión humana).
+Los requisitos no funcionales de la letra (tiempos de respuesta, disponibilidad, etc.) que el equipo considere fundamentales para el diseño (*architecturally significant requirements*) deben quedar plasmados en **ADRs u otra documentación del equipo**. La IAG **no** puede decidir sola qué atributo de calidad o RNF es más relevante ni priorizar por ejemplo la performance por iniciativa propia: esas son decisiones del equipo según su criterio y lo aprendido en el curso.
 
-### CLI `specify` (opcional)
+### IV. Simplicidad y evolución
 
-Para re-inicializar o actualizar scaffolding en otro entorno, usar la guía oficial: [github/spec-kit](https://github.com/github/spec-kit). Ejemplo con entorno virtual:
+No se agregan implementaciones complejas “porque sí”. Si una solución simple es buena solución, no se suman patrones complejos sin justificación.
 
-```bash
-python3 -m venv .venv-specify
-source .venv-specify/bin/activate
-pip install git+https://github.com/github/spec-kit.git
-specify init --here --integration cursor-agent --force --no-git
-```
+### V. Calidad de código y revisionabilidad
 
-(No versionar `.venv-specify` ni clones temporales del repo spec-kit.)
+El código debe estar en **TypeScript** y seguir buenas prácticas de **Node.js**.
 
-## Reglas para el agente
+## Arquitectura y referencias
 
-1. **No inventar requisitos**: atarse a ADRs y specs del repo.
+- **ADRs**: [`docs/adrs/`](docs/adrs/) — fuente de verdad para decisiones significativas.
+- **Referencia teórica**: **SAP 4e** (*Software Architecture in Practice*).
+
+## Uso de IAG y agentes de desarrollo
+
+- El contenido generado por IA debe ser **revisado y aprobado** por el equipo.
+- Los artefactos que instruyen agentes son este **`AGENTS.md`** (válido para **todo el equipo**, cualquier herramienta) y las reglas bajo **`.cursor/rules/`** (solo Cursor). Deben mantenerse **coherentes con los ADRs** y citarse en la documentación de entrega según la letra.
+- Las capacidades mayores pueden documentarse donde acuerde el equipo (**ADRs**, `docs/`, etc.).
+
+**Contexto de uso de IAG** (pautas generales del obligatorio): borrador de código, exploración de diseño, refactor asistido, revisión de consistencia con ADRs; siempre con **revisión humana** antes de considerar entregable. Lo que llegue a la rama principal de trabajo debe haber sido desarrollado por el equipo o, si hubo ayuda de IAG, **revisado y aprobado** por el equipo.
+
+## Gobierno de este documento
+
+- Estos principios predominan sobre prácticas no escritas.
+- En conflicto entre código y un **ADR vigente**, se corrige el código **o** se actualiza el ADR con justificación. En el historial de Git de `docs/adrs/` queda la evolución de esas decisiones.
+
+## Reglas operativas para el agente
+
+1. **No inventar requisitos**: atarse a la letra del obligatorio, a los ADRs y a la documentación existente en el repo.
 2. **Cambios mínimos**: evitar refactors masivos no pedidos.
 3. **Coherencia**: naming y estructura alineados al código existente.
 4. **Seguridad**: no commitear secretos; respetar `.gitignore` para `.env`.
 
-## Agentes y herramientas (referencia para documentación de curso)
+## Herramientas del equipo (referencia § 1.7)
 
-Actualizar esta lista si el equipo incorpora más herramientas:
-
-| Herramienta | Uso típico |
+| Herramienta | Rol típico |
 |-------------|------------|
-| Cursor Agent | Implementación, refactors, documentación |
-| GitHub Spec Kit | Especificación dirigida por specs (`/speckit-*`) |
+| Cursor | IDE + agente; usa `AGENTS.md` + `.cursor/rules/move-project.mdc` |
+| Gemini | Asistente en IDE, CLI o web; usar `AGENTS.md` (+ ADRs en contexto manualmente) |
 
-**Contexto de uso de IAG** (según pautas generales del obligatorio): borrador de código, exploración de diseño, refactor asistido, revisión de consistencia con ADRs; siempre con **revisión humana** antes de considerar entregable. Todo lo que llegue a develop debe haber sido desarrollado completamente por el equipo o, si fue hecho con ayuda de la IAG, debe haber sido revisado y aprobado.
+Actualizar la tabla si incorporan otro proveedor.
 
-## Referencia rápida obligatorio — § 1.7
+## Referencia obligatorio — § 1.7
 
-El repositorio debe incluir los artefactos para instruir agentes y deben estar **referenciados en la documentación**. Este `AGENTS.md` es el índice principal; además: `.cursor/rules/specify-rules.mdc`, skills bajo `.cursor/skills/`, y `.specify/` para Spec Kit.
+El repositorio debe incluir los artefactos utilizados para instruir agentes y deben estar **referenciados en la documentación de entrega**. Índice principal compartido: **`AGENTS.md`**. Quienes usen **Cursor** también cuentan con **`.cursor/rules/`**. Quienes usen **Gemini** deben **añadir explícitamente** este archivo (y los ADRs que apliquen) al contexto de cada sesión relevante.
