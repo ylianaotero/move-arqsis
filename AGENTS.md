@@ -71,7 +71,7 @@ El código debe estar en **TypeScript** y seguir buenas prácticas de **Node.js*
 
 | Herramienta | Rol típico |
 |-------------|------------|
-| Cursor | IDE + agente; usa `AGENTS.md` + `.cursor/rules/move-project.mdc` |
+| Cursor | IDE + agente; usa `AGENTS.md` + `.cursor/rules/move-project.mdc`; creación de todos los tests unitarios. |
 | Gemini | Asistente en IDE, CLI o web; usar `AGENTS.md` (+ ADRs en contexto manualmente) |
 
 Actualizar la tabla si incorporan otro proveedor.
