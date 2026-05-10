@@ -1,10 +1,14 @@
+import type { ClassificationResult } from './ClassificationResult';
+
 /**
- * Dato que atraviesa el pipeline de preprocesamiento de texto antes de una estrategia de clasificación.
+ * Dato que atraviesa el pipeline 
  */
 export interface TextProcessingData {
     readonly description: string;
     normalizedText?: string;
     tokens?: string[];
+    /** Presente tras el ultimo filtro cuando el pipeline incluye una {@link ClassificationStrategy}. */
+    classification?: ClassificationResult;
 }
 
 /**
