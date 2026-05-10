@@ -141,3 +141,7 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Herramientas locales opcionales (clones / venvs de experimentación)
+_spec-kit-upstream/
+.venv-specify/
