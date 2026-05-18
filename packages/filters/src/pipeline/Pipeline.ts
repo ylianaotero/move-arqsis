@@ -2,7 +2,9 @@ import { EventEmitter } from 'events';
 
 import type { IQueue } from '../queues/IQueue';
 
-export type FilterFunction<T> = (input: T) => T;
+export type SyncFilterFunction<T> = (input: T) => T;
+
+export type FilterFunction<T> = SyncFilterFunction<T> | ((input: T) => Promise<T>);
 
 export class Pipeline<T> extends EventEmitter {
     private readonly filters: FilterFunction<T>[];
@@ -23,7 +25,7 @@ export class Pipeline<T> extends EventEmitter {
 
             filterQueue.process(async (data: T) => {
                 try {
-                    const filteredData = filter(data);
+                    const filteredData = await filter(data);
                     this.enqueueNextFilter(index, filteredData);
                 } catch (err) {
                     this.emit('errorInFilter', err, data);

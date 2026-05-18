@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { KeywordHeuristicStrategy } from './KeywordHeuristicStrategy';
-import { createTextProcessingData } from '../../types/TextProcessingData';
-import { normalizeDescription } from '../../filters/preprocess';
+import { KeywordHeuristicStrategy } from '../../../../src/classification/strategies/KeywordHeuristicStrategy';
+import { normalizeDescription } from '../../../../src/filters/preprocess';
+import { createTextProcessingData } from '../../../../src/types/TextProcessingData';
 
 describe('KeywordHeuristicStrategy', () => {
     it('suma apariciones por categoría y elige la de mayor puntaje', () => {

@@ -1,10 +1,10 @@
-import type { FilterFunction } from '../pipeline/Pipeline';
+import type { SyncFilterFunction } from '../pipeline/Pipeline';
 import type { TextProcessingData } from '../types/TextProcessingData';
 
 /**
  * Normaliza el texto: trim, quita espacios en blanco y lo convierte a minusculas.
  */
-export const normalizeDescription: FilterFunction<TextProcessingData> = (ctx) => {
+export const normalizeDescription: SyncFilterFunction<TextProcessingData> = (ctx) => {
     const normalizedText = ctx.description.trim().replace(/\s+/g, ' ').toLowerCase();
     return { ...ctx, normalizedText };
 };
@@ -12,7 +12,7 @@ export const normalizeDescription: FilterFunction<TextProcessingData> = (ctx) =>
 /**
  * Parte el texto normalizado en tokens por espacios. Si no hay contenido, devuelve una lista vacia.
  */
-export const tokenizeDescription: FilterFunction<TextProcessingData> = (ctx) => {
+export const tokenizeDescription: SyncFilterFunction<TextProcessingData> = (ctx) => {
     let normalizedForSplit = ctx.normalizedText; 
 
     // por si se llega a correr este filtro sin haber pasado por el filtro de normalizacion

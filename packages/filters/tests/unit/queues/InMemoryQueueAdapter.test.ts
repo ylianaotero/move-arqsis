@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { InMemoryQueueAdapter } from './InMemoryQueueAdapter';
+import { InMemoryQueueAdapter } from '../../../src/queues/InMemoryQueueAdapter';
 
 describe('InMemoryQueueAdapter', () => {
     it('lanza si add se llama antes de process', async () => {
