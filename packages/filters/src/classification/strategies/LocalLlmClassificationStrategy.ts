@@ -1,0 +1,45 @@
+import type { ClassificationStrategy } from '../ClassificationStrategy';
+import type { LlmProvider } from '../llm/LlmProvider';
+import { buildClassificationPrompt } from '../llm/buildClassificationPrompt';
+import { parseCategoryFromLlmResponse } from '../llm/parseCategoryFromLlmResponse';
+import type { ClassificationResult } from '../../types/ClassificationResult';
+import type { TextProcessingData } from '../../types/TextProcessingData';
+
+/** Categoría MOVE expuesta al LLM en el prompt de clasificación. */
+export type LlmCategory = {
+    categoryId: string;
+    label: string;
+};
+
+/**
+ * Clasificación con IA generativa local. El LLM elige un categoryId del catálogo MOVE
+ * a partir de un prompt construido con la descripción preprocesada.
+ */
+export class LocalLlmClassificationStrategy implements ClassificationStrategy {
+    readonly id: string;
+    private readonly allowedCategoryIds: string[];
+
+    constructor(
+        private readonly categories: LlmCategory[],
+        private readonly llmProvider: LlmProvider,
+        id = 'local-llm'
+    ) {
+        this.id = id;
+        this.allowedCategoryIds = categories.map((c) => c.categoryId);
+    }
+
+    async classify(data: TextProcessingData): Promise<ClassificationResult> {
+        const description = data.normalizedText ?? data.description.trim();
+
+        if (description.length === 0 || this.categories.length === 0) {
+            return { categoryId: null, strategyId: this.id };
+        }
+
+        const prompt = buildClassificationPrompt(description, this.categories);
+        const raw = await this.llmProvider.complete(prompt);
+
+        const categoryId = parseCategoryFromLlmResponse(raw, this.allowedCategoryIds);
+
+        return { categoryId, strategyId: this.id };
+    }
+}

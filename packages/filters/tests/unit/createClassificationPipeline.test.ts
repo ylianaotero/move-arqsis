@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
     createClassificationPipeline,
     KeywordHeuristicStrategy,
+    LocalLlmClassificationStrategy,
     SemanticSearchStrategy,
 } from '../../src/index';
+import { createStubLlmProvider } from '../doubles/stubLlmProvider';
 import { createTextProcessingData, type TextProcessingData } from '../../src/types/TextProcessingData';
 import { createStubEmbeddingProvider } from '../doubles/stubEmbeddingProvider';
 
@@ -58,5 +60,28 @@ describe('createClassificationPipeline', () => {
 
         expect(result.classification?.categoryId).toBe('fragil');
         expect(result.classification?.strategyId).toBe('semantic-search');
+    });
+
+    it('emite finalOutput con estrategia de LLM local', async () => {
+        const strategy = new LocalLlmClassificationStrategy(
+            [
+                { categoryId: 'fragil', label: 'vidrio, cristal, frágil' },
+                { categoryId: 'pesado', label: 'piano, instrumento pesado' },
+            ],
+            createStubLlmProvider('fragil')
+        );
+
+        const pipeline = createClassificationPipeline(strategy);
+
+        const outputPromise = new Promise<TextProcessingData>((resolve, reject) => {
+            pipeline.once('finalOutput', resolve);
+            pipeline.once('errorInFilter', reject);
+        });
+
+        await pipeline.processInput(createTextProcessingData('envío de vidrio templado'));
+        const result = await outputPromise;
+
+        expect(result.classification?.categoryId).toBe('fragil');
+        expect(result.classification?.strategyId).toBe('local-llm');
     });
 });

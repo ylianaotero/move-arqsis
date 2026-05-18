@@ -21,6 +21,13 @@ export type { SemanticCategory, SemanticSearchOptions } from './classification/s
 export type { EmbeddingProvider } from './classification/embeddings/EmbeddingProvider';
 export { TransformersEmbeddingProvider } from './classification/embeddings/TransformersEmbeddingProvider';
 export { cosineSimilarity } from './classification/embeddings/cosineSimilarity';
+export { LocalLlmClassificationStrategy } from './classification/strategies/LocalLlmClassificationStrategy';
+export type { LlmCategory } from './classification/strategies/LocalLlmClassificationStrategy';
+export type { LlmProvider } from './classification/llm/LlmProvider';
+export { OllamaLlmProvider } from './classification/llm/OllamaLlmProvider';
+export type { OllamaLlmProviderConfig } from './classification/llm/OllamaLlmProvider';
+export { buildClassificationPrompt } from './classification/llm/buildClassificationPrompt';
+export { parseCategoryFromLlmResponse } from './classification/llm/parseCategoryFromLlmResponse';
 export { normalizeDescription, tokenizeDescription } from './filters/preprocess';
 export { createClassificationFilter } from './filters/classify';
 
