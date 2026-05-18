@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { SemanticSearchStrategy } from './SemanticSearchStrategy';
-import { createTextProcessingData } from '../../types/TextProcessingData';
-import { normalizeDescription } from '../../filters/preprocess';
-import { createStubEmbeddingProvider } from '../../test/doubles/stubEmbeddingProvider';
+import { SemanticSearchStrategy } from '../../../../src/classification/strategies/SemanticSearchStrategy';
+import { normalizeDescription } from '../../../../src/filters/preprocess';
+import { createTextProcessingData } from '../../../../src/types/TextProcessingData';
+import { createStubEmbeddingProvider } from '../../../doubles/stubEmbeddingProvider';
 
 const embeddingProvider = createStubEmbeddingProvider([
     { contains: 'electron', vector: [1, 0, 0] },

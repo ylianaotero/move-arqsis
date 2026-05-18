@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { normalizeDescription, tokenizeDescription } from './preprocess';
-import { createTextProcessingData } from '../types/TextProcessingData';
+import { normalizeDescription, tokenizeDescription } from '../../../src/filters/preprocess';
+import { createTextProcessingData } from '../../../src/types/TextProcessingData';
 
 describe('normalizeDescription', () => {
     it('recorta y convierte a minusculas', () => {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { normalizeDescription, tokenizeDescription } from '../filters/preprocess';
-import { InMemoryQueueAdapter } from '../queues/InMemoryQueueAdapter';
-import { createTextProcessingData, type TextProcessingData } from '../types/TextProcessingData';
-import { Pipeline } from './Pipeline';
+import { normalizeDescription, tokenizeDescription } from '../../../src/filters/preprocess';
+import { Pipeline } from '../../../src/pipeline/Pipeline';
+import { InMemoryQueueAdapter } from '../../../src/queues/InMemoryQueueAdapter';
+import { createTextProcessingData, type TextProcessingData } from '../../../src/types/TextProcessingData';
 
 function memoryQueueFactory(): (name: string) => InMemoryQueueAdapter<TextProcessingData> {
     return (name: string) => new InMemoryQueueAdapter<TextProcessingData>(name);

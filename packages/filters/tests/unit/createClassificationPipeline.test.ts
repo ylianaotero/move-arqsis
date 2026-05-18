@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { createClassificationPipeline, KeywordHeuristicStrategy, SemanticSearchStrategy } from './index';
-import { createTextProcessingData, type TextProcessingData } from './types/TextProcessingData';
-import { createStubEmbeddingProvider } from './test/doubles/stubEmbeddingProvider';
+import {
+    createClassificationPipeline,
+    KeywordHeuristicStrategy,
+    SemanticSearchStrategy,
+} from '../../src/index';
+import { createTextProcessingData, type TextProcessingData } from '../../src/types/TextProcessingData';
+import { createStubEmbeddingProvider } from '../doubles/stubEmbeddingProvider';
 
 describe('createClassificationPipeline', () => {
     it('emite finalOutput con classification tras preprocess', async () => {

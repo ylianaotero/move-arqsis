@@ -1,4 +1,4 @@
-import type { EmbeddingProvider } from '../../classification/embeddings/EmbeddingProvider';
+import type { EmbeddingProvider } from '../../src/classification/embeddings/EmbeddingProvider';
 
 export type StubEmbeddingRule = {
     /** Si el texto contiene esta subcadena suma el vector indicado. */

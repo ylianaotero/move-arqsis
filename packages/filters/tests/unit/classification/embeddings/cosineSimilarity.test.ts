@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cosineSimilarity } from './cosineSimilarity';
+import { cosineSimilarity } from '../../../../src/classification/embeddings/cosineSimilarity';
 
 describe('cosineSimilarity', () => {
     it('devuelve 1 para vectores idénticos normalizados', () => {
