@@ -11,7 +11,7 @@ export { Pipeline } from './pipeline/Pipeline';
 export type { IQueue } from './queues/IQueue';
 export { InMemoryQueueAdapter } from './queues/InMemoryQueueAdapter';
 export type { TextProcessingData as ProcessingContext } from './types/TextProcessingData';
-export { createTextProcessingData as initialContext } from './types/TextProcessingData';
+export { createTextProcessingData, createTextProcessingData as initialContext } from './types/TextProcessingData';
 export type { ClassificationResult } from './types/ClassificationResult';
 export type { ClassificationStrategy } from './classification/ClassificationStrategy';
 export { KeywordHeuristicStrategy } from './classification/strategies/KeywordHeuristicStrategy';
