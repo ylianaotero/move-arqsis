@@ -7,7 +7,7 @@ import { createTextProcessingData } from '../types/TextProcessingData';
 import { normalizeDescription, tokenizeDescription } from './preprocess';
 
 describe('createClassificationFilter', () => {
-    it('adjunta classification al contexto', () => {
+    it('adjunta classification al contexto', async () => {
         const strategy: ClassificationStrategy = {
             id: 'stub',
             classify(): ClassificationResult {
@@ -20,7 +20,7 @@ describe('createClassificationFilter', () => {
         ctx = normalizeDescription(ctx);
         ctx = tokenizeDescription(ctx);
 
-        const out = filter(ctx);
+        const out = await filter(ctx);
 
         expect(out.classification).toEqual({ categoryId: 'cat-1', strategyId: 'stub' });
         expect(out.tokens).toEqual(['hola']);

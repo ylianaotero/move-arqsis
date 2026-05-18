@@ -6,7 +6,7 @@ import { Pipeline } from './pipeline/Pipeline';
 import type { ClassificationStrategy } from './classification/ClassificationStrategy';
 import { createTextProcessingData, type TextProcessingData } from './types/TextProcessingData';
 
-export type { FilterFunction } from './pipeline/Pipeline';
+export type { FilterFunction, SyncFilterFunction } from './pipeline/Pipeline';
 export { Pipeline } from './pipeline/Pipeline';
 export type { IQueue } from './queues/IQueue';
 export { InMemoryQueueAdapter } from './queues/InMemoryQueueAdapter';
@@ -16,6 +16,11 @@ export type { ClassificationResult } from './types/ClassificationResult';
 export type { ClassificationStrategy } from './classification/ClassificationStrategy';
 export { KeywordHeuristicStrategy } from './classification/strategies/KeywordHeuristicStrategy';
 export type { KeywordRule } from './classification/strategies/KeywordHeuristicStrategy';
+export { SemanticSearchStrategy } from './classification/strategies/SemanticSearchStrategy';
+export type { SemanticCategory, SemanticSearchOptions } from './classification/strategies/SemanticSearchStrategy';
+export type { EmbeddingProvider } from './classification/embeddings/EmbeddingProvider';
+export { TransformersEmbeddingProvider } from './classification/embeddings/TransformersEmbeddingProvider';
+export { cosineSimilarity } from './classification/embeddings/cosineSimilarity';
 export { normalizeDescription, tokenizeDescription } from './filters/preprocess';
 export { createClassificationFilter } from './filters/classify';
 

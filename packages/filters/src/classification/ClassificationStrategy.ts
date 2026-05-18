@@ -10,5 +10,5 @@ export interface ClassificationStrategy {
     /**
      * Clasifica a partir del texto ya normalizado y tokenizado.
      */
-    classify(data: TextProcessingData): ClassificationResult;
+    classify(data: TextProcessingData): ClassificationResult | Promise<ClassificationResult>;
 }
