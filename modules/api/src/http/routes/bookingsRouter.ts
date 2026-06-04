@@ -3,6 +3,7 @@ import { Router, type Request, type Response } from 'express';
 
 import type { BookingsModule } from '../../bootstrap/bookingsModule';
 import { asyncHandler } from '../asyncHandler';
+import { methodNotAllowed } from '../methodNotAllowed';
 
 interface IndividualBookingGoodRequestBody {
     description?: unknown;
@@ -13,8 +14,9 @@ interface IndividualBookingGoodRequestBody {
 type CategoryNameResolver = (categoryId: string | null) => string | null;
 
 /**
- * Routes owned by the bookings module. Each module exposes its own router so `router.ts` only
- * wires them together and adding endpoints does not bloat the app/server setup.
+ * Routes owned by the bookings module. Bookings are exposed as a collection resource at `/bookings`.
+ * The customer role is discriminated by the optional `companyId`: when absent the booking belongs to
+ * an individual customer (F4.1); when present it belongs to a company customer (F4.2).
  */
 export function createBookingsRouter(bookings: BookingsModule): Router {
     const router = Router();
@@ -23,9 +25,17 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
         categoryId === null ? null : categoryNameById.get(categoryId) ?? null;
 
     router
-        .route('/individual')
+        .route('/')
         .post(
             asyncHandler(async (req: Request, res: Response) => {
+                const companyId = parseOptionalCompanyId(req.body);
+                if (companyId !== undefined) {
+                    // F4.2 (company customer booking) is not implemented yet.
+                    throw new BookingValidationError([
+                        'Company bookings (companyId) are not supported yet.',
+                    ]);
+                }
+
                 const booking = await bookings.createIndividualBooking.execute(
                     parseCreateIndividualBooking(req.body)
                 );
@@ -33,11 +43,22 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
             })
         )
         .all((_req: Request, res: Response) => {
-            res.setHeader('Allow', 'POST');
-            res.status(405).json({ error: 'Method not allowed' });
+            methodNotAllowed(res, ['POST']);
         });
 
     return router;
+}
+
+function parseOptionalCompanyId(rawBody: unknown): string | undefined {
+    const body = (rawBody ?? {}) as Record<string, unknown>;
+    const value = body.companyId;
+    if (value === undefined || value === null) {
+        return undefined;
+    }
+    if (typeof value !== 'string' || !value.trim()) {
+        throw new BookingValidationError(['companyId must be a non-empty string when provided.']);
+    }
+    return value.trim();
 }
 
 function parseCreateIndividualBooking(rawBody: unknown): {

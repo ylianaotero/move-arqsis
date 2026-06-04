@@ -5,6 +5,7 @@ import type { MoveCategory } from '@move/shared/domain';
 
 import { createApiServer } from '../../src/http/createApiServer';
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
+import { createCatalogModule } from '../../src/bootstrap/catalogModule';
 
 const CATEGORIES: MoveCategory[] = [
     { id: '56', nameEn: 'Computer Monitors', nameEs: 'Monitores de Computadora', description: 'monitores LED' },
@@ -20,7 +21,8 @@ function futureIsoDate(): string {
 
 beforeEach(async () => {
     const bookingsModule = await createBookingsModule({ categories: CATEGORIES, strategyId: 'keyword' });
-    server = await createApiServer({ bookingsModule });
+    const catalogModule = createCatalogModule({ categories: CATEGORIES });
+    server = await createApiServer({ bookingsModule, catalogModule });
     await new Promise<void>((resolve) => {
         server.listen(0, '127.0.0.1', resolve);
     });
@@ -35,8 +37,8 @@ afterEach(async () => {
 });
 
 describe('createApiServer', () => {
-    it('creates an individual booking through POST /bookings/individual', async () => {
-        const response = await fetch(`${baseUrl}/bookings/individual`, {
+    it('creates an individual booking through POST /bookings', async () => {
+        const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -67,7 +69,7 @@ describe('createApiServer', () => {
     });
 
     it('returns 400 for validation errors', async () => {
-        const response = await fetch(`${baseUrl}/bookings/individual`, {
+        const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -86,8 +88,28 @@ describe('createApiServer', () => {
         expect(body.details.length).toBeGreaterThanOrEqual(3);
     });
 
+    it('rejects company bookings until F4.2 is implemented', async () => {
+        const response = await fetch(`${baseUrl}/bookings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                companyId: 'company-1',
+                customerId: 'cust-1',
+                origin: 'Centro',
+                destination: 'Pocitos',
+                date: futureIsoDate(),
+                goods: [{ description: 'dos monitores' }],
+            }),
+        });
+
+        const body = await response.json();
+
+        expect(response.status).toBe(400);
+        expect(body.details).toContain('Company bookings (companyId) are not supported yet.');
+    });
+
     it('returns 400 for malformed JSON', async () => {
-        const response = await fetch(`${baseUrl}/bookings/individual`, {
+        const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: '{',
@@ -105,10 +127,128 @@ describe('createApiServer', () => {
         expect(response.status).toBe(404);
     });
 
-    it('returns 405 for unsupported methods on /bookings/individual', async () => {
-        const response = await fetch(`${baseUrl}/bookings/individual`);
+    it('returns 405 for unsupported methods on /bookings', async () => {
+        const response = await fetch(`${baseUrl}/bookings`);
 
         expect(response.status).toBe(405);
         expect(response.headers.get('allow')).toBe('POST');
+    });
+
+    it('pre-registers company goods with category and optional origin/destination (F3)', async () => {
+        const goodResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                description: 'Monitor HP 24 pulgadas',
+                categoryId: '56',
+                origin: 'Depósito central',
+                destination: 'Pocitos',
+            }),
+        });
+        const good = await goodResponse.json();
+
+        expect(goodResponse.status).toBe(201);
+        expect(good).toMatchObject({
+            companyId: 'company-1',
+            description: 'Monitor HP 24 pulgadas',
+            categoryId: '56',
+            categoryName: 'Monitores de Computadora',
+            origin: 'Depósito central',
+            destination: 'Pocitos',
+        });
+
+        const listResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods`);
+        const list = await listResponse.json();
+
+        expect(listResponse.status).toBe(200);
+        expect(list).toHaveLength(1);
+    });
+
+    it('returns a single pre-registered good (F3)', async () => {
+        const created = await (
+            await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ description: 'Monitor HP', categoryId: '56' }),
+            })
+        ).json();
+
+        const getResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods/${created.id}`);
+        const good = await getResponse.json();
+
+        expect(getResponse.status).toBe(200);
+        expect(good).toMatchObject({ id: created.id, description: 'Monitor HP' });
+    });
+
+    it('returns 404 when a pre-registered good does not exist', async () => {
+        const response = await fetch(`${baseUrl}/catalog/companies/company-1/goods/missing-id`);
+
+        expect(response.status).toBe(404);
+    });
+
+    it('leaves origin/destination as null when omitted (F3)', async () => {
+        const goodResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ description: 'Quiero trasladar un monitor y una silla', categoryId: '56' }),
+        });
+        const good = await goodResponse.json();
+
+        expect(goodResponse.status).toBe(201);
+        expect(good.origin).toBeNull();
+        expect(good.destination).toBeNull();
+    });
+
+    it('updates and deletes pre-registered goods (F3)', async () => {
+        const goodResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ description: 'Monitor HP', categoryId: '56' }),
+        });
+        const good = await goodResponse.json();
+
+        const updateResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods/${good.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ description: 'Silla de oficina', categoryId: '166', origin: 'Centro' }),
+        });
+        const updated = await updateResponse.json();
+
+        expect(updateResponse.status).toBe(200);
+        expect(updated).toMatchObject({
+            description: 'Silla de oficina',
+            categoryId: '166',
+            categoryName: 'Muebles',
+            origin: 'Centro',
+            destination: null,
+        });
+
+        const deleteResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods/${good.id}`, {
+            method: 'DELETE',
+        });
+
+        expect(deleteResponse.status).toBe(204);
+        const list = await (await fetch(`${baseUrl}/catalog/companies/company-1/goods`)).json();
+        expect(list).toEqual([]);
+    });
+
+    it('returns 400 when a pre-registered good uses an unknown category', async () => {
+        const response = await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ description: 'Bien frecuente', categoryId: '999' }),
+        });
+        const body = await response.json();
+
+        expect(response.status).toBe(400);
+        expect(body.error).toContain('Invalid catalog data');
+        expect(body.details).toContain('categoryId does not exist in the MOVE catalog.');
+    });
+
+    it('returns 405 for unsupported methods on company goods collection', async () => {
+        const response = await fetch(`${baseUrl}/catalog/companies/company-1/goods`, { method: 'PATCH' });
+
+        expect(response.status).toBe(405);
+        expect(response.headers.get('allow')).toBe('GET, POST');
     });
 });

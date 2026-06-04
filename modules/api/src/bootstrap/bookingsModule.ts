@@ -2,11 +2,13 @@ import {
     CreateIndividualBooking,
     InMemoryOperatorNotifier,
     InMemoryBookingRepository,
-    SystemClock,
-    UuidGenerator,
     type BookingRepository,
 } from '@move/bookings';
-import { loadMoveCategoriesFromCsv } from '@move/shared/infrastructure';
+import {
+    loadMoveCategoriesFromCsv,
+    SystemClock,
+    UuidGenerator,
+} from '@move/shared/infrastructure';
 import type { MoveCategory } from '@move/shared/domain';
 
 import { createGoodsClassifier } from './goodsClassifier';

@@ -4,7 +4,7 @@ import {
     InMemoryCompanyPreRegistrationRepository,
     ManageCompanyPreRegistration,
 } from '../../src';
-import { CatalogValidationError } from '../../src/domain/errors';
+import { CatalogNotFoundError, CatalogValidationError } from '../../src/domain/errors';
 import { createFakeClock } from '../doubles/fakeClock';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
@@ -92,7 +92,21 @@ describe('ManageCompanyPreRegistration', () => {
         ).rejects.toBeInstanceOf(CatalogValidationError);
     });
 
-    it('rejects updating a good that does not exist', async () => {
+    it('returns a pre-registered good by id', async () => {
+        const created = await useCase.registerGood({
+            companyId: 'company-1',
+            description: 'Monitor HP',
+            categoryId: '56',
+        });
+
+        await expect(useCase.getGood('company-1', created.id)).resolves.toMatchObject({
+            id: created.id,
+            description: 'Monitor HP',
+        });
+    });
+
+    it('rejects get/update/delete when the good does not exist', async () => {
+        await expect(useCase.getGood('company-1', 'missing')).rejects.toBeInstanceOf(CatalogNotFoundError);
         await expect(
             useCase.updateGood({
                 companyId: 'company-1',
@@ -100,6 +114,9 @@ describe('ManageCompanyPreRegistration', () => {
                 description: 'Monitor',
                 categoryId: '56',
             })
-        ).rejects.toBeInstanceOf(CatalogValidationError);
+        ).rejects.toBeInstanceOf(CatalogNotFoundError);
+        await expect(useCase.deleteGood('company-1', 'missing')).rejects.toBeInstanceOf(
+            CatalogNotFoundError
+        );
     });
 });

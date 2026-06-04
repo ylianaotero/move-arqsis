@@ -1,7 +1,7 @@
 import type { Clock, IdGenerator } from '@move/shared/application';
 
 import type { CompanyPreRegistration, PreRegisteredGood } from '../domain/CompanyPreRegistration';
-import { CatalogValidationError } from '../domain/errors';
+import { CatalogNotFoundError, CatalogValidationError } from '../domain/errors';
 import type { CompanyPreRegistrationRepository } from './contracts/CompanyPreRegistrationRepository';
 
 export interface ManageCompanyPreRegistrationDeps {
@@ -38,6 +38,16 @@ export class ManageCompanyPreRegistration {
         return this.deps.repository.list(companyId.trim());
     }
 
+    async getGood(companyId: string, goodId: string): Promise<PreRegisteredGood> {
+        this.validateCompanyId(companyId);
+        this.validateId(goodId, 'goodId');
+        const good = await this.deps.repository.findGood(companyId.trim(), goodId);
+        if (!good) {
+            throw new CatalogNotFoundError('Pre-registered good does not exist.');
+        }
+        return good;
+    }
+
     async registerGood(input: RegisterGoodInput): Promise<PreRegisteredGood> {
         this.validateGoodInput(input);
         const now = this.deps.clock.now();
@@ -62,7 +72,7 @@ export class ManageCompanyPreRegistration {
 
         const good = await this.deps.repository.findGood(input.companyId.trim(), input.goodId);
         if (!good) {
-            throw new CatalogValidationError(['Pre-registered good does not exist.']);
+            throw new CatalogNotFoundError('Pre-registered good does not exist.');
         }
 
         good.description = input.description.trim();
@@ -79,7 +89,7 @@ export class ManageCompanyPreRegistration {
         this.validateId(goodId, 'goodId');
         const deleted = await this.deps.repository.deleteGood(companyId.trim(), goodId);
         if (!deleted) {
-            throw new CatalogValidationError(['Pre-registered good does not exist.']);
+            throw new CatalogNotFoundError('Pre-registered good does not exist.');
         }
     }
 

@@ -1,4 +1,5 @@
 import { BookingValidationError } from '@move/bookings';
+import { CatalogNotFoundError, CatalogValidationError } from '@move/catalog';
 import type { NextFunction, Request, Response } from 'express';
 
 /**
@@ -10,7 +11,12 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
         return;
     }
 
-    if (err instanceof BookingValidationError) {
+    if (err instanceof CatalogNotFoundError) {
+        res.status(404).json({ error: err.message });
+        return;
+    }
+
+    if (err instanceof BookingValidationError || err instanceof CatalogValidationError) {
         res.status(400).json({ error: err.message, details: err.errors });
         return;
     }

@@ -1,7 +1,9 @@
 import { Router, type Request, type Response } from 'express';
 
 import type { BookingsModule } from '../bootstrap/bookingsModule';
+import type { CatalogModule } from '../bootstrap/catalogModule';
 import { createBookingsRouter } from './routes/bookingsRouter';
+import { createCatalogRouter } from './routes/catalogRouter';
 
 /**
  * Dependencies (module roots) available to the HTTP layer. As new modules expose
@@ -9,6 +11,7 @@ import { createBookingsRouter } from './routes/bookingsRouter';
  */
 export interface ApiDeps {
     bookings: BookingsModule;
+    catalog: CatalogModule;
 }
 
 /**
@@ -23,6 +26,7 @@ export function createRouter(deps: ApiDeps): Router {
     });
 
     router.use('/bookings', createBookingsRouter(deps.bookings));
+    router.use('/catalog', createCatalogRouter(deps.catalog));
 
     return router;
 }

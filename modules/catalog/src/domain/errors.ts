@@ -4,3 +4,10 @@ export class CatalogValidationError extends Error {
         this.name = 'CatalogValidationError';
     }
 }
+
+export class CatalogNotFoundError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'CatalogNotFoundError';
+    }
+}

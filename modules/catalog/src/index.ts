@@ -2,7 +2,7 @@ export {
     type CompanyPreRegistration,
     type PreRegisteredGood,
 } from './domain/CompanyPreRegistration';
-export { CatalogValidationError } from './domain/errors';
+export { CatalogValidationError, CatalogNotFoundError } from './domain/errors';
 
 export type { CompanyPreRegistrationRepository } from './application/contracts/CompanyPreRegistrationRepository';
 

@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@move/bookings": "*",
+    "@move/catalog": "*",
     "@move/filters": "*",
     "@move/shared": "*",
     "express": "^4.21.2"

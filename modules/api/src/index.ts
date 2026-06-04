@@ -13,5 +13,7 @@ export { createGoodsClassifier } from './bootstrap/goodsClassifier';
 export type { CreateGoodsClassifierOptions } from './bootstrap/goodsClassifier';
 export { createBookingsModule } from './bootstrap/bookingsModule';
 export type { BookingsModule, CreateBookingsModuleOptions } from './bootstrap/bookingsModule';
+export { createCatalogModule } from './bootstrap/catalogModule';
+export type { CatalogModule, CreateCatalogModuleOptions } from './bootstrap/catalogModule';
 export { createApiServer, createApiApp } from './http/createApiServer';
 export type { CreateApiServerOptions } from './http/createApiServer';
