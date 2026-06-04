@@ -7,9 +7,9 @@ import {
     inferBookingCategoryFromGoods,
     type Booking,
 } from '../domain/Booking';
-import type { Clock } from './ports/Clock';
+import type { Clock, IdGenerator } from '@move/shared/application';
+
 import type { GoodsClassifier } from './ports/GoodsClassifier';
-import type { IdGenerator } from './ports/IdGenerator';
 import type { OperatorNotifier } from './ports/OperatorNotifier';
 import type { BookingRepository } from './ports/BookingRepository';
 

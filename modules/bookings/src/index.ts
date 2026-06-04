@@ -8,8 +8,6 @@ export {
 export type { Booking } from './domain/Booking';
 export { BookingValidationError } from './domain/errors';
 
-export type { Clock } from './application/ports/Clock';
-export type { IdGenerator } from './application/ports/IdGenerator';
 export type { GoodsClassifier, GoodsClassification } from './application/ports/GoodsClassifier';
 export type { OperatorNotifier } from './application/ports/OperatorNotifier';
 export type { BookingRepository } from './application/ports/BookingRepository';
@@ -20,8 +18,6 @@ export type {
     CreateIndividualBookingDeps,
 } from './application/CreateIndividualBooking';
 
-export { SystemClock } from './infrastructure/SystemClock';
-export { UuidGenerator } from './infrastructure/UuidGenerator';
 export { InMemoryBookingRepository } from './infrastructure/InMemoryBookingRepository';
 export { InMemoryOperatorNotifier } from './infrastructure/InMemoryOperatorNotifier';
 export type { OperatorNotification } from './infrastructure/InMemoryOperatorNotifier';

@@ -11,7 +11,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@move/filters": "*"
+    "@move/filters": "*",
+    "@move/shared": "*"
   },
   "devDependencies": {
     "vitest": "^3.2.0"
