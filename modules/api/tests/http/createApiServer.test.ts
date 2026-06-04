@@ -56,9 +56,12 @@ describe('createApiServer', () => {
             origin: 'Centro',
             destination: 'Pocitos',
             inferredCategoryId: '56',
+            inferredCategoryName: 'Monitores de Computadora',
             status: 'READY_FOR_PAYMENT',
         });
-        expect(body.goods).toEqual([{ description: 'dos monitores', categoryId: '56' }]);
+        expect(body.goods).toEqual([
+            { description: 'dos monitores', categoryId: '56', categoryName: 'Monitores de Computadora' },
+        ]);
         expect(body.id).toEqual(expect.any(String));
         expect(body.createdAt).toEqual(expect.any(String));
     });

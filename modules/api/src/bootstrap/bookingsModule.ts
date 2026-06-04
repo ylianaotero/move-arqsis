@@ -30,6 +30,7 @@ export interface BookingsModule {
     operatorNotifier: InMemoryOperatorNotifier;
     repository: BookingRepository;
     strategyId: ClassificationStrategyId;
+    categories: MoveCategory[];
     categoriesCount: number;
 }
 
@@ -67,6 +68,7 @@ export async function createBookingsModule(
         operatorNotifier,
         repository,
         strategyId,
+        categories,
         categoriesCount: categories.length,
     };
 }

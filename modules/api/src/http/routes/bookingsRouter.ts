@@ -10,12 +10,17 @@ interface IndividualBookingGoodRequestBody {
     size?: unknown;
 }
 
+type CategoryNameResolver = (categoryId: string | null) => string | null;
+
 /**
  * Routes owned by the bookings module. Each module exposes its own router so `router.ts` only
  * wires them together and adding endpoints does not bloat the app/server setup.
  */
 export function createBookingsRouter(bookings: BookingsModule): Router {
     const router = Router();
+    const categoryNameById = new Map(bookings.categories.map((category) => [category.id, category.nameEs]));
+    const resolveCategoryName: CategoryNameResolver = (categoryId) =>
+        categoryId === null ? null : categoryNameById.get(categoryId) ?? null;
 
     router
         .route('/individual')
@@ -24,7 +29,7 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
                 const booking = await bookings.createIndividualBooking.execute(
                     parseCreateIndividualBooking(req.body)
                 );
-                res.status(201).json(serializeBooking(booking));
+                res.status(201).json(serializeBooking(booking, resolveCategoryName));
             })
         )
         .all((_req: Request, res: Response) => {
@@ -96,7 +101,7 @@ function requireNumber(value: unknown, fieldName: string): number {
     return value;
 }
 
-function serializeBooking(booking: Booking): object {
+function serializeBooking(booking: Booking, resolveCategoryName: CategoryNameResolver): object {
     return {
         id: booking.id,
         customerId: booking.customerId,
@@ -104,7 +109,14 @@ function serializeBooking(booking: Booking): object {
         destination: booking.destination,
         date: booking.date.toISOString(),
         inferredCategoryId: booking.inferredCategoryId,
-        goods: booking.goods,
+        inferredCategoryName: resolveCategoryName(booking.inferredCategoryId),
+        goods: booking.goods.map((good) => ({
+            description: good.description,
+            value: good.value,
+            size: good.size,
+            categoryId: good.categoryId,
+            categoryName: resolveCategoryName(good.categoryId),
+        })),
         status: booking.status,
         createdAt: booking.createdAt.toISOString(),
     };
