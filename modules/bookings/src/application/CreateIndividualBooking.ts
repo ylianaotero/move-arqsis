@@ -13,7 +13,7 @@ import type { IdGenerator } from './ports/IdGenerator';
 import type { OperatorNotifier } from './ports/OperatorNotifier';
 import type { BookingRepository } from './ports/BookingRepository';
 
-export interface CreatePrivateBookingInput {
+export interface CreateIndividualBookingInput {
     customerId: string;
     origin: string;
     destination: string;
@@ -21,7 +21,7 @@ export interface CreatePrivateBookingInput {
     goods: GoodInput[];
 }
 
-export interface CreatePrivateBookingDeps {
+export interface CreateIndividualBookingDeps {
     clock: Clock;
     idGenerator: IdGenerator;
     classifier: GoodsClassifier;
@@ -46,10 +46,10 @@ export interface CreatePrivateBookingDeps {
  * without a category and the booking is escalated to the Operator, keeping the flow operational
  * in a degraded mode.
  */
-export class CreatePrivateBooking {
-    constructor(private readonly deps: CreatePrivateBookingDeps) {}
+export class CreateIndividualBooking {
+    constructor(private readonly deps: CreateIndividualBookingDeps) {}
 
-    async execute(input: CreatePrivateBookingInput): Promise<Booking> {
+    async execute(input: CreateIndividualBookingInput): Promise<Booking> {
         this.validate(input);
 
         const booking: Booking = {
@@ -93,7 +93,7 @@ export class CreatePrivateBooking {
         }
     }
 
-    private validate(input: CreatePrivateBookingInput): void {
+    private validate(input: CreateIndividualBookingInput): void {
         const errors: string[] = [];
 
         if (!input.origin?.trim()) {

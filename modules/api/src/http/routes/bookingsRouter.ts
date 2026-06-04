@@ -1,10 +1,10 @@
 import { BookingValidationError, type Booking } from '@move/bookings';
 import { Router, type Request, type Response } from 'express';
 
-import type { BookingsModule } from '../../composition/bookingsModule';
+import type { BookingsModule } from '../../bootstrap/bookingsModule';
 import { asyncHandler } from '../asyncHandler';
 
-interface PrivateBookingGoodRequestBody {
+interface IndividualBookingGoodRequestBody {
     description?: unknown;
     value?: unknown;
     size?: unknown;
@@ -18,11 +18,11 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
     const router = Router();
 
     router
-        .route('/private')
+        .route('/individual')
         .post(
             asyncHandler(async (req: Request, res: Response) => {
-                const booking = await bookings.createPrivateBooking.execute(
-                    parseCreatePrivateBooking(req.body)
+                const booking = await bookings.createIndividualBooking.execute(
+                    parseCreateIndividualBooking(req.body)
                 );
                 res.status(201).json(serializeBooking(booking));
             })
@@ -35,7 +35,7 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
     return router;
 }
 
-function parseCreatePrivateBooking(rawBody: unknown): {
+function parseCreateIndividualBooking(rawBody: unknown): {
     customerId: string;
     origin: string;
     destination: string;
@@ -75,7 +75,7 @@ function parseGoods(value: unknown): Array<{ description: string; value?: number
         if (!rawGood || typeof rawGood !== 'object' || Array.isArray(rawGood)) {
             throw new BookingValidationError([`goods[${index}] must be an object.`]);
         }
-        const good = rawGood as PrivateBookingGoodRequestBody;
+        const good = rawGood as IndividualBookingGoodRequestBody;
         const parsed: { description: string; value?: number; size?: number } = {
             description: requireString(good.description, `goods[${index}].description`),
         };

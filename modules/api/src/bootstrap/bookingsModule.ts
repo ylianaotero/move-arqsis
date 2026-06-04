@@ -1,5 +1,5 @@
 import {
-    CreatePrivateBooking,
+    CreateIndividualBooking,
     InMemoryOperatorNotifier,
     InMemoryBookingRepository,
     SystemClock,
@@ -26,7 +26,7 @@ export interface CreateBookingsModuleOptions {
 }
 
 export interface BookingsModule {
-    createPrivateBooking: CreatePrivateBooking;
+    createIndividualBooking: CreateIndividualBooking;
     operatorNotifier: InMemoryOperatorNotifier;
     repository: BookingRepository;
     strategyId: ClassificationStrategyId;
@@ -34,9 +34,9 @@ export interface BookingsModule {
 }
 
 /**
- * Composition root of the bookings module (F4.1): loads the MOVE catalog, builds the classifier
+ * Wires the bookings module (F4.1): loads the MOVE catalog, builds the classifier
  * with the strategy chosen dynamically (env var) and injects all dependencies of the
- * {@link CreatePrivateBooking} use case. The in-memory repository and notifier implementations
+ * {@link CreateIndividualBooking} use case. The in-memory repository and notifier implementations
  * are replaceable without touching the use case.
  */
 export async function createBookingsModule(
@@ -54,7 +54,7 @@ export async function createBookingsModule(
     const repository = new InMemoryBookingRepository();
     const operatorNotifier = new InMemoryOperatorNotifier();
 
-    const createPrivateBooking = new CreatePrivateBooking({
+    const createIndividualBooking = new CreateIndividualBooking({
         clock: new SystemClock(),
         idGenerator: new UuidGenerator(),
         classifier,
@@ -63,7 +63,7 @@ export async function createBookingsModule(
     });
 
     return {
-        createPrivateBooking,
+        createIndividualBooking,
         operatorNotifier,
         repository,
         strategyId,

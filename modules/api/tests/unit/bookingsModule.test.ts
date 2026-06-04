@@ -2,8 +2,8 @@ import { BookingStatus } from '@move/bookings';
 import type { MoveCategory } from '@move/shared/domain';
 import { describe, expect, it } from 'vitest';
 
-import { CLASSIFICATION_STRATEGY_ENV_VAR } from '../../src/composition/classificationStrategy';
-import { createBookingsModule } from '../../src/composition/bookingsModule';
+import { CLASSIFICATION_STRATEGY_ENV_VAR } from '../../src/bootstrap/classificationStrategy';
+import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
 
 const CATEGORIES: MoveCategory[] = [
     { id: '56', nameEn: 'Computer Monitors', nameEs: 'Monitores de Computadora', description: 'monitores LED' },
@@ -19,7 +19,7 @@ describe('createBookingsModule', () => {
         expect(mod.strategyId).toBe('keyword');
         expect(mod.categoriesCount).toBe(2);
 
-        const booking = await mod.createPrivateBooking.execute({
+        const booking = await mod.createIndividualBooking.execute({
             customerId: 'cust-1',
             origin: 'Centro',
             destination: 'Pocitos',

@@ -1,7 +1,7 @@
 import express, { type Express, type Request, type Response } from 'express';
 import { createServer, type Server } from 'http';
 
-import { createBookingsModule, type BookingsModule } from '../composition/bookingsModule';
+import { createBookingsModule, type BookingsModule } from '../bootstrap/bookingsModule';
 import { errorHandler } from './middleware/errorHandler';
 import { createRouter } from './router';
 
@@ -14,7 +14,7 @@ export interface CreateApiServerOptions {
 /**
  * Builds the Express application. It stays thin on purpose: body parsing, the module router
  * ({@link createRouter}), the not-found fallback and the error handler. Endpoints live in their
- * module routers, decoupled from the use cases through the {@link BookingsModule} composition root,
+ * module routers, decoupled from the use cases through the {@link BookingsModule} module root,
  * so the transport (Express) can change without touching the domain or application layers.
  */
 export function createApiApp(bookingsModule: BookingsModule): Express {

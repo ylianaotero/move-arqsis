@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MoveCategory } from '@move/shared/domain';
 
 import { createApiServer } from '../../src/http/createApiServer';
-import { createBookingsModule } from '../../src/composition/bookingsModule';
+import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
 
 const CATEGORIES: MoveCategory[] = [
     { id: '56', nameEn: 'Computer Monitors', nameEs: 'Monitores de Computadora', description: 'monitores LED' },
@@ -35,8 +35,8 @@ afterEach(async () => {
 });
 
 describe('createApiServer', () => {
-    it('creates a private booking through POST /bookings/private', async () => {
-        const response = await fetch(`${baseUrl}/bookings/private`, {
+    it('creates an individual booking through POST /bookings/individual', async () => {
+        const response = await fetch(`${baseUrl}/bookings/individual`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -64,7 +64,7 @@ describe('createApiServer', () => {
     });
 
     it('returns 400 for validation errors', async () => {
-        const response = await fetch(`${baseUrl}/bookings/private`, {
+        const response = await fetch(`${baseUrl}/bookings/individual`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -84,7 +84,7 @@ describe('createApiServer', () => {
     });
 
     it('returns 400 for malformed JSON', async () => {
-        const response = await fetch(`${baseUrl}/bookings/private`, {
+        const response = await fetch(`${baseUrl}/bookings/individual`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: '{',
@@ -102,8 +102,8 @@ describe('createApiServer', () => {
         expect(response.status).toBe(404);
     });
 
-    it('returns 405 for unsupported methods on /bookings/private', async () => {
-        const response = await fetch(`${baseUrl}/bookings/private`);
+    it('returns 405 for unsupported methods on /bookings/individual', async () => {
+        const response = await fetch(`${baseUrl}/bookings/individual`);
 
         expect(response.status).toBe(405);
         expect(response.headers.get('allow')).toBe('POST');

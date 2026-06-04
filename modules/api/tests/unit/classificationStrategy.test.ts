@@ -11,7 +11,7 @@ import {
     CLASSIFICATION_STRATEGY_ENV_VAR,
     DEFAULT_CLASSIFICATION_STRATEGY_ID,
     resolveClassificationStrategyId,
-} from '../../src/composition/classificationStrategy';
+} from '../../src/bootstrap/classificationStrategy';
 import { createStubEmbeddingProvider, createStubLlmProvider } from '../doubles/stubProviders';
 
 const CATEGORIES: MoveCategory[] = [

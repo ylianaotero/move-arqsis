@@ -14,11 +14,11 @@ export type { GoodsClassifier, GoodsClassification } from './application/ports/G
 export type { OperatorNotifier } from './application/ports/OperatorNotifier';
 export type { BookingRepository } from './application/ports/BookingRepository';
 
-export { CreatePrivateBooking } from './application/CreatePrivateBooking';
+export { CreateIndividualBooking } from './application/CreateIndividualBooking';
 export type {
-    CreatePrivateBookingInput,
-    CreatePrivateBookingDeps,
-} from './application/CreatePrivateBooking';
+    CreateIndividualBookingInput,
+    CreateIndividualBookingDeps,
+} from './application/CreateIndividualBooking';
 
 export { SystemClock } from './infrastructure/SystemClock';
 export { UuidGenerator } from './infrastructure/UuidGenerator';

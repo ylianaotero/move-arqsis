@@ -24,7 +24,7 @@ const demoCategories = catalog.filter((category) => demoIds.includes(category.id
 const FUTURE_DATE = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
 async function main(): Promise<void> {
-    const { createPrivateBooking, operatorNotifier, strategyId } = await createBookingsModule({
+    const { createIndividualBooking, operatorNotifier, strategyId } = await createBookingsModule({
         categories: demoCategories,
     });
 
@@ -33,8 +33,8 @@ async function main(): Promise<void> {
     console.log(`Classification strategy (MOVE_CLASSIFICATION_STRATEGY): ${strategyId}`);
 
     console.log('\n=== Case 1: all goods are classified -> READY_FOR_PAYMENT ===');
-    const b1 = await createPrivateBooking.execute({
-        customerId: 'private-1',
+    const b1 = await createIndividualBooking.execute({
+        customerId: 'individual-1',
         origin: 'Centro',
         destination: 'Pocitos',
         date: FUTURE_DATE,
@@ -47,8 +47,8 @@ async function main(): Promise<void> {
     }
 
     console.log('\n=== Case 2: a good is not recognized -> REQUIRES_MANUAL_CLASSIFICATION + Operator notice (F19) ===');
-    const b2 = await createPrivateBooking.execute({
-        customerId: 'private-2',
+    const b2 = await createIndividualBooking.execute({
+        customerId: 'individual-2',
         origin: 'Tres Cruces',
         destination: 'Puerto',
         date: FUTURE_DATE,
@@ -62,8 +62,8 @@ async function main(): Promise<void> {
 
     console.log('\n=== Case 3: past-date validation ===');
     try {
-        await createPrivateBooking.execute({
-            customerId: 'private-3',
+        await createIndividualBooking.execute({
+            customerId: 'individual-3',
             origin: 'Centro',
             destination: 'Malvín',
             date: new Date('2020-01-01T00:00:00Z'),

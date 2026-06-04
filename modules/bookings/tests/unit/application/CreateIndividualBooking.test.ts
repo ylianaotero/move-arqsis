@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
-    CreatePrivateBooking,
-    type CreatePrivateBookingInput,
-} from '../../../src/application/CreatePrivateBooking';
+    CreateIndividualBooking,
+    type CreateIndividualBookingInput,
+} from '../../../src/application/CreateIndividualBooking';
 import { BookingStatus } from '../../../src/domain/Booking';
 import { BookingValidationError } from '../../../src/domain/errors';
 import { InMemoryOperatorNotifier } from '../../../src/infrastructure/InMemoryOperatorNotifier';
@@ -19,8 +19,8 @@ let repository: InMemoryBookingRepository;
 let operatorNotifier: InMemoryOperatorNotifier;
 let sequence: number;
 
-function build(classifier = createStubClassifier({ 'a monitor': '56' })): CreatePrivateBooking {
-    return new CreatePrivateBooking({
+function build(classifier = createStubClassifier({ 'a monitor': '56' })): CreateIndividualBooking {
+    return new CreateIndividualBooking({
         clock: createFakeClock(NOW),
         idGenerator: { next: () => `booking-${++sequence}` },
         classifier,
@@ -29,7 +29,7 @@ function build(classifier = createStubClassifier({ 'a monitor': '56' })): Create
     });
 }
 
-function input(overrides: Partial<CreatePrivateBookingInput> = {}): CreatePrivateBookingInput {
+function input(overrides: Partial<CreateIndividualBookingInput> = {}): CreateIndividualBookingInput {
     return {
         customerId: 'cust-1',
         origin: 'Centro',
@@ -46,7 +46,7 @@ beforeEach(() => {
     sequence = 0;
 });
 
-describe('CreatePrivateBooking', () => {
+describe('CreateIndividualBooking', () => {
     it('classifies the goods and leaves the booking ready for payment', async () => {
         const booking = await build().execute(input());
 

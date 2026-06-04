@@ -1,17 +1,17 @@
-export { deriveKeywords } from './composition/deriveKeywords';
+export { deriveKeywords } from './bootstrap/deriveKeywords';
 export {
     buildClassificationStrategy,
     resolveClassificationStrategyId,
     CLASSIFICATION_STRATEGY_ENV_VAR,
     DEFAULT_CLASSIFICATION_STRATEGY_ID,
-} from './composition/classificationStrategy';
+} from './bootstrap/classificationStrategy';
 export type {
     ClassificationStrategyId,
     StrategyProviders,
-} from './composition/classificationStrategy';
-export { createGoodsClassifier } from './composition/goodsClassifier';
-export type { CreateGoodsClassifierOptions } from './composition/goodsClassifier';
-export { createBookingsModule } from './composition/bookingsModule';
-export type { BookingsModule, CreateBookingsModuleOptions } from './composition/bookingsModule';
+} from './bootstrap/classificationStrategy';
+export { createGoodsClassifier } from './bootstrap/goodsClassifier';
+export type { CreateGoodsClassifierOptions } from './bootstrap/goodsClassifier';
+export { createBookingsModule } from './bootstrap/bookingsModule';
+export type { BookingsModule, CreateBookingsModuleOptions } from './bootstrap/bookingsModule';
 export { createApiServer, createApiApp } from './http/createApiServer';
 export type { CreateApiServerOptions } from './http/createApiServer';

@@ -1,10 +1,10 @@
 import { Router, type Request, type Response } from 'express';
 
-import type { BookingsModule } from '../composition/bookingsModule';
+import type { BookingsModule } from '../bootstrap/bookingsModule';
 import { createBookingsRouter } from './routes/bookingsRouter';
 
 /**
- * Dependencies (module composition roots) available to the HTTP layer. As new modules expose
+ * Dependencies (module roots) available to the HTTP layer. As new modules expose
  * endpoints (transfers, payments, telemetry, ...), add them here and mount their router below.
  */
 export interface ApiDeps {
