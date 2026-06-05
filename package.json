@@ -2,14 +2,20 @@
   "name": "move",
   "private": true,
   "workspaces": [
+    "packages/shared",
     "packages/filters",
-    "modules/bookings"
+    "modules/catalog",
+    "modules/bookings",
+    "modules/api"
   ],
   "scripts": {
     "build": "npm run build --workspaces",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present",
-    "demo:classify": "npx tsx scripts/demo-classification-pipeline.ts"
+    "api:dev": "npm run dev -w @move/api",
+    "api:start": "npm run start -w @move/api",
+    "demo:classify": "npx tsx scripts/demo-classification-pipeline.ts",
+    "demo:reserva": "npx tsx scripts/demo-create-reservation.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
