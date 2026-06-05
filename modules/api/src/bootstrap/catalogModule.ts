@@ -11,7 +11,7 @@ import {
 import type { MoveCategory } from '@move/shared/domain';
 
 export interface CreateCatalogModuleOptions {
-    /** MOVE catalog. Loaded dynamically from the CSV by default. */
+    /** Loaded dynamically from the CSV */
     categories?: MoveCategory[];
 }
 
@@ -22,9 +22,7 @@ export interface CatalogModule {
 }
 
 /**
- * Wires the catalog module for F3. It owns company pre-registration data and validates category
- * ids against the MOVE catalog loaded from CSV.
- */
+ * Bootstraps the catalog module, which owns company pre-registration data */
 export function createCatalogModule(options: CreateCatalogModuleOptions = {}): CatalogModule {
     const categories = options.categories ?? loadMoveCategoriesFromCsv();
     const categoryIds = new Set(categories.map((category) => category.id));

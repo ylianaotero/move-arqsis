@@ -9,16 +9,12 @@ import {
 } from './classificationStrategy';
 
 export interface CreateGoodsClassifierOptions {
-    /** If not provided, resolved dynamically from the environment variable. */
     strategyId?: ClassificationStrategyId;
     providers?: StrategyProviders;
     env?: NodeJS.ProcessEnv;
 }
 
-/**
- * Builds the {@link GoodsClassifier} consumed by the use case, choosing the strategy dynamically
- * (env var) and mounting it on the Pipes & Filters pipeline (ADR 003).
- */
+/** Builds the {@link GoodsClassifier} choosing the strategy from env. */
 export async function createGoodsClassifier(
     categories: MoveCategory[],
     options: CreateGoodsClassifierOptions = {}

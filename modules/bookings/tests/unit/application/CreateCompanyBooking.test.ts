@@ -12,14 +12,16 @@ import type {
 import { BookingStatus } from '../../../src/domain/Booking';
 import { BookingValidationError } from '../../../src/domain/errors';
 import { InMemoryBookingRepository } from '../../../src/infrastructure/InMemoryBookingRepository';
+import { InMemoryOperatorNotifier } from '../../../src/infrastructure/InMemoryOperatorNotifier';
 import { createFakeClock } from '../../doubles/fakeClock';
+import { createStubClassifier } from '../../doubles/stubClassifier';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
 const FUTURE_DATE = new Date('2026-06-01T12:00:00Z');
 const PAST_DATE = new Date('2025-06-01T12:00:00Z');
-const VALID_CATEGORIES = ['56', '166'];
 
 let repository: InMemoryBookingRepository;
+let operatorNotifier: InMemoryOperatorNotifier;
 let sequence: number;
 let goods: Map<string, PreRegisteredCompanyGood>;
 
@@ -35,13 +37,16 @@ function fakeProvider(): PreRegisteredGoodsProvider {
     };
 }
 
-function build(): CreateCompanyBooking {
+function build(
+    classifier = createStubClassifier({ Cajas: '166', 'Cajas de repuestos': '166' })
+): CreateCompanyBooking {
     return new CreateCompanyBooking({
         clock: createFakeClock(NOW),
         idGenerator: { next: () => `booking-${++sequence}` },
         preRegisteredGoods: fakeProvider(),
+        classifier,
         repository,
-        isValidCategoryId: (categoryId) => VALID_CATEGORIES.includes(categoryId),
+        operatorNotifier,
     });
 }
 
@@ -59,6 +64,7 @@ function input(overrides: Partial<CreateCompanyBookingInput> = {}): CreateCompan
 
 beforeEach(() => {
     repository = new InMemoryBookingRepository();
+    operatorNotifier = new InMemoryOperatorNotifier();
     sequence = 0;
     goods = new Map<string, PreRegisteredCompanyGood>([
         [
@@ -87,52 +93,60 @@ describe('CreateCompanyBooking', () => {
             { description: 'Monitor HP', value: 500, size: 2, categoryId: '56' },
             { description: 'Silla', value: undefined, size: undefined, categoryId: '166' },
         ]);
+        expect(operatorNotifier.pending).toHaveLength(0);
         await expect(repository.findById(booking.id)).resolves.toMatchObject({
             companyId: 'company-1',
             status: BookingStatus.ReadyForPayment,
         });
     });
 
-    it('accepts ad-hoc (not pre-registered) goods with a company-selected category', async () => {
+    it('classifies a typed (not pre-registered) good through the pipeline', async () => {
         const booking = await build().execute(
-            input({ goods: [{ description: 'Cajas de repuestos', categoryId: '166', value: 120, size: 4 }] })
+            input({ goods: [{ description: 'Cajas de repuestos', value: 120, size: 4 }] })
         );
 
         expect(booking.status).toBe(BookingStatus.ReadyForPayment);
         expect(booking.goods).toEqual([
             { description: 'Cajas de repuestos', value: 120, size: 4, categoryId: '166' },
         ]);
+        expect(operatorNotifier.pending).toHaveLength(0);
     });
 
-    it('supports mixing pre-registered and ad-hoc goods', async () => {
+    it('supports mixing pre-registered and typed goods', async () => {
         const booking = await build().execute(
-            input({ goods: [{ goodId: 'good-1' }, { description: 'Cajas', categoryId: '166' }] })
+            input({ goods: [{ goodId: 'good-1' }, { description: 'Cajas' }] })
         );
 
+        expect(booking.status).toBe(BookingStatus.ReadyForPayment);
         expect(booking.goods.map((good) => good.categoryId)).toEqual(['56', '166']);
     });
 
-    it('rejects an ad-hoc good without a category', async () => {
+    it('escalates to the Operator when a typed good cannot be classified', async () => {
+        const booking = await build(createStubClassifier({ 'algo raro': null })).execute(
+            input({ goods: [{ description: 'algo raro' }] })
+        );
+
+        expect(booking.status).toBe(BookingStatus.RequiresManualClassification);
+        expect(booking.inferredCategoryId).toBeNull();
+        expect(operatorNotifier.pending).toHaveLength(1);
+        expect(operatorNotifier.pending[0]?.bookingId).toBe(booking.id);
+    });
+
+    it('rejects a typed good without a description', async () => {
         await expect(
-            build().execute(input({ goods: [{ description: 'Cajas' }] as unknown as CompanyBookingGoodInput[] }))
+            build().execute(input({ goods: [{}] as unknown as CompanyBookingGoodInput[] }))
         ).rejects.toBeInstanceOf(BookingValidationError);
     });
 
-    it('rejects mixing goodId with ad-hoc fields', async () => {
+    it('rejects mixing goodId with a typed description', async () => {
         await expect(
             build().execute(
                 input({
                     goods: [
-                        { goodId: 'good-1', categoryId: '56' },
+                        { goodId: 'good-1', description: 'Cajas' },
                     ] as unknown as CompanyBookingGoodInput[],
                 })
             )
-        ).rejects.toBeInstanceOf(BookingValidationError);
-    });
-
-    it('rejects an ad-hoc good with a category outside the MOVE catalog', async () => {
-        await expect(
-            build().execute(input({ goods: [{ description: 'Cajas', categoryId: '999' }] }))
         ).rejects.toBeInstanceOf(BookingValidationError);
     });
 

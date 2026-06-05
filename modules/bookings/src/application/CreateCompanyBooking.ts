@@ -1,35 +1,38 @@
-import { createPreClassifiedGood, type Good } from '../domain/Good';
+import { createGood, createPreClassifiedGood, type Good } from '../domain/Good';
 import { BookingValidationError } from '../domain/errors';
 import {
     BookingStatus,
+    allGoodsClassified,
     inferBookingCategoryFromGoods,
     type Booking,
 } from '../domain/Booking';
 import type { Clock, IdGenerator } from '@move/shared/application';
 
 import type { BookingRepository } from './ports/BookingRepository';
+import type { GoodsClassifier } from './ports/GoodsClassifier';
+import type { OperatorNotifier } from './ports/OperatorNotifier';
 import type { PreRegisteredGoodsProvider } from './ports/PreRegisteredGoodsProvider';
 
 /**
- * A company booking good can be provided in two mutually exclusive ways:
- *  - by referencing a pre-registered good (F3) via `goodId`; description/category/value/size are
- *    loaded from the catalog;
- *  - as an ad-hoc good entered on the spot, with the category selected from MOVE's catalog.
+ * A good in a company booking can be provided in two mutually exclusive ways:
+ *  - referencing a pre-registered good (F3) via `goodId`: description/category/value/size are loaded
+ *    from the catalog and no classification runs;
+ *  - typing the good directly in the booking: only its description (plus optional value/size) is
+ *    entered and the system classifies it through the same pipeline as an individual booking. The
+ *    company never picks the category by hand.
  */
-export type CompanyBookingGoodInput = PreRegisteredCompanyBookingGoodInput | AdHocCompanyBookingGoodInput;
+export type CompanyBookingGoodInput = PreRegisteredCompanyBookingGoodInput | TypedCompanyBookingGoodInput;
 
 export interface PreRegisteredCompanyBookingGoodInput {
     goodId: string;
     description?: never;
-    categoryId?: never;
     value?: never;
     size?: never;
 }
 
-export interface AdHocCompanyBookingGoodInput {
+export interface TypedCompanyBookingGoodInput {
     goodId?: never;
     description: string;
-    categoryId: string;
     value?: number;
     size?: number;
 }
@@ -47,21 +50,21 @@ export interface CreateCompanyBookingDeps {
     clock: Clock;
     idGenerator: IdGenerator;
     preRegisteredGoods: PreRegisteredGoodsProvider;
+    classifier: GoodsClassifier;
     repository: BookingRepository;
-    /** Validates that a category selected for an ad-hoc good exists in the MOVE catalog. */
-    isValidCategoryId: (categoryId: string) => boolean;
+    operatorNotifier: OperatorNotifier;
 }
 
 /**
  * Use case F4.2 (Company Customer role - Create booking).
  *
- * A company booking can mix pre-registered goods (F3) and ad-hoc goods. In both cases the MOVE
- * category is known up front (preloaded or selected by the company), so no text classification runs
- * and the booking is left ready for payment immediately, keeping the flow fast (R1).
+ * A company booking can mix pre-registered goods (F3) and goods typed on the spot. Pre-registered
+ * goods already carry their MOVE category, so they skip classification. Typed goods only carry a
+ * description and are classified through the same pipeline as an individual booking; if any good
+ * cannot be classified, the booking is escalated to the Operator just like F4.1.
  *
  * Ownership rule: every referenced pre-registered good must belong to the booking's company.
- * Validating that the requesting user belongs to that company is out of scope until authentication
- * exists.
+ * TODO: validate that the requesting user belongs to that company (requires authentication).
  */
 export class CreateCompanyBooking {
     constructor(private readonly deps: CreateCompanyBookingDeps) {}
@@ -81,13 +84,30 @@ export class CreateCompanyBooking {
             origin: input.origin.trim(),
             destination: input.destination.trim(),
             date: input.date,
-            inferredCategoryId: inferBookingCategoryFromGoods(goods),
+            inferredCategoryId: null,
             goods,
-            status: BookingStatus.ReadyForPayment,
+            status: BookingStatus.PendingClassification,
             createdAt: this.deps.clock.now(),
         };
-
         await this.deps.repository.save(booking);
+
+        for (const good of booking.goods) {
+            if (good.categoryId === null) {
+                good.categoryId = await this.classifyGood(good);
+            }
+        }
+
+        if (allGoodsClassified(booking)) {
+            booking.inferredCategoryId = inferBookingCategoryFromGoods(booking.goods);
+            booking.status = BookingStatus.ReadyForPayment;
+            await this.deps.repository.save(booking);
+        } else {
+            booking.inferredCategoryId = null;
+            booking.status = BookingStatus.RequiresManualClassification;
+            await this.deps.repository.save(booking);
+            await this.deps.operatorNotifier.notifyUnclassifiedBooking(booking);
+        }
+
         return booking;
     }
 
@@ -97,14 +117,14 @@ export class CreateCompanyBooking {
         index: number
     ): Promise<Good> {
         if (isPreRegisteredGoodInput(item)) {
-            if (hasAdHocGoodFields(item)) {
+            if (hasTypedGoodFields(item)) {
                 throw new BookingValidationError([
-                    `goods[${index}] must provide either goodId or ad-hoc details, not both.`,
+                    `goods[${index}] must provide either goodId or its own description, not both.`,
                 ]);
             }
             return this.resolvePreRegisteredGood(companyId, item.goodId.trim());
         }
-        return this.buildAdHocGood(item, index);
+        return this.buildTypedGood(item, index);
     }
 
     private async resolvePreRegisteredGood(companyId: string, goodId: string): Promise<Good> {
@@ -127,26 +147,24 @@ export class CreateCompanyBooking {
         });
     }
 
-    private buildAdHocGood(item: AdHocCompanyBookingGoodInput, index: number): Good {
-        const errors: string[] = [];
+    private buildTypedGood(item: TypedCompanyBookingGoodInput, index: number): Good {
         if (!item.description?.trim()) {
-            errors.push(`goods[${index}].description is required for a non-pre-registered good.`);
+            throw new BookingValidationError([`goods[${index}].description is required.`]);
         }
-        if (!item.categoryId?.trim()) {
-            errors.push(`goods[${index}].categoryId is required for a non-pre-registered good.`);
-        } else if (!this.deps.isValidCategoryId(item.categoryId.trim())) {
-            errors.push(`goods[${index}].categoryId does not exist in the MOVE catalog.`);
-        }
-        if (errors.length > 0) {
-            throw new BookingValidationError(errors);
-        }
-
-        return createPreClassifiedGood({
-            description: item.description!.trim(),
-            categoryId: item.categoryId!.trim(),
+        return createGood({
+            description: item.description.trim(),
             value: item.value,
             size: item.size,
         });
+    }
+
+    private async classifyGood(good: Good): Promise<string | null> {
+        try {
+            const result = await this.deps.classifier.classify(good.description);
+            return result.categoryId;
+        } catch {
+            return null;
+        }
     }
 
     private validate(input: CreateCompanyBookingInput): void {
@@ -187,11 +205,10 @@ function isPreRegisteredGoodInput(
     return 'goodId' in item;
 }
 
-function hasAdHocGoodFields(item: unknown): boolean {
+function hasTypedGoodFields(item: unknown): boolean {
     const maybeGood = item as Record<string, unknown>;
     return (
         maybeGood.description !== undefined ||
-        maybeGood.categoryId !== undefined ||
         maybeGood.value !== undefined ||
         maybeGood.size !== undefined
     );

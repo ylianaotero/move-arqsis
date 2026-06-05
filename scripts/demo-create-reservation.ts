@@ -15,6 +15,7 @@
  */
 
 import { createBookingsModule } from '../modules/api/src/index';
+import type { PreRegisteredGoodsProvider } from '../modules/bookings/src/index';
 import { loadMoveCategoriesFromCsv } from '../packages/shared/infrastructure/index';
 
 const catalog = loadMoveCategoriesFromCsv();
@@ -22,10 +23,14 @@ const demoIds = ['56', '166', '110']; // Computer Monitors, Furniture, Men's Clo
 const demoCategories = catalog.filter((category) => demoIds.includes(category.id));
 
 const FUTURE_DATE = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+const preRegisteredGoods: PreRegisteredGoodsProvider = {
+    findById: async () => null,
+};
 
 async function main(): Promise<void> {
     const { createIndividualBooking, operatorNotifier, strategyId } = await createBookingsModule({
         categories: demoCategories,
+        preRegisteredGoods,
     });
 
     console.log(`\nMOVE categories loaded from CSV: ${catalog.length}`);

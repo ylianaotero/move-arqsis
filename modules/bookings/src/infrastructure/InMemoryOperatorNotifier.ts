@@ -7,9 +7,8 @@ export interface OperatorNotification {
 }
 
 /**
- * In-memory notifier: enqueues the booking escalated to the Operator (F19). Enqueuing is
- * immediate (non-blocking) to honor the spec's < 1 s target. A real implementation would publish
- * the event to a queue/topic (pub-sub) consumed by the Operator's inbox.
+ * In-memory notifier: enqueues the booking escalated to the Operator (F19). A real implementation
+ * would publish the event to a queue/topic consumed by the Operator's inbox.
  */
 export class InMemoryOperatorNotifier implements OperatorNotifier {
     private readonly notifications: OperatorNotification[] = [];

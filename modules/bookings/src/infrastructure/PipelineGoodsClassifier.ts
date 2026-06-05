@@ -9,10 +9,8 @@ import {
 import type { GoodsClassification, GoodsClassifier } from '../application/ports/GoodsClassifier';
 
 /**
- * Adapter implementing the {@link GoodsClassifier} port on top of the `@move/filters` pipeline
- * (Pipes & Filters + Strategy, ADR 003). The concrete strategy (local generative AI, semantic
- * search, heuristic) is injected, so the bookings module is not coupled to any of them and they
- * can be swapped for the R10 experiment.
+ * Adapter implementing the {@link GoodsClassifier} port on top of the `@move/filters` pipeline.
+ * The concrete strategy is injected.
  */
 export class PipelineGoodsClassifier implements GoodsClassifier {
     private readonly pipeline: Pipeline<ProcessingContext>;

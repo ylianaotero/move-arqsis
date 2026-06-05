@@ -31,9 +31,6 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
                 const companyId = parseOptionalCompanyId(req.body);
 
                 if (companyId !== undefined) {
-                    if (!bookings.createCompanyBooking) {
-                        throw new BookingValidationError(['Company bookings are not available.']);
-                    }
                     const booking = await bookings.createCompanyBooking.execute(
                         parseCreateCompanyBooking(req.body, companyId)
                     );
@@ -90,12 +87,11 @@ function parseCompanyGoods(value: unknown): CompanyBookingGoodInput[] {
         if (good.goodId !== undefined) {
             if (
                 good.description !== undefined ||
-                good.categoryId !== undefined ||
                 good.value !== undefined ||
                 good.size !== undefined
             ) {
                 throw new BookingValidationError([
-                    `goods[${index}] must provide either goodId or ad-hoc details, not both.`,
+                    `goods[${index}] must provide either goodId or its own description, not both.`,
                 ]);
             }
             return { goodId: requireString(good.goodId, `goods[${index}].goodId`) };
@@ -103,7 +99,6 @@ function parseCompanyGoods(value: unknown): CompanyBookingGoodInput[] {
 
         const parsed: CompanyBookingGoodInput = {
             description: requireString(good.description, `goods[${index}].description`),
-            categoryId: requireString(good.categoryId, `goods[${index}].categoryId`),
         };
         if (good.value !== undefined) {
             parsed.value = requireNumber(good.value, `goods[${index}].value`);

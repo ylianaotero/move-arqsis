@@ -22,12 +22,15 @@ function futureIsoDate(): string {
 
 beforeEach(async () => {
     const catalogModule = createCatalogModule({ categories: CATEGORIES });
-    const bookingsModule = await createBookingsModule({
-        categories: CATEGORIES,
-        strategyId: 'keyword',
-        preRegisteredGoods: createPreRegisteredGoodsProvider(catalogModule.repository),
+    server = await createApiServer({
+        catalogModule,
+        bookingsModule: (catalog) =>
+            createBookingsModule({
+                categories: CATEGORIES,
+                strategyId: 'keyword',
+                preRegisteredGoods: createPreRegisteredGoodsProvider(catalog.repository),
+            }),
     });
-    server = await createApiServer({ bookingsModule, catalogModule });
     await new Promise<void>((resolve) => {
         server.listen(0, '127.0.0.1', resolve);
     });
@@ -145,7 +148,7 @@ describe('createApiServer', () => {
         ]);
     });
 
-    it('creates a company booking mixing pre-registered and ad-hoc goods (F4.2)', async () => {
+    it('creates a company booking mixing a pre-registered good and a typed good (F4.2)', async () => {
         const good = await (
             await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
                 method: 'POST',
@@ -163,24 +166,25 @@ describe('createApiServer', () => {
                 origin: 'Depósito central',
                 destination: 'Pocitos',
                 date: futureIsoDate(),
-                goods: [{ goodId: good.id }, { description: 'Silla de oficina', categoryId: '166' }],
+                goods: [{ goodId: good.id }, { description: 'Muebles de oficina' }],
             }),
         });
 
         const body = await response.json();
 
         expect(response.status).toBe(201);
+        expect(body.status).toBe('READY_FOR_PAYMENT');
         expect(body.goods).toEqual([
             {
                 description: 'Monitor HP',
                 categoryId: '56',
                 categoryName: 'Monitores de Computadora',
             },
-            { description: 'Silla de oficina', categoryId: '166', categoryName: 'Muebles' },
+            { description: 'Muebles de oficina', categoryId: '166', categoryName: 'Muebles' },
         ]);
     });
 
-    it('rejects an ad-hoc company good with a category outside the MOVE catalog (F4.2)', async () => {
+    it('escalates to the Operator when a typed company good cannot be classified (F4.2)', async () => {
         const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -190,17 +194,18 @@ describe('createApiServer', () => {
                 origin: 'Depósito central',
                 destination: 'Pocitos',
                 date: futureIsoDate(),
-                goods: [{ description: 'Algo raro', categoryId: '999' }],
+                goods: [{ description: 'algo totalmente irreconocible' }],
             }),
         });
 
         const body = await response.json();
 
-        expect(response.status).toBe(400);
-        expect(body.error).toContain('Invalid booking');
+        expect(response.status).toBe(201);
+        expect(body.status).toBe('REQUIRES_MANUAL_CLASSIFICATION');
+        expect(body.inferredCategoryId).toBeNull();
     });
 
-    it('rejects mixing a pre-registered good id with ad-hoc fields (F4.2)', async () => {
+    it('rejects mixing a pre-registered good id with a typed description (F4.2)', async () => {
         const good = await (
             await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
                 method: 'POST',
@@ -218,13 +223,13 @@ describe('createApiServer', () => {
                 origin: 'Depósito central',
                 destination: 'Pocitos',
                 date: futureIsoDate(),
-                goods: [{ goodId: good.id, categoryId: '56' }],
+                goods: [{ goodId: good.id, description: 'Muebles' }],
             }),
         });
         const body = await response.json();
 
         expect(response.status).toBe(400);
-        expect(body.details).toContain('goods[0] must provide either goodId or ad-hoc details, not both.');
+        expect(body.details).toContain('goods[0] must provide either goodId or its own description, not both.');
     });
 
     it('rejects a company booking referencing a good from another company (F4.2)', async () => {

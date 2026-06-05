@@ -21,23 +21,19 @@ import {
 } from './classificationStrategy';
 
 export interface CreateBookingsModuleOptions {
-    /** MOVE catalog. Loaded dynamically from the CSV by default. */
+    /** Loaded dynamically from the CSV */
     categories?: MoveCategory[];
-    /** Classification strategy. Resolved from the environment variable by default. */
+    /** Classification strategy. Resolved from env variable */
     strategyId?: ClassificationStrategyId;
     providers?: StrategyProviders;
     env?: NodeJS.ProcessEnv;
-    /**
-     * Source of the company's pre-registered goods (F3), required to enable company bookings (F4.2).
-     * When omitted, only individual bookings (F4.1) are available.
-     */
-    preRegisteredGoods?: PreRegisteredGoodsProvider;
+    /** Adapter to read pre-registered goods from the catalog */
+    preRegisteredGoods: PreRegisteredGoodsProvider;
 }
 
 export interface BookingsModule {
     createIndividualBooking: CreateIndividualBooking;
-    /** Available only when a {@link PreRegisteredGoodsProvider} is wired (F4.2). */
-    createCompanyBooking?: CreateCompanyBooking;
+    createCompanyBooking: CreateCompanyBooking;
     operatorNotifier: InMemoryOperatorNotifier;
     repository: BookingRepository;
     strategyId: ClassificationStrategyId;
@@ -46,13 +42,11 @@ export interface BookingsModule {
 }
 
 /**
- * Wires the bookings module (F4.1): loads the MOVE catalog, builds the classifier
- * with the strategy chosen dynamically (env var) and injects all dependencies of the
- * {@link CreateIndividualBooking} use case. The in-memory repository and notifier implementations
- * are replaceable without touching the use case.
+ * Loads the MOVE catalog, builds the classifier with the strategy chosen dynamically (env var)
+ * and injects all dependencies of the {@link CreateIndividualBooking} use case
  */
 export async function createBookingsModule(
-    options: CreateBookingsModuleOptions = {}
+    options: CreateBookingsModuleOptions
 ): Promise<BookingsModule> {
     const categories = options.categories ?? loadMoveCategoriesFromCsv();
     const strategyId = options.strategyId ?? resolveClassificationStrategyId(options.env);
@@ -76,16 +70,14 @@ export async function createBookingsModule(
         operatorNotifier,
     });
 
-    const categoryIds = new Set(categories.map((category) => category.id));
-    const createCompanyBooking = options.preRegisteredGoods
-        ? new CreateCompanyBooking({
-              clock,
-              idGenerator,
-              preRegisteredGoods: options.preRegisteredGoods,
-              repository,
-              isValidCategoryId: (categoryId) => categoryIds.has(categoryId),
-          })
-        : undefined;
+    const createCompanyBooking = new CreateCompanyBooking({
+        clock,
+        idGenerator,
+        preRegisteredGoods: options.preRegisteredGoods,
+        classifier,
+        repository,
+        operatorNotifier,
+    });
 
     return {
         createIndividualBooking,

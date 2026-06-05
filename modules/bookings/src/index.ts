@@ -27,7 +27,7 @@ export type {
     CreateCompanyBookingDeps,
     CompanyBookingGoodInput,
     PreRegisteredCompanyBookingGoodInput,
-    AdHocCompanyBookingGoodInput,
+    TypedCompanyBookingGoodInput,
 } from './application/CreateCompanyBooking';
 
 export { InMemoryBookingRepository } from './infrastructure/InMemoryBookingRepository';

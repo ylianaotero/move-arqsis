@@ -35,16 +35,9 @@ export interface CreateIndividualBookingDeps {
  * Flow:
  *  1. Validates the data (future date, origin/destination, at least one good with a description).
  *  2. Creates and persists the booking in PENDING_CLASSIFICATION status.
- *  3. Classifies each good's description through the {@link GoodsClassifier}
- *     (Pipes & Filters + Strategy, ADR 003; strategy swappable per R10).
- *  4. If every good gets a MOVE category -> infers the booking category from its goods and
- *     becomes READY_FOR_PAYMENT.
- *     If any could not be determined -> REQUIRES_MANUAL_CLASSIFICATION and an Operator is
- *     notified (F19) in a non-blocking way (the spec requires < 1 s).
- *
- * Availability (R7): if the classifier fails, the error is not propagated; the good stays
- * without a category and the booking is escalated to the Operator, keeping the flow operational
- * in a degraded mode.
+ *  3. Classifies each good's description through the {@link GoodsClassifier}.
+ *  4. If every good gets a MOVE category -> infers the booking category and becomes
+ *     READY_FOR_PAYMENT. Otherwise -> REQUIRES_MANUAL_CLASSIFICATION and the Operator is notified.
  */
 export class CreateIndividualBooking {
     constructor(private readonly deps: CreateIndividualBookingDeps) {}
@@ -89,7 +82,6 @@ export class CreateIndividualBooking {
             const result = await this.deps.classifier.classify(good.description);
             return result.categoryId;
         } catch {
-            // Degraded mode (R7): on a classifier failure, the booking is escalated to the Operator.
             return null;
         }
     }
