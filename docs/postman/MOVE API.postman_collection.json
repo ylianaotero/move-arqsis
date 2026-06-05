@@ -1,57 +1,30 @@
 {
   "info": {
-    "_postman_id": "bd1e09a9-0a89-4c5d-9a78-4b1f4fdf1f4f",
+    "_postman_id": "4e83b7b4-8623-4e75-8dab-0954bfb2ec8b",
     "name": "MOVE API",
     "description": "Colección maestra de la API de MOVE. Las carpetas se organizan por módulo/recurso (igual que los routers: /catalog, /bookings, y a futuro /transfers, /payments, /telemetry). A medida que se agreguen endpoints, sumarlos dentro de la carpeta del módulo correspondiente. Levantar con `npm run api:dev` desde `279404_301178_231810`.",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "33095968",
+    "_collection_link": "https://go.postman.co/collection/33095968-4e83b7b4-8623-4e75-8dab-0954bfb2ec8b?source=collection_link"
   },
-  "event": [
-    {
-      "listen": "prerequest",
-      "script": {
-        "type": "text/javascript",
-        "exec": [
-          "const future = new Date();",
-          "future.setFullYear(future.getFullYear() + 1);",
-          "pm.collectionVariables.set('futureDate', future.toISOString());"
-        ]
-      }
-    }
-  ],
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:3000",
-      "type": "string"
-    },
-    {
-      "key": "companyId",
-      "value": "company-1",
-      "type": "string"
-    },
-    {
-      "key": "customerId",
-      "value": "user-1",
-      "type": "string"
-    },
-    {
-      "key": "preRegisteredGoodId",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "futureDate",
-      "value": "",
-      "type": "string"
-    }
-  ],
   "item": [
     {
       "name": "General",
-      "description": "Endpoints transversales de la API (no atados a un módulo de dominio).",
       "item": [
         {
           "name": "GET /health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('health ok', () => pm.expect(pm.response.json()).to.have.property('status', 'ok'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [],
@@ -66,22 +39,73 @@
             },
             "description": "Verifica que la API esté levantada."
           },
-          "response": [],
+          "response": [
+            {
+              "name": "GET /health",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "health"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": null,
+              "header": [
+                {
+                  "key": "X-Powered-By",
+                  "value": "Express"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "Content-Length",
+                  "value": "15"
+                },
+                {
+                  "key": "ETag",
+                  "value": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\""
+                },
+                {
+                  "key": "Date",
+                  "value": "Fri, 05 Jun 2026 16:18:29 GMT"
+                },
+                {
+                  "key": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "key": "Keep-Alive",
+                  "value": "timeout=5"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"status\": \"ok\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET ruta inexistente (404)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('health ok', () => pm.expect(pm.response.json()).to.have.property('status', 'ok'));"
+                  "pm.test('status 404', () => pm.response.to.have.status(404));"
                 ]
               }
             }
-          ]
-        },
-        {
-          "name": "GET ruta inexistente (404)",
+          ],
           "request": {
             "method": "GET",
             "header": [],
@@ -96,30 +120,86 @@
             },
             "description": "Una ruta no registrada devuelve 404."
           },
-          "response": [],
-          "event": [
+          "response": [
             {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 404', () => pm.response.to.have.status(404));"
-                ]
-              }
+              "name": "GET ruta inexistente (404)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/unknown",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "unknown"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": null,
+              "header": [
+                {
+                  "key": "X-Powered-By",
+                  "value": "Express"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "Content-Length",
+                  "value": "21"
+                },
+                {
+                  "key": "ETag",
+                  "value": "W/\"15-bm7tJgu8FHlq5QU+Y6gDxOGPfRc\""
+                },
+                {
+                  "key": "Date",
+                  "value": "Fri, 05 Jun 2026 16:18:38 GMT"
+                },
+                {
+                  "key": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "key": "Keep-Alive",
+                  "value": "timeout=5"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Not found\"\n}"
             }
           ]
         }
-      ]
+      ],
+      "description": "Endpoints transversales de la API (no atados a un módulo de dominio)."
     },
     {
       "name": "Catalog",
-      "description": "Módulo catalog. Datos maestros de la empresa (preregistro de bienes, F3) y futuros endpoints del catálogo.",
       "item": [
         {
           "name": "Preregistro de bienes (F3)",
           "item": [
             {
               "name": "POST preregistrar bien frecuente",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "pm.test('returns generated id', () => pm.expect(body.id).to.be.a('string').and.not.empty);",
+                      "pm.test('category is Computer Monitors', () => pm.expect(body.categoryId).to.eql('56'));",
+                      "pm.collectionVariables.set('preRegisteredGoodId', body.id);"
+                    ]
+                  }
+                }
+              ],
               "request": {
                 "method": "POST",
                 "header": [
@@ -146,25 +226,86 @@
                 },
                 "description": "Crea un bien preregistrado para la empresa y guarda su id en `preRegisteredGoodId` (lo usan las reservas de empresa de F4.2)."
               },
-              "response": [],
+              "response": [
+                {
+                  "name": "POST preregistrar bien frecuente",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"description\": \"Monitor HP 24 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 500,\n  \"size\": 2,\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "catalog",
+                        "companies",
+                        "{{companyId}}",
+                        "goods"
+                      ]
+                    }
+                  },
+                  "status": "Created",
+                  "code": 201,
+                  "_postman_previewlanguage": null,
+                  "header": [
+                    {
+                      "key": "X-Powered-By",
+                      "value": "Express"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "320"
+                    },
+                    {
+                      "key": "ETag",
+                      "value": "W/\"140-bYLC+PdyMxxlwgFY+HYqAFw0J0E\""
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Fri, 05 Jun 2026 16:18:51 GMT"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Keep-Alive",
+                      "value": "timeout=5"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"id\": \"bd674dc6-22e0-4513-b3ab-ba8f571a2a35\",\n    \"companyId\": \"company-1\",\n    \"description\": \"Monitor HP 24 pulgadas\",\n    \"categoryId\": \"56\",\n    \"categoryName\": \"Monitores de Computadora\",\n    \"value\": 500,\n    \"size\": 2,\n    \"origin\": \"Depósito central\",\n    \"destination\": \"Pocitos\",\n    \"createdAt\": \"2026-06-05T16:18:51.554Z\",\n    \"updatedAt\": \"2026-06-05T16:18:51.554Z\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "GET listar bienes preregistrados",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status 201', () => pm.response.to.have.status(201));",
-                      "const body = pm.response.json();",
-                      "pm.test('returns generated id', () => pm.expect(body.id).to.be.a('string').and.not.empty);",
-                      "pm.test('category is Computer Monitors', () => pm.expect(body.categoryId).to.eql('56'));",
-                      "pm.collectionVariables.set('preRegisteredGoodId', body.id);"
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('returns an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
                     ]
                   }
                 }
-              ]
-            },
-            {
-              "name": "GET listar bienes preregistrados",
+              ],
               "request": {
                 "method": "GET",
                 "header": [],
@@ -182,7 +323,65 @@
                 },
                 "description": "Lista los bienes preregistrados de la empresa."
               },
-              "response": [],
+              "response": [
+                {
+                  "name": "GET listar bienes preregistrados",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "catalog",
+                        "companies",
+                        "{{companyId}}",
+                        "goods"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": null,
+                  "header": [
+                    {
+                      "key": "X-Powered-By",
+                      "value": "Express"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "324"
+                    },
+                    {
+                      "key": "ETag",
+                      "value": "W/\"144-4XZc+1kJqspZZoAljc9nJI6Q1Ok\""
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Fri, 05 Jun 2026 16:22:04 GMT"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Keep-Alive",
+                      "value": "timeout=5"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "[\n    {\n        \"id\": \"bd674dc6-22e0-4513-b3ab-ba8f571a2a35\",\n        \"companyId\": \"company-1\",\n        \"description\": \"Monitor Dell 27 pulgadas\",\n        \"categoryId\": \"56\",\n        \"categoryName\": \"Monitores de Computadora\",\n        \"value\": 650,\n        \"size\": 3,\n        \"origin\": \"Depósito central\",\n        \"destination\": \"Cordón\",\n        \"createdAt\": \"2026-06-05T16:18:51.554Z\",\n        \"updatedAt\": \"2026-06-05T16:19:31.452Z\"\n    }\n]"
+                }
+              ]
+            },
+            {
+              "name": "GET obtener bien preregistrado",
               "event": [
                 {
                   "listen": "test",
@@ -190,14 +389,11 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
-                      "pm.test('returns an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                      "pm.test('id matches collection variable', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('preRegisteredGoodId')));"
                     ]
                   }
                 }
-              ]
-            },
-            {
-              "name": "GET obtener bien preregistrado",
+              ],
               "request": {
                 "method": "GET",
                 "header": [],
@@ -216,7 +412,66 @@
                 },
                 "description": "Obtiene el bien preregistrado guardado por el POST anterior."
               },
-              "response": [],
+              "response": [
+                {
+                  "name": "GET obtener bien preregistrado",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "catalog",
+                        "companies",
+                        "{{companyId}}",
+                        "goods",
+                        "{{preRegisteredGoodId}}"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": null,
+                  "header": [
+                    {
+                      "key": "X-Powered-By",
+                      "value": "Express"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "320"
+                    },
+                    {
+                      "key": "ETag",
+                      "value": "W/\"140-bYLC+PdyMxxlwgFY+HYqAFw0J0E\""
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Fri, 05 Jun 2026 16:18:58 GMT"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Keep-Alive",
+                      "value": "timeout=5"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"id\": \"bd674dc6-22e0-4513-b3ab-ba8f571a2a35\",\n    \"companyId\": \"company-1\",\n    \"description\": \"Monitor HP 24 pulgadas\",\n    \"categoryId\": \"56\",\n    \"categoryName\": \"Monitores de Computadora\",\n    \"value\": 500,\n    \"size\": 2,\n    \"origin\": \"Depósito central\",\n    \"destination\": \"Pocitos\",\n    \"createdAt\": \"2026-06-05T16:18:51.554Z\",\n    \"updatedAt\": \"2026-06-05T16:18:51.554Z\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "PUT actualizar bien preregistrado",
               "event": [
                 {
                   "listen": "test",
@@ -224,14 +479,11 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
-                      "pm.test('id matches collection variable', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('preRegisteredGoodId')));"
+                      "pm.test('description updated', () => pm.expect(pm.response.json().description).to.eql('Monitor Dell 27 pulgadas'));"
                     ]
                   }
                 }
-              ]
-            },
-            {
-              "name": "PUT actualizar bien preregistrado",
+              ],
               "request": {
                 "method": "PUT",
                 "header": [
@@ -259,22 +511,86 @@
                 },
                 "description": "Actualiza el bien preregistrado guardado."
               },
-              "response": [],
+              "response": [
+                {
+                  "name": "PUT actualizar bien preregistrado",
+                  "originalRequest": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"description\": \"Monitor Dell 27 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 650,\n  \"size\": 3,\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Cordón\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "catalog",
+                        "companies",
+                        "{{companyId}}",
+                        "goods",
+                        "{{preRegisteredGoodId}}"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": null,
+                  "header": [
+                    {
+                      "key": "X-Powered-By",
+                      "value": "Express"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "322"
+                    },
+                    {
+                      "key": "ETag",
+                      "value": "W/\"142-J1yQr9gWoT1ACW8fG7RjmJ9LKPg\""
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Fri, 05 Jun 2026 16:19:31 GMT"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Keep-Alive",
+                      "value": "timeout=5"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"id\": \"bd674dc6-22e0-4513-b3ab-ba8f571a2a35\",\n    \"companyId\": \"company-1\",\n    \"description\": \"Monitor Dell 27 pulgadas\",\n    \"categoryId\": \"56\",\n    \"categoryName\": \"Monitores de Computadora\",\n    \"value\": 650,\n    \"size\": 3,\n    \"origin\": \"Depósito central\",\n    \"destination\": \"Cordón\",\n    \"createdAt\": \"2026-06-05T16:18:51.554Z\",\n    \"updatedAt\": \"2026-06-05T16:19:31.452Z\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "DELETE bien preregistrado",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status 200', () => pm.response.to.have.status(200));",
-                      "pm.test('description updated', () => pm.expect(pm.response.json().description).to.eql('Monitor Dell 27 pulgadas'));"
+                      "pm.test('status 204', () => pm.response.to.have.status(204));"
                     ]
                   }
                 }
-              ]
-            },
-            {
-              "name": "DELETE bien preregistrado",
+              ],
               "request": {
                 "method": "DELETE",
                 "header": [],
@@ -293,18 +609,7 @@
                 },
                 "description": "Borra el bien preregistrado guardado. Nota: si lo corrés, las reservas de empresa por `goodId` fallarán hasta volver a ejecutar el POST de preregistro."
               },
-              "response": [],
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status 204', () => pm.response.to.have.status(204));"
-                    ]
-                  }
-                }
-              ]
+              "response": []
             }
           ]
         },
@@ -313,6 +618,18 @@
           "item": [
             {
               "name": "POST preregistro con categoría inexistente (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 400', () => pm.response.to.have.status(400));",
+                      "pm.test('invalid catalog data', () => pm.expect(pm.response.json().error).to.contain('Invalid catalog data'));"
+                    ]
+                  }
+                }
+              ],
               "request": {
                 "method": "POST",
                 "header": [
@@ -339,33 +656,99 @@
                 },
                 "description": "Una categoría fuera del catálogo MOVE devuelve 400."
               },
-              "response": [],
-              "event": [
+              "response": [
                 {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status 400', () => pm.response.to.have.status(400));",
-                      "pm.test('invalid catalog data', () => pm.expect(pm.response.json().error).to.contain('Invalid catalog data'));"
-                    ]
-                  }
+                  "name": "POST preregistro con categoría inexistente (400)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"description\": \"Bien frecuente\",\n  \"categoryId\": \"999999\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "catalog",
+                        "companies",
+                        "{{companyId}}",
+                        "goods"
+                      ]
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": null,
+                  "header": [
+                    {
+                      "key": "X-Powered-By",
+                      "value": "Express"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "141"
+                    },
+                    {
+                      "key": "ETag",
+                      "value": "W/\"8d-QU+mndnsXY/ab1Gu2bdWIFHwMcQ\""
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Fri, 05 Jun 2026 16:19:55 GMT"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Keep-Alive",
+                      "value": "timeout=5"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"error\": \"Invalid catalog data: categoryId does not exist in the MOVE catalog.\",\n    \"details\": [\n        \"categoryId does not exist in the MOVE catalog.\"\n    ]\n}"
                 }
               ]
             }
           ]
         }
-      ]
+      ],
+      "description": "Módulo catalog. Datos maestros de la empresa (preregistro de bienes, F3) y futuros endpoints del catálogo."
     },
     {
       "name": "Bookings",
-      "description": "Módulo bookings. Crear reservas (F4.1 cliente particular, F4.2 cliente empresa) y futuros endpoints de reservas.",
       "item": [
         {
           "name": "Cliente Particular (F4.1)",
           "item": [
             {
               "name": "POST reserva particular clasificada",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
+                      "pm.test('classified as Computer Monitors', () => pm.expect(body.inferredCategoryId).to.eql('56'));"
+                    ]
+                  }
+                }
+              ],
               "request": {
                 "method": "POST",
                 "header": [
@@ -389,7 +772,71 @@
                 },
                 "description": "Crea una reserva particular y clasifica el bien por descripción."
               },
-              "response": [],
+              "response": [
+                {
+                  "name": "POST reserva particular clasificada",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": \"Centro\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
+                    }
+                  },
+                  "status": "Created",
+                  "code": 201,
+                  "_postman_previewlanguage": null,
+                  "header": [
+                    {
+                      "key": "X-Powered-By",
+                      "value": "Express"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "403"
+                    },
+                    {
+                      "key": "ETag",
+                      "value": "W/\"193-tdQLCw7yE/q3QpwTndr+jyDtvFU\""
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Fri, 05 Jun 2026 16:20:02 GMT"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Keep-Alive",
+                      "value": "timeout=5"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"id\": \"ba2546e9-9425-4fd1-9214-b0baa89509c4\",\n    \"customerId\": \"cust-1\",\n    \"companyId\": null,\n    \"origin\": \"Centro\",\n    \"destination\": \"Pocitos\",\n    \"date\": \"2027-06-05T16:20:02.218Z\",\n    \"inferredCategoryId\": \"56\",\n    \"inferredCategoryName\": \"Monitores de Computadora\",\n    \"goods\": [\n        {\n            \"description\": \"un monitor\",\n            \"categoryId\": \"56\",\n            \"categoryName\": \"Monitores de Computadora\"\n        }\n    ],\n    \"status\": \"READY_FOR_PAYMENT\",\n    \"createdAt\": \"2026-06-05T16:20:02.233Z\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "POST reserva particular requiere operador",
               "event": [
                 {
                   "listen": "test",
@@ -398,15 +845,12 @@
                     "exec": [
                       "pm.test('status 201', () => pm.response.to.have.status(201));",
                       "const body = pm.response.json();",
-                      "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
-                      "pm.test('classified as Computer Monitors', () => pm.expect(body.inferredCategoryId).to.eql('56'));"
+                      "pm.test('requires manual classification', () => pm.expect(body.status).to.eql('REQUIRES_MANUAL_CLASSIFICATION'));",
+                      "pm.test('no inferred category', () => pm.expect(body.inferredCategoryId).to.eql(null));"
                     ]
                   }
                 }
-              ]
-            },
-            {
-              "name": "POST reserva particular requiere operador",
+              ],
               "request": {
                 "method": "POST",
                 "header": [
@@ -430,19 +874,66 @@
                 },
                 "description": "Muestra el flujo F19: si no se puede clasificar, queda para clasificación manual."
               },
-              "response": [],
-              "event": [
+              "response": [
                 {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status 201', () => pm.response.to.have.status(201));",
-                      "const body = pm.response.json();",
-                      "pm.test('requires manual classification', () => pm.expect(body.status).to.eql('REQUIRES_MANUAL_CLASSIFICATION'));",
-                      "pm.test('no inferred category', () => pm.expect(body.inferredCategoryId).to.eql(null));"
-                    ]
-                  }
+                  "name": "POST reserva particular requiere operador",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"customerId\": \"cust-2\",\n  \"origin\": \"Centro\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus\" }\n  ]\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
+                    }
+                  },
+                  "status": "Created",
+                  "code": 201,
+                  "_postman_previewlanguage": null,
+                  "header": [
+                    {
+                      "key": "X-Powered-By",
+                      "value": "Express"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "382"
+                    },
+                    {
+                      "key": "ETag",
+                      "value": "W/\"17e-pgJzCOiWeMNnpeQURg7tgsotByM\""
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Fri, 05 Jun 2026 16:20:26 GMT"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Keep-Alive",
+                      "value": "timeout=5"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"id\": \"3e92cf71-6924-4fd5-ba0d-5de6574753e0\",\n    \"customerId\": \"cust-2\",\n    \"companyId\": null,\n    \"origin\": \"Centro\",\n    \"destination\": \"Pocitos\",\n    \"date\": \"2027-06-05T16:20:26.245Z\",\n    \"inferredCategoryId\": null,\n    \"inferredCategoryName\": null,\n    \"goods\": [\n        {\n            \"description\": \"xyzzy qwerty plumbus\",\n            \"categoryId\": null,\n            \"categoryName\": null\n        }\n    ],\n    \"status\": \"REQUIRES_MANUAL_CLASSIFICATION\",\n    \"createdAt\": \"2026-06-05T16:20:26.261Z\"\n}"
                 }
               ]
             }
@@ -453,6 +944,24 @@
           "item": [
             {
               "name": "POST empresa con bien preregistrado",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
+                      "pm.test('uses pre-registered category', () => pm.expect(body.goods[0].categoryId).to.eql('56'));",
+                      "pm.test('preloads value and size', () => {",
+                      "  pm.expect(body.goods[0].value).to.eql(650);",
+                      "  pm.expect(body.goods[0].size).to.eql(3);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
               "request": {
                 "method": "POST",
                 "header": [
@@ -476,7 +985,71 @@
                 },
                 "description": "Usa el bien preregistrado creado en F3. Antes de correr este request, ejecutar el POST de preregistro (Catalog)."
               },
-              "response": [],
+              "response": [
+                {
+                  "name": "POST empresa con bien preregistrado",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\" }\n  ]\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
+                    }
+                  },
+                  "status": "Created",
+                  "code": 201,
+                  "_postman_previewlanguage": null,
+                  "header": [
+                    {
+                      "key": "X-Powered-By",
+                      "value": "Express"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "456"
+                    },
+                    {
+                      "key": "ETag",
+                      "value": "W/\"1c8-4ZJ7WtXPVNylQRLsARyiGmWnxlc\""
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Fri, 05 Jun 2026 16:20:33 GMT"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Keep-Alive",
+                      "value": "timeout=5"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"id\": \"f5f26274-4262-47b4-88f9-4baef1b9c487\",\n    \"customerId\": \"user-1\",\n    \"companyId\": \"company-1\",\n    \"origin\": \"Depósito central\",\n    \"destination\": \"Pocitos\",\n    \"date\": \"2027-06-05T16:20:33.837Z\",\n    \"inferredCategoryId\": \"56\",\n    \"inferredCategoryName\": \"Monitores de Computadora\",\n    \"goods\": [\n        {\n            \"description\": \"Monitor Dell 27 pulgadas\",\n            \"value\": 650,\n            \"size\": 3,\n            \"categoryId\": \"56\",\n            \"categoryName\": \"Monitores de Computadora\"\n        }\n    ],\n    \"status\": \"READY_FOR_PAYMENT\",\n    \"createdAt\": \"2026-06-05T16:20:33.852Z\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "POST empresa mezclando preregistrado y tipeado",
               "event": [
                 {
                   "listen": "test",
@@ -486,18 +1059,11 @@
                       "pm.test('status 201', () => pm.response.to.have.status(201));",
                       "const body = pm.response.json();",
                       "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
-                      "pm.test('uses pre-registered category', () => pm.expect(body.goods[0].categoryId).to.eql('56'));",
-                      "pm.test('preloads value and size', () => {",
-                      "  pm.expect(body.goods[0].value).to.eql(650);",
-                      "  pm.expect(body.goods[0].size).to.eql(3);",
-                      "});"
+                      "pm.test('typed good classified as perfume category', () => pm.expect(body.goods[1].categoryName).to.eql('Perfumes y Fragancias'));"
                     ]
                   }
                 }
-              ]
-            },
-            {
-              "name": "POST empresa mezclando preregistrado y tipeado",
+              ],
               "request": {
                 "method": "POST",
                 "header": [
@@ -521,7 +1087,71 @@
                 },
                 "description": "El bien preregistrado no se clasifica; el bien tipeado se clasifica por el pipeline."
               },
-              "response": [],
+              "response": [
+                {
+                  "name": "POST empresa mezclando preregistrado y tipeado",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\" },\n    { \"description\": \"un perfume\" }\n  ]\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
+                    }
+                  },
+                  "status": "Created",
+                  "code": 201,
+                  "_postman_previewlanguage": null,
+                  "header": [
+                    {
+                      "key": "X-Powered-By",
+                      "value": "Express"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "542"
+                    },
+                    {
+                      "key": "ETag",
+                      "value": "W/\"21e-Ni6MwYQzsXiyPshsS2z/ajhAhRs\""
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Fri, 05 Jun 2026 16:25:41 GMT"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Keep-Alive",
+                      "value": "timeout=5"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"id\": \"ce7bbd3c-e4e7-4700-8b33-cec0441c4ac5\",\n    \"customerId\": \"user-1\",\n    \"companyId\": \"company-1\",\n    \"origin\": \"Depósito central\",\n    \"destination\": \"Pocitos\",\n    \"date\": \"2027-06-05T16:25:41.725Z\",\n    \"inferredCategoryId\": \"56\",\n    \"inferredCategoryName\": \"Monitores de Computadora\",\n    \"goods\": [\n        {\n            \"description\": \"Monitor Dell 27 pulgadas\",\n            \"value\": 650,\n            \"size\": 3,\n            \"categoryId\": \"56\",\n            \"categoryName\": \"Monitores de Computadora\"\n        },\n        {\n            \"description\": \"un perfume\",\n            \"categoryId\": \"46\",\n            \"categoryName\": \"Perfumes y Fragancias\"\n        }\n    ],\n    \"status\": \"READY_FOR_PAYMENT\",\n    \"createdAt\": \"2026-06-05T16:25:41.739Z\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "POST empresa con bien tipeado no clasificable",
               "event": [
                 {
                   "listen": "test",
@@ -530,15 +1160,11 @@
                     "exec": [
                       "pm.test('status 201', () => pm.response.to.have.status(201));",
                       "const body = pm.response.json();",
-                      "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
-                      "pm.test('typed good classified as perfume category', () => pm.expect(body.goods[1].categoryName).to.eql('Perfumes y Fragancias'));"
+                      "pm.test('requires manual classification', () => pm.expect(body.status).to.eql('REQUIRES_MANUAL_CLASSIFICATION'));"
                     ]
                   }
                 }
-              ]
-            },
-            {
-              "name": "POST empresa con bien tipeado no clasificable",
+              ],
               "request": {
                 "method": "POST",
                 "header": [
@@ -562,18 +1188,66 @@
                 },
                 "description": "Si un bien tipeado por la empresa no se puede clasificar, queda para operador."
               },
-              "response": [],
-              "event": [
+              "response": [
                 {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status 201', () => pm.response.to.have.status(201));",
-                      "const body = pm.response.json();",
-                      "pm.test('requires manual classification', () => pm.expect(body.status).to.eql('REQUIRES_MANUAL_CLASSIFICATION'));"
-                    ]
-                  }
+                  "name": "POST empresa con bien tipeado no clasificable",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus\" }\n  ]\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
+                    }
+                  },
+                  "status": "Created",
+                  "code": 201,
+                  "_postman_previewlanguage": null,
+                  "header": [
+                    {
+                      "key": "X-Powered-By",
+                      "value": "Express"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "400"
+                    },
+                    {
+                      "key": "ETag",
+                      "value": "W/\"190-muxyIfad6yfpLCc0+U8L4W/Xwkg\""
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Fri, 05 Jun 2026 16:28:34 GMT"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Keep-Alive",
+                      "value": "timeout=5"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"id\": \"fdeafe81-0624-45d1-8e2b-eb6733c05ccc\",\n    \"customerId\": \"user-1\",\n    \"companyId\": \"company-1\",\n    \"origin\": \"Depósito central\",\n    \"destination\": \"Pocitos\",\n    \"date\": \"2027-06-05T16:28:34.977Z\",\n    \"inferredCategoryId\": null,\n    \"inferredCategoryName\": null,\n    \"goods\": [\n        {\n            \"description\": \"xyzzy qwerty plumbus\",\n            \"categoryId\": null,\n            \"categoryName\": null\n        }\n    ],\n    \"status\": \"REQUIRES_MANUAL_CLASSIFICATION\",\n    \"createdAt\": \"2026-06-05T16:28:34.992Z\"\n}"
                 }
               ]
             }
@@ -584,6 +1258,18 @@
           "item": [
             {
               "name": "POST booking con fecha pasada (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 400', () => pm.response.to.have.status(400));",
+                      "pm.test('invalid booking', () => pm.expect(pm.response.json().error).to.contain('Invalid booking'));"
+                    ]
+                  }
+                }
+              ],
               "request": {
                 "method": "POST",
                 "header": [
@@ -607,7 +1293,71 @@
                 },
                 "description": "Una fecha pasada devuelve 400."
               },
-              "response": [],
+              "response": [
+                {
+                  "name": "POST booking con fecha pasada (400)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": \"Centro\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"2020-01-01T00:00:00.000Z\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": null,
+                  "header": [
+                    {
+                      "key": "X-Powered-By",
+                      "value": "Express"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "106"
+                    },
+                    {
+                      "key": "ETag",
+                      "value": "W/\"6a-qWngQvFtxT7QFWWLvkIB1Dw9Bbg\""
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Fri, 05 Jun 2026 16:28:56 GMT"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Keep-Alive",
+                      "value": "timeout=5"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"error\": \"Invalid booking: The date must be in the future.\",\n    \"details\": [\n        \"The date must be in the future.\"\n    ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "POST empresa mezclando goodId y descripción (400)",
               "event": [
                 {
                   "listen": "test",
@@ -615,14 +1365,11 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 400', () => pm.response.to.have.status(400));",
-                      "pm.test('invalid booking', () => pm.expect(pm.response.json().error).to.contain('Invalid booking'));"
+                      "pm.test('exclusive good shape validation', () => pm.expect(pm.response.json().details).to.include('goods[0] must provide either goodId or its own description, not both.'));"
                     ]
                   }
                 }
-              ]
-            },
-            {
-              "name": "POST empresa mezclando goodId y descripción (400)",
+              ],
               "request": {
                 "method": "POST",
                 "header": [
@@ -646,22 +1393,83 @@
                 },
                 "description": "Un good no puede mezclar `goodId` con descripción propia."
               },
-              "response": [],
+              "response": [
+                {
+                  "name": "POST empresa mezclando goodId y descripción (400)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\", \"description\": \"un monitor\" }\n  ]\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": null,
+                  "header": [
+                    {
+                      "key": "X-Powered-By",
+                      "value": "Express"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "182"
+                    },
+                    {
+                      "key": "ETag",
+                      "value": "W/\"b6-39iXgSBP5bwvoqNB9qCmeAIPp4k\""
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Fri, 05 Jun 2026 16:29:05 GMT"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Keep-Alive",
+                      "value": "timeout=5"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"error\": \"Invalid booking: goods[0] must provide either goodId or its own description, not both.\",\n    \"details\": [\n        \"goods[0] must provide either goodId or its own description, not both.\"\n    ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "GET /bookings método no permitido (405)",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status 400', () => pm.response.to.have.status(400));",
-                      "pm.test('exclusive good shape validation', () => pm.expect(pm.response.json().details).to.include('goods[0] must provide either goodId or its own description, not both.'));"
+                      "pm.test('status 405', () => pm.response.to.have.status(405));",
+                      "pm.test('allow POST', () => pm.expect(pm.response.headers.get('allow')).to.eql('POST'));"
                     ]
                   }
                 }
-              ]
-            },
-            {
-              "name": "GET /bookings método no permitido (405)",
+              ],
               "request": {
                 "method": "GET",
                 "header": [],
@@ -676,23 +1484,103 @@
                 },
                 "description": "GET sobre /bookings no está permitido (405 con header Allow)."
               },
-              "response": [],
-              "event": [
+              "response": [
                 {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status 405', () => pm.response.to.have.status(405));",
-                      "pm.test('allow POST', () => pm.expect(pm.response.headers.get('allow')).to.eql('POST'));"
-                    ]
-                  }
+                  "name": "GET /bookings método no permitido (405)",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
+                    }
+                  },
+                  "status": "Method Not Allowed",
+                  "code": 405,
+                  "_postman_previewlanguage": null,
+                  "header": [
+                    {
+                      "key": "X-Powered-By",
+                      "value": "Express"
+                    },
+                    {
+                      "key": "Allow",
+                      "value": "POST"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "30"
+                    },
+                    {
+                      "key": "ETag",
+                      "value": "W/\"1e-iziTnYcqoJggpt2KVA8fS/so0II\""
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Fri, 05 Jun 2026 16:29:21 GMT"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Keep-Alive",
+                      "value": "timeout=5"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"error\": \"Method not allowed\"\n}"
                 }
               ]
             }
           ]
         }
-      ]
+      ],
+      "description": "Módulo bookings. Crear reservas (F4.1 cliente particular, F4.2 cliente empresa) y futuros endpoints de reservas."
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const future = new Date();",
+          "future.setFullYear(future.getFullYear() + 1);",
+          "pm.collectionVariables.set('futureDate', future.toISOString());"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "companyId",
+      "value": "company-1"
+    },
+    {
+      "key": "customerId",
+      "value": "user-1"
+    },
+    {
+      "key": "preRegisteredGoodId",
+      "value": ""
+    },
+    {
+      "key": "futureDate",
+      "value": ""
     }
   ]
 }
