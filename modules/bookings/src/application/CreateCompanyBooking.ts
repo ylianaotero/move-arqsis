@@ -206,10 +206,10 @@ function isPreRegisteredGoodInput(
 }
 
 function hasTypedGoodFields(item: unknown): boolean {
-    const maybeGood = item as Record<string, unknown>;
+    const candidate = item as Record<string, unknown>;
     return (
-        maybeGood.description !== undefined ||
-        maybeGood.value !== undefined ||
-        maybeGood.size !== undefined
+        candidate.description !== undefined ||
+        candidate.value !== undefined ||
+        candidate.size !== undefined
     );
 }

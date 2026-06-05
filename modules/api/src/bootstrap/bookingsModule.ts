@@ -43,7 +43,7 @@ export interface BookingsModule {
 
 /**
  * Loads the MOVE catalog, builds the classifier with the strategy chosen dynamically (env var)
- * and injects all dependencies of the {@link CreateIndividualBooking} use case
+ * and injects all dependencies of the {@link CreateIndividualBooking} and {@link CreateCompanyBooking} use cases
  */
 export async function createBookingsModule(
     options: CreateBookingsModuleOptions
