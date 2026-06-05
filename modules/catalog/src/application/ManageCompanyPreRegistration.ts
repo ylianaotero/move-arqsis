@@ -15,6 +15,8 @@ export interface RegisterGoodInput {
     companyId: string;
     description: string;
     categoryId: string;
+    value?: number;
+    size?: number;
     origin?: string;
     destination?: string;
 }
@@ -56,6 +58,8 @@ export class ManageCompanyPreRegistration {
             companyId: input.companyId.trim(),
             description: input.description.trim(),
             categoryId: input.categoryId.trim(),
+            value: normalizeOptionalNumber(input.value),
+            size: normalizeOptionalNumber(input.size),
             origin: normalizeOptional(input.origin),
             destination: normalizeOptional(input.destination),
             createdAt: now,
@@ -77,6 +81,8 @@ export class ManageCompanyPreRegistration {
 
         good.description = input.description.trim();
         good.categoryId = input.categoryId.trim();
+        good.value = normalizeOptionalNumber(input.value);
+        good.size = normalizeOptionalNumber(input.size);
         good.origin = normalizeOptional(input.origin);
         good.destination = normalizeOptional(input.destination);
         good.updatedAt = this.deps.clock.now();
@@ -106,6 +112,12 @@ export class ManageCompanyPreRegistration {
         } else if (!this.deps.isValidCategoryId(input.categoryId.trim())) {
             errors.push('categoryId does not exist in the MOVE catalog.');
         }
+        if (!isValidOptionalNumber(input.value)) {
+            errors.push('value must be a non-negative number when provided.');
+        }
+        if (!isValidOptionalNumber(input.size)) {
+            errors.push('size must be a non-negative number when provided.');
+        }
         if (errors.length > 0) {
             throw new CatalogValidationError(errors);
         }
@@ -128,4 +140,14 @@ export class ManageCompanyPreRegistration {
 function normalizeOptional(value: string | undefined): string | null {
     const trimmed = value?.trim();
     return trimmed ? trimmed : null;
+}
+
+/** Returns the optional number, or null when missing. */
+function normalizeOptionalNumber(value: number | undefined): number | null {
+    return value === undefined ? null : value;
+}
+
+/** A missing value is valid; when present it must be a non-negative finite number. */
+function isValidOptionalNumber(value: number | undefined): boolean {
+    return value === undefined || (typeof value === 'number' && Number.isFinite(value) && value >= 0);
 }

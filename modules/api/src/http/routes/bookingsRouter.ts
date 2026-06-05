@@ -1,4 +1,4 @@
-import { BookingValidationError, type Booking } from '@move/bookings';
+import { BookingValidationError, type Booking, type CompanyBookingGoodInput } from '@move/bookings';
 import { Router, type Request, type Response } from 'express';
 
 import type { BookingsModule } from '../../bootstrap/bookingsModule';
@@ -29,11 +29,16 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
         .post(
             asyncHandler(async (req: Request, res: Response) => {
                 const companyId = parseOptionalCompanyId(req.body);
+
                 if (companyId !== undefined) {
-                    // F4.2 (company customer booking) is not implemented yet.
-                    throw new BookingValidationError([
-                        'Company bookings (companyId) are not supported yet.',
-                    ]);
+                    if (!bookings.createCompanyBooking) {
+                        throw new BookingValidationError(['Company bookings are not available.']);
+                    }
+                    const booking = await bookings.createCompanyBooking.execute(
+                        parseCreateCompanyBooking(req.body, companyId)
+                    );
+                    res.status(201).json(serializeBooking(booking, resolveCategoryName));
+                    return;
                 }
 
                 const booking = await bookings.createIndividualBooking.execute(
@@ -47,6 +52,67 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
         });
 
     return router;
+}
+
+function parseCreateCompanyBooking(
+    rawBody: unknown,
+    companyId: string
+): {
+    customerId: string;
+    companyId: string;
+    goods: CompanyBookingGoodInput[];
+    date: Date;
+    origin: string;
+    destination: string;
+} {
+    const body = (rawBody ?? {}) as Record<string, unknown>;
+    return {
+        customerId: requireString(body.customerId, 'customerId'),
+        companyId,
+        goods: parseCompanyGoods(body.goods),
+        date: parseDate(body.date, 'date'),
+        origin: requireString(body.origin, 'origin'),
+        destination: requireString(body.destination, 'destination'),
+    };
+}
+
+function parseCompanyGoods(value: unknown): CompanyBookingGoodInput[] {
+    if (!Array.isArray(value)) {
+        throw new BookingValidationError(['goods must be an array.']);
+    }
+
+    return value.map((rawGood, index) => {
+        if (!rawGood || typeof rawGood !== 'object' || Array.isArray(rawGood)) {
+            throw new BookingValidationError([`goods[${index}] must be an object.`]);
+        }
+        const good = rawGood as Record<string, unknown>;
+
+        if (good.goodId !== undefined) {
+            if (
+                good.description !== undefined ||
+                good.categoryId !== undefined ||
+                good.value !== undefined ||
+                good.size !== undefined
+            ) {
+                throw new BookingValidationError([
+                    `goods[${index}] must provide either goodId or ad-hoc details, not both.`,
+                ]);
+            }
+            return { goodId: requireString(good.goodId, `goods[${index}].goodId`) };
+        }
+
+        const parsed: CompanyBookingGoodInput = {
+            description: requireString(good.description, `goods[${index}].description`),
+            categoryId: requireString(good.categoryId, `goods[${index}].categoryId`),
+        };
+        if (good.value !== undefined) {
+            parsed.value = requireNumber(good.value, `goods[${index}].value`);
+        }
+        if (good.size !== undefined) {
+            parsed.size = requireNumber(good.size, `goods[${index}].size`);
+        }
+        return parsed;
+    });
 }
 
 function parseOptionalCompanyId(rawBody: unknown): string | undefined {
@@ -126,6 +192,7 @@ function serializeBooking(booking: Booking, resolveCategoryName: CategoryNameRes
     return {
         id: booking.id,
         customerId: booking.customerId,
+        companyId: booking.companyId,
         origin: booking.origin,
         destination: booking.destination,
         date: booking.date.toISOString(),

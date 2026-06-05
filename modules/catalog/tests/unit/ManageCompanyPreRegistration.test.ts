@@ -25,11 +25,13 @@ beforeEach(() => {
 });
 
 describe('ManageCompanyPreRegistration', () => {
-    it('pre-registers a good associated with a MOVE category and optional origin/destination', async () => {
+    it('pre-registers a good with category, value, size and optional origin/destination', async () => {
         const good = await useCase.registerGood({
             companyId: 'company-1',
             description: 'Monitor HP 24 pulgadas',
             categoryId: '56',
+            value: 500,
+            size: 2,
             origin: 'Depósito central',
             destination: 'Pocitos',
         });
@@ -39,6 +41,8 @@ describe('ManageCompanyPreRegistration', () => {
             companyId: 'company-1',
             description: 'Monitor HP 24 pulgadas',
             categoryId: '56',
+            value: 500,
+            size: 2,
             origin: 'Depósito central',
             destination: 'Pocitos',
             createdAt: NOW,
@@ -47,15 +51,28 @@ describe('ManageCompanyPreRegistration', () => {
         await expect(useCase.list('company-1')).resolves.toMatchObject({ goods: [good] });
     });
 
-    it('leaves origin/destination as null when not provided', async () => {
+    it('leaves value, size, origin and destination as null when not provided', async () => {
         const good = await useCase.registerGood({
             companyId: 'company-1',
             description: 'Quiero trasladar un monitor y una silla',
             categoryId: '56',
         });
 
+        expect(good.value).toBeNull();
+        expect(good.size).toBeNull();
         expect(good.origin).toBeNull();
         expect(good.destination).toBeNull();
+    });
+
+    it('rejects a negative value', async () => {
+        await expect(
+            useCase.registerGood({
+                companyId: 'company-1',
+                description: 'Monitor',
+                categoryId: '56',
+                value: -1,
+            })
+        ).rejects.toBeInstanceOf(CatalogValidationError);
     });
 
     it('updates and deletes an existing pre-registered good', async () => {

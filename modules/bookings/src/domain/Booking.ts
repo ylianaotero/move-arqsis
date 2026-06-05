@@ -15,6 +15,7 @@ export enum BookingStatus {
 export interface Booking {
     readonly id: string;
     readonly customerId: string;
+    readonly companyId: string | null;
     readonly origin: string;
     readonly destination: string;
     readonly date: Date;

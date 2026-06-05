@@ -8,6 +8,8 @@ import { methodNotAllowed } from '../methodNotAllowed';
 interface GoodRequestBody {
     description?: unknown;
     categoryId?: unknown;
+    value?: unknown;
+    size?: unknown;
     origin?: unknown;
     destination?: unknown;
 }
@@ -81,6 +83,8 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
 function parseGoodBody(rawBody: unknown): {
     description: string;
     categoryId: string;
+    value?: number;
+    size?: number;
     origin?: string;
     destination?: string;
 } {
@@ -88,6 +92,8 @@ function parseGoodBody(rawBody: unknown): {
     return {
         description: requireString(body.description, 'description'),
         categoryId: requireString(body.categoryId, 'categoryId'),
+        value: optionalNumber(body.value, 'value'),
+        size: optionalNumber(body.size, 'size'),
         origin: optionalString(body.origin, 'origin'),
         destination: optionalString(body.destination, 'destination'),
     };
@@ -110,6 +116,16 @@ function optionalString(value: unknown, fieldName: string): string | undefined {
     return value;
 }
 
+function optionalNumber(value: unknown, fieldName: string): number | undefined {
+    if (value === undefined || value === null) {
+        return undefined;
+    }
+    if (typeof value !== 'number' || Number.isNaN(value)) {
+        throw new CatalogValidationError([`${fieldName} must be a number.`]);
+    }
+    return value;
+}
+
 function serializeGood(good: PreRegisteredGood, categoryNameById: Map<string, string>): object {
     return {
         id: good.id,
@@ -117,6 +133,8 @@ function serializeGood(good: PreRegisteredGood, categoryNameById: Map<string, st
         description: good.description,
         categoryId: good.categoryId,
         categoryName: categoryNameById.get(good.categoryId) ?? null,
+        value: good.value,
+        size: good.size,
         origin: good.origin,
         destination: good.destination,
         createdAt: good.createdAt.toISOString(),

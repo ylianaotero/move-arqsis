@@ -3,6 +3,7 @@ import { createServer, type Server } from 'http';
 
 import { createBookingsModule, type BookingsModule } from '../bootstrap/bookingsModule';
 import { createCatalogModule, type CatalogModule } from '../bootstrap/catalogModule';
+import { createPreRegisteredGoodsProvider } from '../bootstrap/preRegisteredGoodsProvider';
 import { errorHandler } from './middleware/errorHandler';
 import { createRouter } from './router';
 
@@ -34,7 +35,13 @@ export function createApiApp(bookingsModule: BookingsModule, catalogModule: Cata
 }
 
 export async function createApiServer(options: CreateApiServerOptions = {}): Promise<Server> {
-    const bookingsModule = options.bookingsModule ?? (await createBookingsModule());
+    // Catalog is created first so the bookings module (F4.2) can read the company's pre-registered
+    // goods through an adapter, without depending on the catalog module directly.
     const catalogModule = options.catalogModule ?? createCatalogModule();
+    const bookingsModule =
+        options.bookingsModule ??
+        (await createBookingsModule({
+            preRegisteredGoods: createPreRegisteredGoodsProvider(catalogModule.repository),
+        }));
     return createServer(createApiApp(bookingsModule, catalogModule));
 }

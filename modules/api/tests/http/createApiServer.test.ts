@@ -6,6 +6,7 @@ import type { MoveCategory } from '@move/shared/domain';
 import { createApiServer } from '../../src/http/createApiServer';
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
 import { createCatalogModule } from '../../src/bootstrap/catalogModule';
+import { createPreRegisteredGoodsProvider } from '../../src/bootstrap/preRegisteredGoodsProvider';
 
 const CATEGORIES: MoveCategory[] = [
     { id: '56', nameEn: 'Computer Monitors', nameEs: 'Monitores de Computadora', description: 'monitores LED' },
@@ -20,8 +21,12 @@ function futureIsoDate(): string {
 }
 
 beforeEach(async () => {
-    const bookingsModule = await createBookingsModule({ categories: CATEGORIES, strategyId: 'keyword' });
     const catalogModule = createCatalogModule({ categories: CATEGORIES });
+    const bookingsModule = await createBookingsModule({
+        categories: CATEGORIES,
+        strategyId: 'keyword',
+        preRegisteredGoods: createPreRegisteredGoodsProvider(catalogModule.repository),
+    });
     server = await createApiServer({ bookingsModule, catalogModule });
     await new Promise<void>((resolve) => {
         server.listen(0, '127.0.0.1', resolve);
@@ -88,24 +93,166 @@ describe('createApiServer', () => {
         expect(body.details.length).toBeGreaterThanOrEqual(3);
     });
 
-    it('rejects company bookings until F4.2 is implemented', async () => {
+    it('creates a company booking from pre-registered goods, preloading value/size (F4.2)', async () => {
+        const good = await (
+            await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    description: 'Monitor HP',
+                    categoryId: '56',
+                    value: 500,
+                    size: 2,
+                    origin: 'Depósito central',
+                    destination: 'Pocitos',
+                }),
+            })
+        ).json();
+
+        expect(good).toMatchObject({ value: 500, size: 2 });
+
         const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 companyId: 'company-1',
-                customerId: 'cust-1',
-                origin: 'Centro',
+                customerId: 'user-1',
+                origin: 'Depósito central',
                 destination: 'Pocitos',
                 date: futureIsoDate(),
-                goods: [{ description: 'dos monitores' }],
+                goods: [{ goodId: good.id }],
+            }),
+        });
+
+        const body = await response.json();
+
+        expect(response.status).toBe(201);
+        expect(body).toMatchObject({
+            companyId: 'company-1',
+            customerId: 'user-1',
+            inferredCategoryId: '56',
+            inferredCategoryName: 'Monitores de Computadora',
+            status: 'READY_FOR_PAYMENT',
+        });
+        expect(body.goods).toEqual([
+            {
+                description: 'Monitor HP',
+                value: 500,
+                size: 2,
+                categoryId: '56',
+                categoryName: 'Monitores de Computadora',
+            },
+        ]);
+    });
+
+    it('creates a company booking mixing pre-registered and ad-hoc goods (F4.2)', async () => {
+        const good = await (
+            await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ description: 'Monitor HP', categoryId: '56' }),
+            })
+        ).json();
+
+        const response = await fetch(`${baseUrl}/bookings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                companyId: 'company-1',
+                customerId: 'user-1',
+                origin: 'Depósito central',
+                destination: 'Pocitos',
+                date: futureIsoDate(),
+                goods: [{ goodId: good.id }, { description: 'Silla de oficina', categoryId: '166' }],
+            }),
+        });
+
+        const body = await response.json();
+
+        expect(response.status).toBe(201);
+        expect(body.goods).toEqual([
+            {
+                description: 'Monitor HP',
+                categoryId: '56',
+                categoryName: 'Monitores de Computadora',
+            },
+            { description: 'Silla de oficina', categoryId: '166', categoryName: 'Muebles' },
+        ]);
+    });
+
+    it('rejects an ad-hoc company good with a category outside the MOVE catalog (F4.2)', async () => {
+        const response = await fetch(`${baseUrl}/bookings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                companyId: 'company-1',
+                customerId: 'user-1',
+                origin: 'Depósito central',
+                destination: 'Pocitos',
+                date: futureIsoDate(),
+                goods: [{ description: 'Algo raro', categoryId: '999' }],
             }),
         });
 
         const body = await response.json();
 
         expect(response.status).toBe(400);
-        expect(body.details).toContain('Company bookings (companyId) are not supported yet.');
+        expect(body.error).toContain('Invalid booking');
+    });
+
+    it('rejects mixing a pre-registered good id with ad-hoc fields (F4.2)', async () => {
+        const good = await (
+            await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ description: 'Monitor HP', categoryId: '56' }),
+            })
+        ).json();
+
+        const response = await fetch(`${baseUrl}/bookings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                companyId: 'company-1',
+                customerId: 'user-1',
+                origin: 'Depósito central',
+                destination: 'Pocitos',
+                date: futureIsoDate(),
+                goods: [{ goodId: good.id, categoryId: '56' }],
+            }),
+        });
+        const body = await response.json();
+
+        expect(response.status).toBe(400);
+        expect(body.details).toContain('goods[0] must provide either goodId or ad-hoc details, not both.');
+    });
+
+    it('rejects a company booking referencing a good from another company (F4.2)', async () => {
+        const good = await (
+            await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ description: 'Monitor HP', categoryId: '56' }),
+            })
+        ).json();
+
+        const response = await fetch(`${baseUrl}/bookings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                companyId: 'company-2',
+                customerId: 'user-1',
+                origin: 'Depósito central',
+                destination: 'Pocitos',
+                date: futureIsoDate(),
+                goods: [{ goodId: good.id }],
+            }),
+        });
+
+        const body = await response.json();
+
+        expect(response.status).toBe(400);
+        expect(body.error).toContain('Invalid booking');
     });
 
     it('returns 400 for malformed JSON', async () => {

@@ -26,3 +26,21 @@ export function createGood(input: GoodInput): Good {
         categoryId: null,
     };
 }
+
+/**
+ * Builds a good that already has a MOVE category assigned. Used for company bookings (F4.2), whose
+ * goods come from the company's pre-registered data (F3) and therefore skip text classification.
+ */
+export function createPreClassifiedGood(input: {
+    description: string;
+    categoryId: string;
+    value?: number;
+    size?: number;
+}): Good {
+    return {
+        description: input.description,
+        value: input.value,
+        size: input.size,
+        categoryId: input.categoryId,
+    };
+}

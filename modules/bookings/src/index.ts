@@ -1,5 +1,5 @@
 export type { GoodInput, Good } from './domain/Good';
-export { createGood } from './domain/Good';
+export { createGood, createPreClassifiedGood } from './domain/Good';
 export {
     BookingStatus,
     allGoodsClassified,
@@ -11,12 +11,24 @@ export { BookingValidationError } from './domain/errors';
 export type { GoodsClassifier, GoodsClassification } from './application/ports/GoodsClassifier';
 export type { OperatorNotifier } from './application/ports/OperatorNotifier';
 export type { BookingRepository } from './application/ports/BookingRepository';
+export type {
+    PreRegisteredGoodsProvider,
+    PreRegisteredCompanyGood,
+} from './application/ports/PreRegisteredGoodsProvider';
 
 export { CreateIndividualBooking } from './application/CreateIndividualBooking';
 export type {
     CreateIndividualBookingInput,
     CreateIndividualBookingDeps,
 } from './application/CreateIndividualBooking';
+export { CreateCompanyBooking } from './application/CreateCompanyBooking';
+export type {
+    CreateCompanyBookingInput,
+    CreateCompanyBookingDeps,
+    CompanyBookingGoodInput,
+    PreRegisteredCompanyBookingGoodInput,
+    AdHocCompanyBookingGoodInput,
+} from './application/CreateCompanyBooking';
 
 export { InMemoryBookingRepository } from './infrastructure/InMemoryBookingRepository';
 export { InMemoryOperatorNotifier } from './infrastructure/InMemoryOperatorNotifier';

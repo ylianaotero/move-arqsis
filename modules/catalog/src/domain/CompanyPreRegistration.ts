@@ -8,6 +8,8 @@ export interface PreRegisteredGood {
     readonly companyId: string;
     description: string;
     categoryId: string;
+    value: number | null;
+    size: number | null;
     origin: string | null;
     destination: string | null;
     readonly createdAt: Date;
