@@ -16,6 +16,7 @@ describe('parseMoveCategoriesCsv', () => {
             id: '56',
             nameEn: 'Computer Monitors',
             nameEs: 'Monitores de Computadora',
+            source: 'csv',
         });
         expect(categories[0]?.description).toContain('monitores y pantallas para computadora');
     });

@@ -1,4 +1,5 @@
 import { CatalogValidationError, type PreRegisteredGood } from '@move/catalog';
+import type { MoveCategory } from '@move/shared/domain';
 import { Router, type Request, type Response } from 'express';
 
 import type { CatalogModule } from '../../bootstrap/catalogModule';
@@ -21,6 +22,15 @@ interface GoodRequestBody {
 export function createCatalogRouter(catalog: CatalogModule): Router {
     const router = Router();
     const categoryNameById = new Map(catalog.categories.map((category) => [category.id, category.nameEs]));
+
+    router
+        .route('/categories')
+        .get((_req: Request, res: Response) => {
+            res.status(200).json(catalog.categories.map(serializeCategory));
+        })
+        .all((_req: Request, res: Response) => {
+            methodNotAllowed(res, ['GET']);
+        });
 
     router
         .route('/companies/:companyId/goods')
@@ -139,5 +149,16 @@ function serializeGood(good: PreRegisteredGood, categoryNameById: Map<string, st
         destination: good.destination,
         createdAt: good.createdAt.toISOString(),
         updatedAt: good.updatedAt.toISOString(),
+    };
+}
+
+function serializeCategory(category: MoveCategory): object {
+    const description = category.description.trim();
+    return {
+        id: category.id,
+        nameEs: category.nameEs,
+        nameEn: category.nameEn,
+        description: description.length > 0 ? description : null,
+        source: category.source ?? 'csv',
     };
 }

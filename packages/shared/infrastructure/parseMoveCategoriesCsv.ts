@@ -57,7 +57,7 @@ function parseLine(line: string): MoveCategory | null {
         return null;
     }
 
-    return { id, nameEn, nameEs, description };
+    return { id, nameEn, nameEs, description, source: 'csv' };
 }
 
 /** Separa por comas respetando las comillas (las comas dentro de comillas no separan). */

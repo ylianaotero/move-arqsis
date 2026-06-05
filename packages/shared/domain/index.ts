@@ -1,2 +1,2 @@
-export type { MoveCategory } from './MoveCategory';
+export type { MoveCategory, MoveCategorySource } from './MoveCategory';
 export { categoryRepresentativeText } from './MoveCategory';

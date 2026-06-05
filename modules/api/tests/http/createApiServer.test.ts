@@ -403,4 +403,26 @@ describe('createApiServer', () => {
         expect(response.status).toBe(405);
         expect(response.headers.get('allow')).toBe('GET, POST');
     });
+
+    it('lists the MOVE categories through GET /catalog/categories', async () => {
+        const response = await fetch(`${baseUrl}/catalog/categories`);
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body).toHaveLength(2);
+        expect(body[0]).toEqual({
+            id: '56',
+            nameEs: 'Monitores de Computadora',
+            nameEn: 'Computer Monitors',
+            description: 'monitores LED',
+            source: 'csv',
+        });
+    });
+
+    it('returns 405 for unsupported methods on categories collection', async () => {
+        const response = await fetch(`${baseUrl}/catalog/categories`, { method: 'POST' });
+
+        expect(response.status).toBe(405);
+        expect(response.headers.get('allow')).toBe('GET');
+    });
 });

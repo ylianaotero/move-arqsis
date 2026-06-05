@@ -1,3 +1,5 @@
+export type MoveCategorySource = 'csv' | 'admin';
+
 /**
  * MOVE catalog category, as it comes in the categories CSV
  * (`packages/shared/infrastructure/data/product-categories.csv`).
@@ -7,12 +9,10 @@
  */
 export interface MoveCategory {
     id: string;
-    /** English name (`category_name` column). */
     nameEn: string;
-    /** Spanish name (`category_name_es` column). */
     nameEs: string;
-    /** Description with example goods of the category (`description` column). */
     description: string;
+    source?: MoveCategorySource;
 }
 
 /**
