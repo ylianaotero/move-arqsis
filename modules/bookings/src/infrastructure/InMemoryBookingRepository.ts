@@ -15,4 +15,16 @@ export class InMemoryBookingRepository implements BookingRepository {
     async findById(id: string): Promise<Booking | null> {
         return this.bookings.get(id) ?? null;
     }
+
+    async existsByCategoryId(categoryId: string): Promise<boolean> {
+        for (const booking of this.bookings.values()) {
+            if (booking.inferredCategoryId === categoryId) {
+                return true;
+            }
+            if (booking.goods.some((good) => good.categoryId === categoryId)) {
+                return true;
+            }
+        }
+        return false;
+    }
 }
