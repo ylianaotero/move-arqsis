@@ -16,4 +16,19 @@ export type {
     UpdateGoodInput,
 } from './application/ManageCompanyPreRegistration';
 
+export { ManageCategories } from './application/ManageCategories';
+export type {
+    ManageCategoriesDeps,
+    CreateCategoryInput,
+    UpdateCategoryInput,
+} from './application/ManageCategories';
+
+export { ManageCategoryRules } from './application/ManageCategoryRules';
+export type {
+    ManageCategoryRulesDeps,
+    UpsertCategoryRuleInput,
+} from './application/ManageCategoryRules';
+
 export { InMemoryCompanyPreRegistrationRepository } from './infrastructure/InMemoryCompanyPreRegistrationRepository';
+export { InMemoryCategoryRepository } from './infrastructure/InMemoryCategoryRepository';
+export { InMemoryCategoryRuleRepository } from './infrastructure/InMemoryCategoryRuleRepository';
