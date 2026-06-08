@@ -1,4 +1,5 @@
 import { BookingStatus, type PreRegisteredGoodsProvider } from '@move/bookings';
+import type { EventPublisher } from '@move/shared/application';
 import type { MoveCategory } from '@move/shared/domain';
 import { describe, expect, it } from 'vitest';
 
@@ -14,6 +15,9 @@ const FUTURE_DATE = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 const PRE_REGISTERED_GOODS_PROVIDER: PreRegisteredGoodsProvider = {
     findById: async () => null,
 };
+const EVENT_PUBLISHER: EventPublisher = {
+    publish: async () => undefined,
+};
 
 describe('createBookingsModule', () => {
     it('wires the use case with the given strategy and classifies a booking', async () => {
@@ -21,6 +25,7 @@ describe('createBookingsModule', () => {
             categories: CATEGORIES,
             strategyId: 'keyword',
             preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
+            eventPublisher: EVENT_PUBLISHER,
         });
 
         expect(mod.strategyId).toBe('keyword');
@@ -44,6 +49,7 @@ describe('createBookingsModule', () => {
             categories: CATEGORIES,
             env: { [CLASSIFICATION_STRATEGY_ENV_VAR]: 'keyword' },
             preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
+            eventPublisher: EVENT_PUBLISHER,
         });
 
         expect(mod.strategyId).toBe('keyword');
@@ -55,6 +61,7 @@ describe('createBookingsModule', () => {
                 categories: CATEGORIES,
                 env: { [CLASSIFICATION_STRATEGY_ENV_VAR]: 'no-existe' },
                 preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
+                eventPublisher: EVENT_PUBLISHER,
             })
         ).rejects.toThrow(CLASSIFICATION_STRATEGY_ENV_VAR);
     });
