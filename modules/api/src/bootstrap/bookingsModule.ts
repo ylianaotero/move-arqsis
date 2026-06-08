@@ -11,6 +11,7 @@ import {
     SystemClock,
     UuidGenerator,
 } from '@move/shared/infrastructure';
+import type { EventPublisher } from '@move/shared/application';
 import type { MoveCategory } from '@move/shared/domain';
 
 import { createGoodsClassifier } from './goodsClassifier';
@@ -29,6 +30,8 @@ export interface CreateBookingsModuleOptions {
     env?: NodeJS.ProcessEnv;
     /** Adapter to read pre-registered goods from the catalog */
     preRegisteredGoods: PreRegisteredGoodsProvider;
+    /** Bus used to publish BOOKING_CREATED (consumed by the catalog projection and observability) */
+    eventPublisher: EventPublisher;
 }
 
 export interface BookingsModule {
@@ -68,6 +71,7 @@ export async function createBookingsModule(
         classifier,
         repository,
         operatorNotifier,
+        eventPublisher: options.eventPublisher,
     });
 
     const createCompanyBooking = new CreateCompanyBooking({
@@ -77,6 +81,7 @@ export async function createBookingsModule(
         classifier,
         repository,
         operatorNotifier,
+        eventPublisher: options.eventPublisher,
     });
 
     return {

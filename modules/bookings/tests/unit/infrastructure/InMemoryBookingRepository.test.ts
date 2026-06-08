@@ -45,41 +45,4 @@ describe('InMemoryBookingRepository', () => {
             status: BookingStatus.ReadyForPayment,
         });
     });
-
-    describe('existsByCategoryId', () => {
-        it('returns true when the category is the inferred category of a booking', async () => {
-            await repository.save(booking({ inferredCategoryId: '56', goods: [] }));
-
-            await expect(repository.existsByCategoryId('56')).resolves.toBe(true);
-        });
-
-        it('returns true when the category is used by one of the goods', async () => {
-            await repository.save(
-                booking({
-                    inferredCategoryId: null,
-                    goods: [
-                        { description: 'Sofa', categoryId: '12' },
-                        { description: 'Mesa', categoryId: '34' },
-                    ],
-                }),
-            );
-
-            await expect(repository.existsByCategoryId('34')).resolves.toBe(true);
-        });
-
-        it('returns false when no booking references the category', async () => {
-            await repository.save(
-                booking({
-                    inferredCategoryId: '56',
-                    goods: [{ description: 'Sofa', categoryId: '12' }],
-                }),
-            );
-
-            await expect(repository.existsByCategoryId('99')).resolves.toBe(false);
-        });
-
-        it('returns false when there are no bookings', async () => {
-            await expect(repository.existsByCategoryId('56')).resolves.toBe(false);
-        });
-    });
 });

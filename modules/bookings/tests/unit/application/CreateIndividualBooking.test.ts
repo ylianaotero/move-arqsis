@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { BOOKING_CREATED } from '@move/shared/domain';
+
 import {
     CreateIndividualBooking,
     type CreateIndividualBookingInput,
@@ -9,6 +11,7 @@ import { BookingValidationError } from '../../../src/domain/errors';
 import { InMemoryOperatorNotifier } from '../../../src/infrastructure/InMemoryOperatorNotifier';
 import { InMemoryBookingRepository } from '../../../src/infrastructure/InMemoryBookingRepository';
 import { createFakeClock } from '../../doubles/fakeClock';
+import { createRecordingEventPublisher } from '../../doubles/recordingEventPublisher';
 import { createFailingClassifier, createStubClassifier } from '../../doubles/stubClassifier';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
@@ -17,6 +20,7 @@ const PAST_DATE = new Date('2025-06-01T12:00:00Z');
 
 let repository: InMemoryBookingRepository;
 let operatorNotifier: InMemoryOperatorNotifier;
+let publisher: ReturnType<typeof createRecordingEventPublisher>;
 let sequence: number;
 
 function build(classifier = createStubClassifier({ 'a monitor': '56' })): CreateIndividualBooking {
@@ -26,6 +30,7 @@ function build(classifier = createStubClassifier({ 'a monitor': '56' })): Create
         classifier,
         repository,
         operatorNotifier,
+        eventPublisher: publisher,
     });
 }
 
@@ -43,6 +48,7 @@ function input(overrides: Partial<CreateIndividualBookingInput> = {}): CreateInd
 beforeEach(() => {
     repository = new InMemoryBookingRepository();
     operatorNotifier = new InMemoryOperatorNotifier();
+    publisher = createRecordingEventPublisher();
     sequence = 0;
 });
 
@@ -118,5 +124,20 @@ describe('CreateIndividualBooking', () => {
             expect(err).toBeInstanceOf(BookingValidationError);
             expect((err as BookingValidationError).errors.length).toBeGreaterThanOrEqual(3);
         }
+    });
+
+    it('publishes a BOOKING_CREATED event with the resolved category ids', async () => {
+        const booking = await build(createStubClassifier({ 'a monitor': '56', 'a couch': '166' })).execute(
+            input({ goods: [{ description: 'a monitor' }, { description: 'a couch' }] })
+        );
+
+        expect(publisher.events).toHaveLength(1);
+        expect(publisher.events[0]?.topic).toBe(BOOKING_CREATED);
+        expect(publisher.events[0]?.payload).toEqual({
+            bookingId: booking.id,
+            customerId: 'cust-1',
+            companyId: null,
+            categoryIds: ['56', '166'],
+        });
     });
 });
