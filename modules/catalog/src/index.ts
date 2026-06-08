@@ -24,7 +24,7 @@ export type {
     UpdateCategoryInput,
 } from './application/ManageCategories';
 
-export { ManageCategoryRules } from './application/ManageCategoryRules';
+export { ManageCategoryRules, MAX_CATEGORIES_WITH_RULES } from './application/ManageCategoryRules';
 export type {
     ManageCategoryRulesDeps,
     UpsertCategoryRuleInput,

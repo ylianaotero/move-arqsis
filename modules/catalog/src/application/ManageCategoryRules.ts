@@ -20,12 +20,15 @@ export interface UpsertCategoryRuleInput {
     costSurchargePercent: number;
 }
 
+export const MAX_CATEGORIES_WITH_RULES = 5;
+
 /**
  * F8 (Administrator role - Category rules management).
  *
  * Rules are data-driven: the administrator edits them at runtime through the API without changing
  * code. A rule is keyed by `categoryId` and is later consumed by F5 (cost surcharge) and F15/F16
- * (monitoring/alerts). Deleting a rule is refused once the category has been used in a booking.
+ * (monitoring/alerts). At most {@link MAX_CATEGORIES_WITH_RULES} categories can have a rule at once.
+ * Deleting a rule is refused once the category has been used in a booking.
  */
 export class ManageCategoryRules {
     constructor(private readonly deps: ManageCategoryRulesDeps) {}
@@ -48,6 +51,15 @@ export class ManageCategoryRules {
         const categoryId = input.categoryId.trim();
 
         const existing = await this.deps.categoryRuleRepository.findByCategoryId(categoryId);
+        if (!existing) {
+            const definedRules = await this.deps.categoryRuleRepository.list();
+            if (definedRules.length >= MAX_CATEGORIES_WITH_RULES) {
+                throw new CatalogValidationError([
+                    `Cannot define rules for more than ${MAX_CATEGORIES_WITH_RULES} categories.`,
+                ]);
+            }
+        }
+
         const now = this.deps.clock.now();
         const rule: CategoryRule = {
             categoryId,

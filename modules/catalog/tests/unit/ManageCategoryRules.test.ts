@@ -6,6 +6,7 @@ import {
     InMemoryCategoryRepository,
     InMemoryCategoryRuleRepository,
     ManageCategoryRules,
+    MAX_CATEGORIES_WITH_RULES,
     type RuleUsageChecker,
 } from '../../src';
 import { CatalogConflictError, CatalogNotFoundError, CatalogValidationError } from '../../src/domain/errors';
@@ -125,4 +126,45 @@ describe('ManageCategoryRules', () => {
         await expect(useCase.delete('56')).rejects.toBeInstanceOf(CatalogConflictError);
         await expect(categoryRuleRepository.findByCategoryId('56')).resolves.not.toBeNull();
     });
+
+    it(`refuses to define rules for more than ${MAX_CATEGORIES_WITH_RULES} categories`, async () => {
+        const ids = await seedManyCategories(MAX_CATEGORIES_WITH_RULES + 1);
+        for (const id of ids.slice(0, MAX_CATEGORIES_WITH_RULES)) {
+            await useCase.upsert({ ...validInput, categoryId: id });
+        }
+
+        const overflowId = ids[MAX_CATEGORIES_WITH_RULES]!;
+        await expect(
+            useCase.upsert({ ...validInput, categoryId: overflowId })
+        ).rejects.toBeInstanceOf(CatalogValidationError);
+        await expect(categoryRuleRepository.list()).resolves.toHaveLength(MAX_CATEGORIES_WITH_RULES);
+    });
+
+    it('still allows editing an existing rule when the limit is reached', async () => {
+        const ids = await seedManyCategories(MAX_CATEGORIES_WITH_RULES);
+        for (const id of ids) {
+            await useCase.upsert({ ...validInput, categoryId: id });
+        }
+
+        const edited = await useCase.upsert({ ...validInput, categoryId: ids[0]!, costSurchargePercent: 99 });
+
+        expect(edited.costSurchargePercent).toBe(99);
+        await expect(categoryRuleRepository.list()).resolves.toHaveLength(MAX_CATEGORIES_WITH_RULES);
+    });
 });
+
+async function seedManyCategories(count: number): Promise<string[]> {
+    const ids: string[] = [];
+    for (let index = 1; index <= count; index++) {
+        const id = `cat-${index}`;
+        await categoryRepository.save({
+            id,
+            nameEs: `Categoría ${index}`,
+            nameEn: `Category ${index}`,
+            description: '',
+            source: 'admin',
+        });
+        ids.push(id);
+    }
+    return ids;
+}

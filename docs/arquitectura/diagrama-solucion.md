@@ -186,7 +186,24 @@ clasificar, la reserva se escala al operador igual que en F4.1.
 
 ---
 
-## 6. Endpoints expuestos hoy
+## 6. Reglas de negocio de F8 (configurar categorías y reglas)
+
+El enunciado define varias reglas para F8 que viven en los casos de uso de `catalog`
+(`ManageCategories` / `ManageCategoryRules`), no en la capa HTTP:
+
+- Las categorías del CSV (`source: 'csv'`) son **read-only**: no se pueden editar ni eliminar.
+  El administrador puede crear nuevas categorías (`source: 'admin'`) en cualquier momento.
+- Se pueden definir reglas para **un máximo de 5 categorías** a la vez
+  (`MAX_CATEGORIES_WITH_RULES`). Llegado el límite, se puede seguir **editando** las 5 reglas
+  existentes, pero no crear una sexta (devuelve `400`).
+- Las reglas son **editables en runtime** sin tocar código (es el objetivo de F8).
+- **No se permite eliminar** una categoría ni su regla si la categoría ya fue usada en una
+  reserva (devuelve `409`). Esa verificación se apoya en la proyección `CategoryUsage`
+  alimentada por eventos (ver [ADR 005](../adrs/005-event-bus-y-proyeccion-uso-categorias.md)).
+
+---
+
+## 7. Endpoints expuestos hoy
 
 | Método | Ruta | Descripción | Requisito |
 |--------|------|-------------|-----------|
