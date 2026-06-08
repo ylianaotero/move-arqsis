@@ -419,8 +419,8 @@ describe('createApiServer', () => {
             nameEn: 'Computer Monitors',
             description: 'monitores LED',
             source: 'csv',
-            rule: null,
         });
+        expect(body[0]).not.toHaveProperty('rule');
     });
 
     it('creates, gets, updates and deletes admin categories (F8)', async () => {
@@ -441,14 +441,15 @@ describe('createApiServer', () => {
             nameEn: 'Musical instruments',
             description: 'guitarras y pianos',
             source: 'admin',
-            rule: null,
         });
+        expect(created).not.toHaveProperty('rule');
 
         const getResponse = await fetch(`${baseUrl}/catalog/categories/${created.id}`);
         const found = await getResponse.json();
 
         expect(getResponse.status).toBe(200);
-        expect(found).toMatchObject({ id: created.id, nameEs: 'Instrumentos musicales', rule: null });
+        expect(found).toMatchObject({ id: created.id, nameEs: 'Instrumentos musicales' });
+        expect(found).not.toHaveProperty('rule');
 
         const updateResponse = await fetch(`${baseUrl}/catalog/categories/${created.id}`, {
             method: 'PUT',
@@ -468,8 +469,8 @@ describe('createApiServer', () => {
             nameEn: 'Fragile instruments',
             description: null,
             source: 'admin',
-            rule: null,
         });
+        expect(updated).not.toHaveProperty('rule');
 
         const deleteResponse = await fetch(`${baseUrl}/catalog/categories/${created.id}`, {
             method: 'DELETE',
@@ -519,7 +520,19 @@ describe('createApiServer', () => {
         expect(getResponse.status).toBe(200);
         expect(rule).toMatchObject({ categoryId: '56', requiresMonitoring: true });
 
-        const categoryResponse = await fetch(`${baseUrl}/catalog/categories/56`);
+        const categoriesWithRulesResponse = await fetch(`${baseUrl}/catalog/categories?includeRules=true`);
+        const categoriesWithRules = await categoriesWithRulesResponse.json();
+
+        expect(categoriesWithRulesResponse.status).toBe(200);
+        expect(categoriesWithRules[0].rule).toMatchObject({ categoryId: '56', requiresMonitoring: true });
+
+        const categoryWithoutRulesResponse = await fetch(`${baseUrl}/catalog/categories/56`);
+        const categoryWithoutRules = await categoryWithoutRulesResponse.json();
+
+        expect(categoryWithoutRulesResponse.status).toBe(200);
+        expect(categoryWithoutRules).not.toHaveProperty('rule');
+
+        const categoryResponse = await fetch(`${baseUrl}/catalog/categories/56?includeRules=true`);
         const category = await categoryResponse.json();
 
         expect(categoryResponse.status).toBe(200);

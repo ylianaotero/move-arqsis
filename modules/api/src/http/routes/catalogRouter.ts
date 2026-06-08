@@ -43,17 +43,20 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
         return new Map(rules.map((rule) => [rule.categoryId, rule]));
     };
 
+    const shouldIncludeRules = (req: Request): boolean => req.query.includeRules === 'true';
+
     router
         .route('/categories')
         .get(
-            asyncHandler(async (_req: Request, res: Response) => {
-                const [categories, ruleByCategoryId] = await Promise.all([
-                    catalog.manageCategories.list(),
-                    loadCategoryRules(),
-                ]);
+            asyncHandler(async (req: Request, res: Response) => {
+                const categories = await catalog.manageCategories.list();
+                const ruleByCategoryId = shouldIncludeRules(req) ? await loadCategoryRules() : null;
                 res.status(200).json(
                     categories.map((category) =>
-                        serializeCategory(category, ruleByCategoryId.get(category.id) ?? null)
+                        serializeCategory(
+                            category,
+                            ruleByCategoryId ? ruleByCategoryId.get(category.id) ?? null : undefined
+                        )
                     )
                 );
             })
@@ -61,7 +64,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
         .post(
             asyncHandler(async (req: Request, res: Response) => {
                 const category = await catalog.manageCategories.create(parseCategoryBody(req.body));
-                res.status(201).json(serializeCategory(category, null));
+                res.status(201).json(serializeCategory(category));
             })
         )
         .all((_req: Request, res: Response) => {
@@ -72,11 +75,14 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
         .route('/categories/:categoryId')
         .get(
             asyncHandler(async (req: Request, res: Response) => {
-                const [category, ruleByCategoryId] = await Promise.all([
-                    catalog.manageCategories.get(req.params.categoryId),
-                    loadCategoryRules(),
-                ]);
-                res.status(200).json(serializeCategory(category, ruleByCategoryId.get(category.id) ?? null));
+                const category = await catalog.manageCategories.get(req.params.categoryId);
+                const ruleByCategoryId = shouldIncludeRules(req) ? await loadCategoryRules() : null;
+                res.status(200).json(
+                    serializeCategory(
+                        category,
+                        ruleByCategoryId ? ruleByCategoryId.get(category.id) ?? null : undefined
+                    )
+                );
             })
         )
         .put(
@@ -85,8 +91,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
                     categoryId: req.params.categoryId,
                     ...parseCategoryBody(req.body),
                 });
-                const ruleByCategoryId = await loadCategoryRules();
-                res.status(200).json(serializeCategory(category, ruleByCategoryId.get(category.id) ?? null));
+                res.status(200).json(serializeCategory(category));
             })
         )
         .delete(
@@ -287,14 +292,22 @@ function serializeGood(good: PreRegisteredGood, categoryNameById: Map<string, st
     };
 }
 
-function serializeCategory(category: MoveCategory, rule: CategoryRule | null): object {
+function serializeCategory(category: MoveCategory, rule?: CategoryRule | null): object {
     const description = category.description.trim();
-    return {
+    const body = {
         id: category.id,
         nameEs: category.nameEs,
         nameEn: category.nameEn,
         description: description.length > 0 ? description : null,
         source: category.source ?? 'csv',
+    };
+
+    if (rule === undefined) {
+        return body;
+    }
+
+    return {
+        ...body,
         rule: rule ? serializeCategoryRule(rule) : null,
     };
 }
