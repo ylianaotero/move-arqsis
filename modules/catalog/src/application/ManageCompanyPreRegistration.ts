@@ -8,7 +8,7 @@ export interface ManageCompanyPreRegistrationDeps {
     clock: Clock;
     idGenerator: IdGenerator;
     repository: CompanyPreRegistrationRepository;
-    isValidCategoryId: (categoryId: string) => boolean;
+    isValidCategoryId: (categoryId: string) => boolean | Promise<boolean>;
 }
 
 export interface RegisterGoodInput {
@@ -51,7 +51,7 @@ export class ManageCompanyPreRegistration {
     }
 
     async registerGood(input: RegisterGoodInput): Promise<PreRegisteredGood> {
-        this.validateGoodInput(input);
+        await this.validateGoodInput(input);
         const now = this.deps.clock.now();
         const good: PreRegisteredGood = {
             id: this.deps.idGenerator.next(),
@@ -71,7 +71,7 @@ export class ManageCompanyPreRegistration {
     }
 
     async updateGood(input: UpdateGoodInput): Promise<PreRegisteredGood> {
-        this.validateGoodInput(input);
+        await this.validateGoodInput(input);
         this.validateId(input.goodId, 'goodId');
 
         const good = await this.deps.repository.findGood(input.companyId.trim(), input.goodId);
@@ -99,7 +99,7 @@ export class ManageCompanyPreRegistration {
         }
     }
 
-    private validateGoodInput(input: RegisterGoodInput): void {
+    private async validateGoodInput(input: RegisterGoodInput): Promise<void> {
         const errors: string[] = [];
         if (!input.companyId?.trim()) {
             errors.push('companyId is required.');
@@ -109,7 +109,7 @@ export class ManageCompanyPreRegistration {
         }
         if (!input.categoryId?.trim()) {
             errors.push('categoryId is required.');
-        } else if (!this.deps.isValidCategoryId(input.categoryId.trim())) {
+        } else if (!(await this.deps.isValidCategoryId(input.categoryId.trim()))) {
             errors.push('categoryId does not exist in the MOVE catalog.');
         }
         if (!isValidOptionalNumber(input.value)) {

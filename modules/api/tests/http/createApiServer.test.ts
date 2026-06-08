@@ -24,11 +24,14 @@ beforeEach(async () => {
     const catalogModule = createCatalogModule({ categories: CATEGORIES });
     server = await createApiServer({
         catalogModule,
-        bookingsModule: (catalog) =>
+        bookingsModule: (catalog, eventPublisher) =>
             createBookingsModule({
                 categories: CATEGORIES,
                 strategyId: 'keyword',
-                preRegisteredGoods: createPreRegisteredGoodsProvider(catalog.repository),
+                preRegisteredGoods: createPreRegisteredGoodsProvider(
+                    catalog.companyPreRegistrationRepository
+                ),
+                eventPublisher,
             }),
     });
     await new Promise<void>((resolve) => {

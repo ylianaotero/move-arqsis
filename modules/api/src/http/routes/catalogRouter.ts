@@ -21,13 +21,20 @@ interface GoodRequestBody {
  */
 export function createCatalogRouter(catalog: CatalogModule): Router {
     const router = Router();
-    const categoryNameById = new Map(catalog.categories.map((category) => [category.id, category.nameEs]));
+
+    const loadCategoryNames = async (): Promise<Map<string, string>> => {
+        const categories = await catalog.categoryRepository.list();
+        return new Map(categories.map((category) => [category.id, category.nameEs]));
+    };
 
     router
         .route('/categories')
-        .get((_req: Request, res: Response) => {
-            res.status(200).json(catalog.categories.map(serializeCategory));
-        })
+        .get(
+            asyncHandler(async (_req: Request, res: Response) => {
+                const categories = await catalog.categoryRepository.list();
+                res.status(200).json(categories.map(serializeCategory));
+            })
+        )
         .all((_req: Request, res: Response) => {
             methodNotAllowed(res, ['GET']);
         });
@@ -37,6 +44,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
         .get(
             asyncHandler(async (req: Request, res: Response) => {
                 const data = await catalog.manageCompanyPreRegistration.list(req.params.companyId);
+                const categoryNameById = await loadCategoryNames();
                 res.status(200).json(data.goods.map((good) => serializeGood(good, categoryNameById)));
             })
         )
@@ -46,7 +54,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
                     companyId: req.params.companyId,
                     ...parseGoodBody(req.body),
                 });
-                res.status(201).json(serializeGood(good, categoryNameById));
+                res.status(201).json(serializeGood(good, await loadCategoryNames()));
             })
         )
         .all((_req: Request, res: Response) => {
@@ -61,7 +69,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
                     req.params.companyId,
                     req.params.goodId
                 );
-                res.status(200).json(serializeGood(good, categoryNameById));
+                res.status(200).json(serializeGood(good, await loadCategoryNames()));
             })
         )
         .put(
@@ -71,7 +79,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
                     goodId: req.params.goodId,
                     ...parseGoodBody(req.body),
                 });
-                res.status(200).json(serializeGood(good, categoryNameById));
+                res.status(200).json(serializeGood(good, await loadCategoryNames()));
             })
         )
         .delete(
