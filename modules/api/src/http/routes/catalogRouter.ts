@@ -38,18 +38,30 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
         return new Map(categories.map((category) => [category.id, category.nameEs]));
     };
 
+    const loadCategoryRules = async (): Promise<Map<string, CategoryRule>> => {
+        const rules = await catalog.manageCategoryRules.list();
+        return new Map(rules.map((rule) => [rule.categoryId, rule]));
+    };
+
     router
         .route('/categories')
         .get(
             asyncHandler(async (_req: Request, res: Response) => {
-                const categories = await catalog.categoryRepository.list();
-                res.status(200).json(categories.map(serializeCategory));
+                const [categories, ruleByCategoryId] = await Promise.all([
+                    catalog.manageCategories.list(),
+                    loadCategoryRules(),
+                ]);
+                res.status(200).json(
+                    categories.map((category) =>
+                        serializeCategory(category, ruleByCategoryId.get(category.id) ?? null)
+                    )
+                );
             })
         )
         .post(
             asyncHandler(async (req: Request, res: Response) => {
                 const category = await catalog.manageCategories.create(parseCategoryBody(req.body));
-                res.status(201).json(serializeCategory(category));
+                res.status(201).json(serializeCategory(category, null));
             })
         )
         .all((_req: Request, res: Response) => {
@@ -58,13 +70,23 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
 
     router
         .route('/categories/:categoryId')
+        .get(
+            asyncHandler(async (req: Request, res: Response) => {
+                const [category, ruleByCategoryId] = await Promise.all([
+                    catalog.manageCategories.get(req.params.categoryId),
+                    loadCategoryRules(),
+                ]);
+                res.status(200).json(serializeCategory(category, ruleByCategoryId.get(category.id) ?? null));
+            })
+        )
         .put(
             asyncHandler(async (req: Request, res: Response) => {
                 const category = await catalog.manageCategories.update({
                     categoryId: req.params.categoryId,
                     ...parseCategoryBody(req.body),
                 });
-                res.status(200).json(serializeCategory(category));
+                const ruleByCategoryId = await loadCategoryRules();
+                res.status(200).json(serializeCategory(category, ruleByCategoryId.get(category.id) ?? null));
             })
         )
         .delete(
@@ -74,23 +96,11 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
             })
         )
         .all((_req: Request, res: Response) => {
-            methodNotAllowed(res, ['PUT', 'DELETE']);
+            methodNotAllowed(res, ['GET', 'PUT', 'DELETE']);
         });
 
     router
-        .route('/category-rules')
-        .get(
-            asyncHandler(async (_req: Request, res: Response) => {
-                const rules = await catalog.manageCategoryRules.list();
-                res.status(200).json(rules.map(serializeCategoryRule));
-            })
-        )
-        .all((_req: Request, res: Response) => {
-            methodNotAllowed(res, ['GET']);
-        });
-
-    router
-        .route('/categories/:categoryId/rule')
+        .route('/categories/:categoryId/rules')
         .get(
             asyncHandler(async (req: Request, res: Response) => {
                 const rule = await catalog.manageCategoryRules.get(req.params.categoryId);
@@ -277,7 +287,7 @@ function serializeGood(good: PreRegisteredGood, categoryNameById: Map<string, st
     };
 }
 
-function serializeCategory(category: MoveCategory): object {
+function serializeCategory(category: MoveCategory, rule: CategoryRule | null): object {
     const description = category.description.trim();
     return {
         id: category.id,
@@ -285,6 +295,7 @@ function serializeCategory(category: MoveCategory): object {
         nameEn: category.nameEn,
         description: description.length > 0 ? description : null,
         source: category.source ?? 'csv',
+        rule: rule ? serializeCategoryRule(rule) : null,
     };
 }
 

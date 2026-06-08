@@ -37,6 +37,15 @@ export class ManageCategories {
         return this.deps.categoryRepository.list();
     }
 
+    async get(categoryId: string): Promise<MoveCategory> {
+        this.validateId(categoryId, 'categoryId');
+        const category = await this.deps.categoryRepository.findById(categoryId.trim());
+        if (!category) {
+            throw new CatalogNotFoundError('Category does not exist.');
+        }
+        return category;
+    }
+
     async create(input: CreateCategoryInput): Promise<MoveCategory> {
         this.validateCategoryInput(input);
         const category: MoveCategory = {

@@ -419,10 +419,11 @@ describe('createApiServer', () => {
             nameEn: 'Computer Monitors',
             description: 'monitores LED',
             source: 'csv',
+            rule: null,
         });
     });
 
-    it('creates, updates and deletes admin categories (F8)', async () => {
+    it('creates, gets, updates and deletes admin categories (F8)', async () => {
         const createResponse = await fetch(`${baseUrl}/catalog/categories`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -440,7 +441,14 @@ describe('createApiServer', () => {
             nameEn: 'Musical instruments',
             description: 'guitarras y pianos',
             source: 'admin',
+            rule: null,
         });
+
+        const getResponse = await fetch(`${baseUrl}/catalog/categories/${created.id}`);
+        const found = await getResponse.json();
+
+        expect(getResponse.status).toBe(200);
+        expect(found).toMatchObject({ id: created.id, nameEs: 'Instrumentos musicales', rule: null });
 
         const updateResponse = await fetch(`${baseUrl}/catalog/categories/${created.id}`, {
             method: 'PUT',
@@ -460,6 +468,7 @@ describe('createApiServer', () => {
             nameEn: 'Fragile instruments',
             description: null,
             source: 'admin',
+            rule: null,
         });
 
         const deleteResponse = await fetch(`${baseUrl}/catalog/categories/${created.id}`, {
@@ -485,7 +494,7 @@ describe('createApiServer', () => {
     });
 
     it('manages category rules (F8)', async () => {
-        const upsertResponse = await fetch(`${baseUrl}/catalog/categories/56/rule`, {
+        const upsertResponse = await fetch(`${baseUrl}/catalog/categories/56/rules`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -504,19 +513,19 @@ describe('createApiServer', () => {
             costSurchargePercent: 15,
         });
 
-        const getResponse = await fetch(`${baseUrl}/catalog/categories/56/rule`);
+        const getResponse = await fetch(`${baseUrl}/catalog/categories/56/rules`);
         const rule = await getResponse.json();
 
         expect(getResponse.status).toBe(200);
         expect(rule).toMatchObject({ categoryId: '56', requiresMonitoring: true });
 
-        const listResponse = await fetch(`${baseUrl}/catalog/category-rules`);
-        const rules = await listResponse.json();
+        const categoryResponse = await fetch(`${baseUrl}/catalog/categories/56`);
+        const category = await categoryResponse.json();
 
-        expect(listResponse.status).toBe(200);
-        expect(rules).toHaveLength(1);
+        expect(categoryResponse.status).toBe(200);
+        expect(category.rule).toMatchObject({ categoryId: '56', requiresMonitoring: true });
 
-        const deleteResponse = await fetch(`${baseUrl}/catalog/categories/56/rule`, {
+        const deleteResponse = await fetch(`${baseUrl}/catalog/categories/56/rules`, {
             method: 'DELETE',
         });
 
