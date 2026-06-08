@@ -5,4 +5,5 @@ export {
 } from './loadMoveCategoriesFromCsv';
 export { SystemClock } from './SystemClock';
 export { UuidGenerator } from './UuidGenerator';
+export { SequentialNumericIdGenerator } from './SequentialNumericIdGenerator';
 export { InMemoryEventBus } from './InMemoryEventBus';

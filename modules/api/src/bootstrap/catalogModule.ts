@@ -14,6 +14,7 @@ import {
 import type { DomainEvent } from '@move/shared/application';
 import {
     loadMoveCategoriesFromCsv,
+    SequentialNumericIdGenerator,
     SystemClock,
     UuidGenerator,
 } from '@move/shared/infrastructure';
@@ -40,7 +41,6 @@ export interface CatalogModule {
  */
 export function createCatalogModule(options: CreateCatalogModuleOptions = {}): CatalogModule {
     const seedCategories = options.categories ?? loadMoveCategoriesFromCsv();
-    const idGenerator = new UuidGenerator();
     const clock = new SystemClock();
 
     const companyPreRegistrationRepository = new InMemoryCompanyPreRegistrationRepository();
@@ -52,13 +52,13 @@ export function createCatalogModule(options: CreateCatalogModuleOptions = {}): C
 
     const manageCompanyPreRegistration = new ManageCompanyPreRegistration({
         clock,
-        idGenerator,
+        idGenerator: new UuidGenerator(),
         repository: companyPreRegistrationRepository,
         isValidCategoryId: (categoryId) => categoryRepository.exists(categoryId),
     });
 
     const manageCategories = new ManageCategories({
-        idGenerator,
+        idGenerator: new SequentialNumericIdGenerator(nextCategoryId(seedCategories)),
         categoryRepository,
         categoryRuleRepository,
         ruleUsageChecker,
@@ -79,4 +79,13 @@ export function createCatalogModule(options: CreateCatalogModuleOptions = {}): C
         categoryRepository,
         onBookingCreated: createCategoryUsageProjectionHandler(categoryUsage),
     };
+}
+
+/** First id free above the highest numeric category id seeded from the CSV. */
+function nextCategoryId(categories: MoveCategory[]): number {
+    const maxId = categories.reduce((max, category) => {
+        const numericId = Number(category.id);
+        return Number.isInteger(numericId) && numericId > max ? numericId : max;
+    }, 0);
+    return maxId + 1;
 }
