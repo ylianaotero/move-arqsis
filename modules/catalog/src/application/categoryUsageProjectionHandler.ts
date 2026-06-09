@@ -4,8 +4,8 @@ import { type BookingCreatedPayload } from '@move/shared/domain';
 import type { CategoryUsage } from './contracts/CategoryUsage';
 
 /**
- * Handler subscribed to BOOKING_CREATED. It updates catalog's own read model instead of making
- * catalog query the bookings module directly.
+ * Handler for BOOKING_CREATED: marks the booking's categories as used in catalog's read model,
+ * so catalog tracks usage without querying the bookings module.
  */
 export function createCategoryUsageProjectionHandler(
     categoryUsage: CategoryUsage

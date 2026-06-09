@@ -23,12 +23,8 @@ export interface UpsertCategoryRuleInput {
 export const MAX_CATEGORIES_WITH_RULES = 5;
 
 /**
- * F8 (Administrator role - Category rules management).
- *
- * Rules are data-driven: the administrator edits them at runtime through the API without changing
- * code. A rule is keyed by `categoryId` and is later consumed by F5 (cost surcharge) and F15/F16
- * (monitoring/alerts). At most {@link MAX_CATEGORIES_WITH_RULES} categories can have a rule at once.
- * Deleting a rule is refused once the category has been used in a booking.
+ * F8: manages the per-category behavior rules (monitoring/alerts/surcharge), editable at runtime.
+ * At most {@link MAX_CATEGORIES_WITH_RULES} categories can have a rule; a used rule cannot be deleted.
  */
 export class ManageCategoryRules {
     constructor(private readonly deps: ManageCategoryRulesDeps) {}

@@ -24,11 +24,8 @@ export interface UpdateCategoryInput extends CreateCategoryInput {
 }
 
 /**
- * F8 (Administrator role - Categories management).
- *
- * The catalog of categories is mutable: CSV categories are read-only (`source: 'csv'`) while
- * admin categories (`source: 'admin'`) support full CRUD. Deleting an admin category cascades
- * to its rule, but is refused once the category has been used in a booking (integrity guard).
+ * F8: manages the mutable MOVE category catalog. CSV categories are read-only; admin categories
+ * support full CRUD, and deleting one is refused once it has been used in a booking.
  */
 export class ManageCategories {
     constructor(private readonly deps: ManageCategoriesDeps) {}

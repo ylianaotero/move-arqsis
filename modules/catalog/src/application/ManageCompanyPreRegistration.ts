@@ -26,11 +26,8 @@ export interface UpdateGoodInput extends RegisterGoodInput {
 }
 
 /**
- * F3 (Company Customer role - Data pre-registration).
- *
- * Companies pre-register the goods they frequently transport, each one already associated with a
- * MOVE category and, optionally, a frequent origin/destination. F4.2 will later use this data to
- * create company bookings without running text classification.
+ * F3: companies pre-register their frequent goods (category + optional origin/destination).
+ * F4.2 reuses this data to create company bookings without running text classification.
  */
 export class ManageCompanyPreRegistration {
     constructor(private readonly deps: ManageCompanyPreRegistrationDeps) {}

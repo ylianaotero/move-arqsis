@@ -1,6 +1,6 @@
 /**
- * Read model owned by the catalog module. It records which MOVE categories have already been
- * used by bookings, so F8 can refuse deleting a category/rule once it has historical usage.
+ * Catalog's read model of which MOVE categories were already used in bookings.
+ * Backs the F8 guard that refuses deleting a category/rule with historical usage.
  */
 export interface CategoryUsage {
     markUsed(categoryId: string): Promise<void>;
