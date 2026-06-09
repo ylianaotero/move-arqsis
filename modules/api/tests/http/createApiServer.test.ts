@@ -27,7 +27,8 @@ beforeEach(async () => {
         bookingsModule: (catalog, eventPublisher) =>
             createBookingsModule({
                 categories: CATEGORIES,
-                strategyId: 'keyword',
+                individualStrategyId: 'keyword',
+                companyStrategyId: 'keyword',
                 preRegisteredGoods: createPreRegisteredGoodsProvider(
                     catalog.companyPreRegistrationRepository
                 ),

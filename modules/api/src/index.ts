@@ -1,9 +1,13 @@
 export { deriveKeywords } from './bootstrap/deriveKeywords';
 export {
     buildClassificationStrategy,
-    resolveClassificationStrategyId,
-    CLASSIFICATION_STRATEGY_ENV_VAR,
-    DEFAULT_CLASSIFICATION_STRATEGY_ID,
+    parseStrategyId,
+    resolveIndividualClassificationStrategyId,
+    resolveCompanyClassificationStrategyId,
+    INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR,
+    COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR,
+    DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID,
+    DEFAULT_COMPANY_CLASSIFICATION_STRATEGY_ID,
 } from './bootstrap/classificationStrategy';
 export type {
     ClassificationStrategyId,

@@ -131,8 +131,19 @@ su propia proyección de uso de categorías sin consultar directamente el reposi
 
 `PipelineGoodsClassifier` (adaptador en `bookings`) corre el pipeline de `@move/filters`:
 `normalize → tokenize → classify`. El filtro `classify` delega en una **estrategia**
-intercambiable, elegida por la variable de entorno `MOVE_CLASSIFICATION_STRATEGY`
-(`keyword` por defecto | `semantic` | `llm`).
+intercambiable (`keyword` | `semantic` | `llm`), elegida **por caso de uso** porque su balance
+latencia/precisión difiere (R1/R10):
+
+- **Reserva de cliente particular (F4.1)** → `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY`
+  (default `semantic`): clasifica por descripción con presupuesto holgado (R1: 5–10 s), prioriza
+  precisión.
+- **Reserva de cliente empresa (F4.2)** → `MOVE_COMPANY_CLASSIFICATION_STRATEGY`
+  (default `keyword`): normalmente la categoría viene del preregistro; cuando clasifica texto el
+  presupuesto es estricto (R1: < 600 ms / 700–1000 ms), prioriza latencia.
+
+`createBookingsModule` construye un clasificador por caso de uso (reutilizando el mismo si ambas
+estrategias coinciden) e inyecta el correspondiente en `CreateIndividualBooking` y
+`CreateCompanyBooking`.
 
 ```mermaid
 graph LR

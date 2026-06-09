@@ -16,7 +16,8 @@ import type { MoveCategory } from '@move/shared/domain';
 
 import { createGoodsClassifier } from './goodsClassifier';
 import {
-    resolveClassificationStrategyId,
+    resolveCompanyClassificationStrategyId,
+    resolveIndividualClassificationStrategyId,
     type ClassificationStrategyId,
     type StrategyProviders,
 } from './classificationStrategy';
@@ -24,8 +25,10 @@ import {
 export interface CreateBookingsModuleOptions {
     /** Loaded dynamically from the CSV */
     categories?: MoveCategory[];
-    /** Classification strategy. Resolved from env variable */
-    strategyId?: ClassificationStrategyId;
+    /** Strategy for individual bookings (F4.1). Defaults to the env var (semantic). */
+    individualStrategyId?: ClassificationStrategyId;
+    /** Strategy for company bookings (F4.2). Defaults to the env var (keyword). */
+    companyStrategyId?: ClassificationStrategyId;
     providers?: StrategyProviders;
     env?: NodeJS.ProcessEnv;
     /** Adapter to read pre-registered goods from the catalog */
@@ -39,26 +42,41 @@ export interface BookingsModule {
     createCompanyBooking: CreateCompanyBooking;
     operatorNotifier: InMemoryOperatorNotifier;
     repository: BookingRepository;
-    strategyId: ClassificationStrategyId;
+    /** Strategy resolved for individual bookings (F4.1). */
+    individualStrategyId: ClassificationStrategyId;
+    /** Strategy resolved for company bookings (F4.2). */
+    companyStrategyId: ClassificationStrategyId;
     categories: MoveCategory[];
     categoriesCount: number;
 }
 
 /**
- * Loads the MOVE catalog, builds the classifier with the strategy chosen dynamically (env var)
- * and injects all dependencies of the {@link CreateIndividualBooking} and {@link CreateCompanyBooking} use cases
+ * Loads the MOVE catalog and builds a classifier per use case: individual bookings (F4.1) and
+ * company bookings (F4.2) can run different strategies (resolved per env var), since their latency
+ * vs precision trade-offs differ (R1/R10). Injects all dependencies of the use cases.
  */
 export async function createBookingsModule(
     options: CreateBookingsModuleOptions
 ): Promise<BookingsModule> {
     const categories = options.categories ?? loadMoveCategoriesFromCsv();
-    const strategyId = options.strategyId ?? resolveClassificationStrategyId(options.env);
+    const individualStrategyId =
+        options.individualStrategyId ?? resolveIndividualClassificationStrategyId(options.env);
+    const companyStrategyId =
+        options.companyStrategyId ?? resolveCompanyClassificationStrategyId(options.env);
 
-    const classifier = await createGoodsClassifier(categories, {
-        strategyId,
+    const individualClassifier = await createGoodsClassifier(categories, {
+        strategyId: individualStrategyId,
         providers: options.providers,
-        env: options.env,
     });
+    // Reuse the same classifier when both use cases share the strategy, avoiding a redundant
+    // (and potentially expensive, e.g. semantic) build.
+    const companyClassifier =
+        companyStrategyId === individualStrategyId
+            ? individualClassifier
+            : await createGoodsClassifier(categories, {
+                  strategyId: companyStrategyId,
+                  providers: options.providers,
+              });
 
     const repository = new InMemoryBookingRepository();
     const operatorNotifier = new InMemoryOperatorNotifier();
@@ -68,7 +86,7 @@ export async function createBookingsModule(
     const createIndividualBooking = new CreateIndividualBooking({
         clock,
         idGenerator,
-        classifier,
+        classifier: individualClassifier,
         repository,
         operatorNotifier,
         eventPublisher: options.eventPublisher,
@@ -78,7 +96,7 @@ export async function createBookingsModule(
         clock,
         idGenerator,
         preRegisteredGoods: options.preRegisteredGoods,
-        classifier,
+        classifier: companyClassifier,
         repository,
         operatorNotifier,
         eventPublisher: options.eventPublisher,
@@ -89,7 +107,8 @@ export async function createBookingsModule(
         createCompanyBooking,
         operatorNotifier,
         repository,
-        strategyId,
+        individualStrategyId,
+        companyStrategyId,
         categories,
         categoriesCount: categories.length,
     };
