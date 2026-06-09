@@ -15,7 +15,7 @@ export { createTextProcessingData, createTextProcessingData as initialContext } 
 export type { ClassificationResult } from './types/ClassificationResult';
 export type { ClassificationStrategy } from './classification/ClassificationStrategy';
 export { KeywordHeuristicStrategy } from './classification/strategies/KeywordHeuristicStrategy';
-export type { KeywordRule } from './classification/strategies/KeywordHeuristicStrategy';
+export type { KeywordRule, WeightedKeyword } from './classification/strategies/KeywordHeuristicStrategy';
 export { SemanticSearchStrategy } from './classification/strategies/SemanticSearchStrategy';
 export type { SemanticCategory, SemanticSearchOptions } from './classification/strategies/SemanticSearchStrategy';
 export type { EmbeddingProvider } from './classification/embeddings/EmbeddingProvider';
@@ -34,8 +34,8 @@ export { createClassificationFilter } from './filters/classify';
 export type QueueFactory<T> = (name: string) => IQueue<T>;
 
 /**
- * Pipeline solo preprocesamiento: [normalize → tokenize].
- * Para clasificación completa usar {@link createClassificationPipeline}.
+ * Preprocessing-only pipeline: [normalize → tokenize].
+ * For full classification use {@link createClassificationPipeline}.
  */
 export function createPreprocessingPipeline(
     queueFactory: QueueFactory<TextProcessingData> = (name) => new InMemoryQueueAdapter<TextProcessingData>(name)
@@ -44,10 +44,10 @@ export function createPreprocessingPipeline(
 }
 
 /**
- * Pipeline completo: [normalize → tokenize → classify].
+ * Full pipeline: [normalize → tokenize → classify].
  *
- * El evento **`finalOutput`** incluye {@link TextProcessingData.classification} con la categoría (o null)
- * y `strategyId` para trazabilidad.
+ * The **`finalOutput`** event includes {@link TextProcessingData.classification} with the category (or null)
+ * and `strategyId` for traceability.
  */
 export function createClassificationPipeline(
     strategy: ClassificationStrategy,

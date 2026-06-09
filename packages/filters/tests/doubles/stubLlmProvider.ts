@@ -3,7 +3,7 @@ import type { LlmProvider } from '../../src/classification/llm/LlmProvider';
 export type StubLlmResponder = string | ((prompt: string) => string | Promise<string>);
 
 /**
- * Doble de prueba para {@link LlmProvider} (sin Ollama en ejecución).
+ * Test double for {@link LlmProvider} (without Ollama running).
  */
 export function createStubLlmProvider(responder: StubLlmResponder): LlmProvider {
     return {

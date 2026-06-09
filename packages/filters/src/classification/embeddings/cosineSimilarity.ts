@@ -1,5 +1,5 @@
 /** 
- *   Usamos coseno porque nos sirve para identificar qué tan parecido es el significado (dirección en el espacio vectorial) de dos vectores.
+ *   We use cosine because it lets us identify how similar the meaning (direction in the vector space) of two vectors is.
  */
 export function cosineSimilarity(a: number[], b: number[]): number {
     if (a.length === 0 || a.length !== b.length) {

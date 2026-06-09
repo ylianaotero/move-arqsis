@@ -1,8 +1,8 @@
 import type { IQueue } from './IQueue';
 
 /**
- * Cola en memoria: cada add ejecuta el callback registrado con process de forma asíncrona.
- * Por ahora no se usa Bull/Rabbit, sino una cola en memoria. Mas adelante decidiremos qué cola usar.
+ * In-memory queue: each add runs the callback registered with process asynchronously.
+ * For now Bull/Rabbit is not used, but an in-memory queue. We will decide which queue to use later.
  */
 export class InMemoryQueueAdapter<T> implements IQueue<T> {
     private handler?: (data: T) => Promise<void>;

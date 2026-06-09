@@ -71,7 +71,7 @@ export async function buildClassificationStrategy(
             return new LocalLlmClassificationStrategy(
                 categories.map((category) => ({
                     categoryId: category.id,
-                    label: `${category.nameEs} (${category.nameEn})`,
+                    label: categoryRepresentativeText(category),
                 })),
                 providers.llmProvider ?? new OllamaLlmProvider()
             );
