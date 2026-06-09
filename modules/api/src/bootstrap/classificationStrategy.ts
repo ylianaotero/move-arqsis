@@ -14,9 +14,13 @@ import { deriveKeywords } from './deriveKeywords';
 
 export type ClassificationStrategyId = 'keyword' | 'semantic' | 'llm';
 
-export const CLASSIFICATION_STRATEGY_ENV_VAR = 'MOVE_CLASSIFICATION_STRATEGY';
+/** F4.1 (cliente particular): clasifica por descripción; prioriza precisión (presupuesto holgado, R1/R10). */
+export const INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR = 'MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY';
+export const DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID: ClassificationStrategyId = 'semantic';
 
-export const DEFAULT_CLASSIFICATION_STRATEGY_ID: ClassificationStrategyId = 'keyword';
+/** F4.2 (cliente empresa): normalmente usa preregistro; cuando clasifica, prioriza latencia (R1). */
+export const COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR = 'MOVE_COMPANY_CLASSIFICATION_STRATEGY';
+export const DEFAULT_COMPANY_CLASSIFICATION_STRATEGY_ID: ClassificationStrategyId = 'keyword';
 
 const VALID_STRATEGY_IDS: readonly ClassificationStrategyId[] = ['keyword', 'semantic', 'llm'];
 
@@ -24,19 +28,48 @@ function isValidStrategyId(value: string): value is ClassificationStrategyId {
     return (VALID_STRATEGY_IDS as readonly string[]).includes(value);
 }
 
-/** Resolves the classification strategy dynamically from the {@link CLASSIFICATION_STRATEGY_ENV_VAR} env var */
-export function resolveClassificationStrategyId(
-    env: NodeJS.ProcessEnv = process.env
-): ClassificationStrategyId {
-    const raw = env[CLASSIFICATION_STRATEGY_ENV_VAR]?.trim().toLowerCase();
-    if (!raw) {
-        return DEFAULT_CLASSIFICATION_STRATEGY_ID;
-    }
-    if (isValidStrategyId(raw)) {
-        return raw;
+/** Parses and validates a strategy id (case-insensitive, trimmed). Throws on an invalid value. */
+export function parseStrategyId(raw: string, source = 'strategy'): ClassificationStrategyId {
+    const value = raw.trim().toLowerCase();
+    if (isValidStrategyId(value)) {
+        return value;
     }
     throw new Error(
-        `Invalid value for ${CLASSIFICATION_STRATEGY_ENV_VAR}: "${raw}". Use: ${VALID_STRATEGY_IDS.join(' | ')}.`
+        `Invalid value for ${source}: "${raw}". Use: ${VALID_STRATEGY_IDS.join(' | ')}.`
+    );
+}
+
+function resolveStrategyId(
+    envVar: string,
+    defaultId: ClassificationStrategyId,
+    env: NodeJS.ProcessEnv
+): ClassificationStrategyId {
+    const raw = env[envVar];
+    if (!raw || raw.trim().length === 0) {
+        return defaultId;
+    }
+    return parseStrategyId(raw, envVar);
+}
+
+/** Resolves the strategy for individual bookings (F4.1) from {@link INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR}. */
+export function resolveIndividualClassificationStrategyId(
+    env: NodeJS.ProcessEnv = process.env
+): ClassificationStrategyId {
+    return resolveStrategyId(
+        INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR,
+        DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID,
+        env
+    );
+}
+
+/** Resolves the strategy for company bookings (F4.2) from {@link COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR}. */
+export function resolveCompanyClassificationStrategyId(
+    env: NodeJS.ProcessEnv = process.env
+): ClassificationStrategyId {
+    return resolveStrategyId(
+        COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR,
+        DEFAULT_COMPANY_CLASSIFICATION_STRATEGY_ID,
+        env
     );
 }
 
@@ -71,7 +104,7 @@ export async function buildClassificationStrategy(
             return new LocalLlmClassificationStrategy(
                 categories.map((category) => ({
                     categoryId: category.id,
-                    label: `${category.nameEs} (${category.nameEn})`,
+                    label: categoryRepresentativeText(category),
                 })),
                 providers.llmProvider ?? new OllamaLlmProvider()
             );

@@ -4,7 +4,7 @@ export type PromptCategory = {
 };
 
 /**
- * Prompt de clasificación: el modelo debe devolver solo un categoryId del catálogo o NONE.
+ * Classification prompt: the model must return only a categoryId from the catalog or NONE.
  */
 export function buildClassificationPrompt(description: string, categories: PromptCategory[]): string {
     const catalogLines = categories

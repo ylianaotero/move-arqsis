@@ -1,6 +1,6 @@
 /**
- * Extrae un categoryId válido de la respuesta del LLM.
- * Si no hay coincidencia con el catálogo, devuelve null.
+ * Extracts a valid categoryId from the LLM response.
+ * If there is no match with the catalog, returns null.
  */
 export function parseCategoryFromLlmResponse(
     raw: string,

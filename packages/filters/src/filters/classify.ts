@@ -3,7 +3,7 @@ import type { FilterFunction } from '../pipeline/Pipeline';
 import type { TextProcessingData } from '../types/TextProcessingData';
 
 /**
- * Convierte una {@link ClassificationStrategy} en el ultimo filtro del pipeline (tras normalizar y tokenizar).
+ * Turns a {@link ClassificationStrategy} into the last filter of the pipeline (after normalizing and tokenizing).
  */
 export function createClassificationFilter(strategy: ClassificationStrategy): FilterFunction<TextProcessingData> {
     return async (ctx: TextProcessingData): Promise<TextProcessingData> => {

@@ -12,8 +12,8 @@ type OllamaGenerateResponse = {
 };
 
 /**
- * Cliente para Ollama (IA generativa local vía HTTP en localhost).
- * Requiere Ollama en ejecución: https://ollama.com
+ * Client for Ollama (local generative AI via HTTP on localhost).
+ * Requires Ollama running: https://ollama.com
  */
 export class OllamaLlmProvider implements LlmProvider {
     private readonly baseUrl: string;

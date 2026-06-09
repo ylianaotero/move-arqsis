@@ -1,9 +1,9 @@
 /**
- * Salida del paso de clasificacion (Strategy). Un categoryId null indica que no se pudo asignar categoria automatica. 
+ * Output of the classification step (Strategy). A null categoryId indicates that no automatic category could be assigned.
  */
 export interface ClassificationResult {
     categoryId: string | null;
     
-    /** Identificador de la estrategia que produjo este resultado, aportando trazabilidad */
+    /** Identifier of the strategy that produced this result, providing traceability */
     strategyId: string;
 }

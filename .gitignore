@@ -145,3 +145,6 @@ vite.config.ts.timestamp-*
 # Herramientas locales opcionales (clones / venvs de experimentación)
 _spec-kit-upstream/
 .venv-specify/
+
+# macOS
+.DS_Store

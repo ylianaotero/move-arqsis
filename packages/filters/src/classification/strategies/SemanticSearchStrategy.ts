@@ -6,14 +6,14 @@ import type { TextProcessingData } from '../../types/TextProcessingData';
 
 export type SemanticCategory = {
     categoryId: string;
-    /** Nombre, descripción y ejemplos de la categoría MOVE. */
+    /** Name, description and examples of the MOVE category. */
     representativeText: string;
 };
 
 export type SemanticSearchOptions = {
     /**
-     * Mínimo de similitud coseno (0–1) para aceptar una categoría.
-     * Por debajo se devuelve `categoryId: null`.
+     * Minimum cosine similarity (0–1) to accept a category.
+     * Below it, `categoryId: null` is returned.
      */
     minSimilarity?: number;
 };
@@ -24,8 +24,8 @@ type IndexedCategory = {
 };
 
 /**
- * Compara el embedding de la descripción contra
- * vectores de cada categoría y elige la mayor similitud coseno.
+ * Compares the description's embedding against
+ * vectors of each category and picks the highest cosine similarity.
  */
 export class SemanticSearchStrategy implements ClassificationStrategy {
     readonly id: string;
@@ -40,7 +40,7 @@ export class SemanticSearchStrategy implements ClassificationStrategy {
     }
 
     /**
-     * Calcula embeddings de las categorías.
+     * Computes embeddings of the categories.
      */
     static async create(
         categories: SemanticCategory[],

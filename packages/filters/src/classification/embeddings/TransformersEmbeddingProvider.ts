@@ -8,7 +8,7 @@ type FeatureExtractionPipeline = (
 ) => Promise<{ data: Float32Array | number[] }>;
 
 /**
- * Embeddings locales con @xenova/transformers.
+ * Local embeddings with @xenova/transformers.
  */
 export class TransformersEmbeddingProvider implements EmbeddingProvider {
     private pipelinePromise: Promise<FeatureExtractionPipeline> | null = null;

@@ -1,9 +1,14 @@
 import { BookingStatus, type PreRegisteredGoodsProvider } from '@move/bookings';
+import type { EventPublisher } from '@move/shared/application';
 import type { MoveCategory } from '@move/shared/domain';
 import { describe, expect, it } from 'vitest';
 
-import { CLASSIFICATION_STRATEGY_ENV_VAR } from '../../src/bootstrap/classificationStrategy';
+import {
+    COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR,
+    INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR,
+} from '../../src/bootstrap/classificationStrategy';
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
+import { createStubLlmProvider } from '../doubles/stubProviders';
 
 const CATEGORIES: MoveCategory[] = [
     { id: '56', nameEn: 'Computer Monitors', nameEs: 'Monitores de Computadora', description: 'monitores LED' },
@@ -14,16 +19,22 @@ const FUTURE_DATE = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 const PRE_REGISTERED_GOODS_PROVIDER: PreRegisteredGoodsProvider = {
     findById: async () => null,
 };
+const EVENT_PUBLISHER: EventPublisher = {
+    publish: async () => undefined,
+};
 
 describe('createBookingsModule', () => {
-    it('wires the use case with the given strategy and classifies a booking', async () => {
+    it('wires each use case with its own strategy and classifies a booking', async () => {
         const mod = await createBookingsModule({
             categories: CATEGORIES,
-            strategyId: 'keyword',
+            individualStrategyId: 'keyword',
+            companyStrategyId: 'keyword',
             preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
+            eventPublisher: EVENT_PUBLISHER,
         });
 
-        expect(mod.strategyId).toBe('keyword');
+        expect(mod.individualStrategyId).toBe('keyword');
+        expect(mod.companyStrategyId).toBe('keyword');
         expect(mod.categoriesCount).toBe(2);
 
         const booking = await mod.createIndividualBooking.execute({
@@ -39,23 +50,30 @@ describe('createBookingsModule', () => {
         expect(mod.operatorNotifier.pending).toHaveLength(0);
     });
 
-    it('resolves the strategy from the environment variable', async () => {
+    it('resolves each strategy from its own environment variable', async () => {
         const mod = await createBookingsModule({
             categories: CATEGORIES,
-            env: { [CLASSIFICATION_STRATEGY_ENV_VAR]: 'keyword' },
+            env: {
+                [INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR]: 'llm',
+                [COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR]: 'keyword',
+            },
+            providers: { llmProvider: createStubLlmProvider('56') },
             preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
+            eventPublisher: EVENT_PUBLISHER,
         });
 
-        expect(mod.strategyId).toBe('keyword');
+        expect(mod.individualStrategyId).toBe('llm');
+        expect(mod.companyStrategyId).toBe('keyword');
     });
 
-    it('fails if the environment variable has an invalid value', async () => {
+    it('fails if an environment variable has an invalid value', async () => {
         await expect(
             createBookingsModule({
                 categories: CATEGORIES,
-                env: { [CLASSIFICATION_STRATEGY_ENV_VAR]: 'no-existe' },
+                env: { [INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR]: 'no-existe' },
                 preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
+                eventPublisher: EVENT_PUBLISHER,
             })
-        ).rejects.toThrow(CLASSIFICATION_STRATEGY_ENV_VAR);
+        ).rejects.toThrow(INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR);
     });
 });

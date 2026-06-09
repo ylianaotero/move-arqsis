@@ -6,8 +6,9 @@ import {
     inferBookingCategoryFromGoods,
     type Booking,
 } from '../domain/Booking';
-import type { Clock, IdGenerator } from '@move/shared/application';
+import type { Clock, EventPublisher, IdGenerator } from '@move/shared/application';
 
+import { bookingCreatedEvent } from './bookingCreatedEvent';
 import type { BookingRepository } from './ports/BookingRepository';
 import type { GoodsClassifier } from './ports/GoodsClassifier';
 import type { OperatorNotifier } from './ports/OperatorNotifier';
@@ -53,6 +54,7 @@ export interface CreateCompanyBookingDeps {
     classifier: GoodsClassifier;
     repository: BookingRepository;
     operatorNotifier: OperatorNotifier;
+    eventPublisher: EventPublisher;
 }
 
 /**
@@ -107,6 +109,8 @@ export class CreateCompanyBooking {
             await this.deps.repository.save(booking);
             await this.deps.operatorNotifier.notifyUnclassifiedBooking(booking);
         }
+
+        await this.deps.eventPublisher.publish(bookingCreatedEvent(booking, this.deps.clock.now()));
 
         return booking;
     }

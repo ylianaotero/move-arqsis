@@ -1,5 +1,5 @@
 import { BookingValidationError } from '@move/bookings';
-import { CatalogNotFoundError, CatalogValidationError } from '@move/catalog';
+import { CatalogConflictError, CatalogNotFoundError, CatalogValidationError } from '@move/catalog';
 import type { NextFunction, Request, Response } from 'express';
 
 /**
@@ -13,6 +13,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
 
     if (err instanceof CatalogNotFoundError) {
         res.status(404).json({ error: err.message });
+        return;
+    }
+
+    if (err instanceof CatalogConflictError) {
+        res.status(409).json({ error: err.message });
         return;
     }
 

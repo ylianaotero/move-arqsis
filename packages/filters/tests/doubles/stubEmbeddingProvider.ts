@@ -1,13 +1,13 @@
 import type { EmbeddingProvider } from '../../src/classification/embeddings/EmbeddingProvider';
 
 export type StubEmbeddingRule = {
-    /** Si el texto contiene esta subcadena suma el vector indicado. */
+    /** If the text contains this substring, the given vector is added. */
     contains: string;
     vector: number[];
 };
 
 /**
- * Doble de prueba para {@link EmbeddingProvider}. Solo para tests unitarios sin dependencias externas.
+ * Test double for {@link EmbeddingProvider}. Only for unit tests without external dependencies.
  */
 export function createStubEmbeddingProvider(rules: StubEmbeddingRule[]): EmbeddingProvider {
     return {

@@ -24,11 +24,15 @@ beforeEach(async () => {
     const catalogModule = createCatalogModule({ categories: CATEGORIES });
     server = await createApiServer({
         catalogModule,
-        bookingsModule: (catalog) =>
+        bookingsModule: (catalog, eventPublisher) =>
             createBookingsModule({
                 categories: CATEGORIES,
-                strategyId: 'keyword',
-                preRegisteredGoods: createPreRegisteredGoodsProvider(catalog.repository),
+                individualStrategyId: 'keyword',
+                companyStrategyId: 'keyword',
+                preRegisteredGoods: createPreRegisteredGoodsProvider(
+                    catalog.companyPreRegistrationRepository
+                ),
+                eventPublisher,
             }),
     });
     await new Promise<void>((resolve) => {
@@ -417,12 +421,177 @@ describe('createApiServer', () => {
             description: 'monitores LED',
             source: 'csv',
         });
+        expect(body[0]).not.toHaveProperty('rule');
+    });
+
+    it('creates, gets, updates and deletes admin categories (F8)', async () => {
+        const createResponse = await fetch(`${baseUrl}/catalog/categories`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                nameEs: 'Instrumentos musicales',
+                nameEn: 'Musical instruments',
+                description: 'guitarras y pianos',
+            }),
+        });
+        const created = await createResponse.json();
+
+        expect(createResponse.status).toBe(201);
+        expect(created).toMatchObject({
+            nameEs: 'Instrumentos musicales',
+            nameEn: 'Musical instruments',
+            description: 'guitarras y pianos',
+            source: 'admin',
+        });
+        expect(created).not.toHaveProperty('rule');
+
+        const getResponse = await fetch(`${baseUrl}/catalog/categories/${created.id}`);
+        const found = await getResponse.json();
+
+        expect(getResponse.status).toBe(200);
+        expect(found).toMatchObject({ id: created.id, nameEs: 'Instrumentos musicales' });
+        expect(found).not.toHaveProperty('rule');
+
+        const updateResponse = await fetch(`${baseUrl}/catalog/categories/${created.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                nameEs: 'Instrumentos delicados',
+                nameEn: 'Fragile instruments',
+                description: '',
+            }),
+        });
+        const updated = await updateResponse.json();
+
+        expect(updateResponse.status).toBe(200);
+        expect(updated).toMatchObject({
+            id: created.id,
+            nameEs: 'Instrumentos delicados',
+            nameEn: 'Fragile instruments',
+            description: null,
+            source: 'admin',
+        });
+        expect(updated).not.toHaveProperty('rule');
+
+        const deleteResponse = await fetch(`${baseUrl}/catalog/categories/${created.id}`, {
+            method: 'DELETE',
+        });
+
+        expect(deleteResponse.status).toBe(204);
+    });
+
+    it('refuses to modify CSV categories (F8)', async () => {
+        const response = await fetch(`${baseUrl}/catalog/categories/56`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                nameEs: 'Otro nombre',
+                nameEn: 'Other name',
+            }),
+        });
+        const body = await response.json();
+
+        expect(response.status).toBe(400);
+        expect(body.details).toContain('CSV categories are read-only and cannot be modified.');
+    });
+
+    it('manages category rules (F8)', async () => {
+        const upsertResponse = await fetch(`${baseUrl}/catalog/categories/56/rules`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                requiresMonitoring: true,
+                generatesAlerts: false,
+                costSurchargePercent: 15,
+            }),
+        });
+        const upserted = await upsertResponse.json();
+
+        expect(upsertResponse.status).toBe(200);
+        expect(upserted).toMatchObject({
+            categoryId: '56',
+            requiresMonitoring: true,
+            generatesAlerts: false,
+            costSurchargePercent: 15,
+        });
+
+        const getResponse = await fetch(`${baseUrl}/catalog/categories/56/rules`);
+        const rule = await getResponse.json();
+
+        expect(getResponse.status).toBe(200);
+        expect(rule).toMatchObject({ categoryId: '56', requiresMonitoring: true });
+
+        const categoriesWithRulesResponse = await fetch(`${baseUrl}/catalog/categories?includeRules=true`);
+        const categoriesWithRules = await categoriesWithRulesResponse.json();
+
+        expect(categoriesWithRulesResponse.status).toBe(200);
+        expect(categoriesWithRules[0].rule).toMatchObject({ categoryId: '56', requiresMonitoring: true });
+
+        const categoryWithoutRulesResponse = await fetch(`${baseUrl}/catalog/categories/56`);
+        const categoryWithoutRules = await categoryWithoutRulesResponse.json();
+
+        expect(categoryWithoutRulesResponse.status).toBe(200);
+        expect(categoryWithoutRules).not.toHaveProperty('rule');
+
+        const categoryResponse = await fetch(`${baseUrl}/catalog/categories/56?includeRules=true`);
+        const category = await categoryResponse.json();
+
+        expect(categoryResponse.status).toBe(200);
+        expect(category.rule).toMatchObject({ categoryId: '56', requiresMonitoring: true });
+
+        const deleteResponse = await fetch(`${baseUrl}/catalog/categories/56/rules`, {
+            method: 'DELETE',
+        });
+
+        expect(deleteResponse.status).toBe(204);
+    });
+
+    it('returns 409 when deleting an admin category already used in a booking (F8)', async () => {
+        const category = await (
+            await fetch(`${baseUrl}/catalog/categories`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    nameEs: 'Equipos medicos',
+                    nameEn: 'Medical equipment',
+                }),
+            })
+        ).json();
+
+        const good = await (
+            await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ description: 'Ecografo', categoryId: category.id }),
+            })
+        ).json();
+
+        await fetch(`${baseUrl}/bookings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                companyId: 'company-1',
+                customerId: 'user-1',
+                origin: 'Centro',
+                destination: 'Pocitos',
+                date: futureIsoDate(),
+                goods: [{ goodId: good.id }],
+            }),
+        });
+
+        const deleteResponse = await fetch(`${baseUrl}/catalog/categories/${category.id}`, {
+            method: 'DELETE',
+        });
+        const body = await deleteResponse.json();
+
+        expect(deleteResponse.status).toBe(409);
+        expect(body.error).toBe('Category cannot be deleted because it is used in bookings.');
     });
 
     it('returns 405 for unsupported methods on categories collection', async () => {
-        const response = await fetch(`${baseUrl}/catalog/categories`, { method: 'POST' });
+        const response = await fetch(`${baseUrl}/catalog/categories`, { method: 'PATCH' });
 
         expect(response.status).toBe(405);
-        expect(response.headers.get('allow')).toBe('GET');
+        expect(response.headers.get('allow')).toBe('GET, POST');
     });
 });

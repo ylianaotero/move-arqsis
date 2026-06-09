@@ -3,23 +3,20 @@ import type { MoveCategory } from '@move/shared/domain';
 
 import {
     buildClassificationStrategy,
-    resolveClassificationStrategyId,
     type ClassificationStrategyId,
     type StrategyProviders,
 } from './classificationStrategy';
 
 export interface CreateGoodsClassifierOptions {
-    strategyId?: ClassificationStrategyId;
+    strategyId: ClassificationStrategyId;
     providers?: StrategyProviders;
-    env?: NodeJS.ProcessEnv;
 }
 
-/** Builds the {@link GoodsClassifier} choosing the strategy from env. */
+/** Builds the {@link GoodsClassifier} for the given strategy id. */
 export async function createGoodsClassifier(
     categories: MoveCategory[],
-    options: CreateGoodsClassifierOptions = {}
+    options: CreateGoodsClassifierOptions
 ): Promise<GoodsClassifier> {
-    const strategyId = options.strategyId ?? resolveClassificationStrategyId(options.env);
-    const strategy = await buildClassificationStrategy(strategyId, categories, options.providers);
+    const strategy = await buildClassificationStrategy(options.strategyId, categories, options.providers);
     return new PipelineGoodsClassifier(strategy);
 }

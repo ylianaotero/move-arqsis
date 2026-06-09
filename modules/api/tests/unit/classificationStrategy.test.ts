@@ -8,9 +8,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
     buildClassificationStrategy,
-    CLASSIFICATION_STRATEGY_ENV_VAR,
-    DEFAULT_CLASSIFICATION_STRATEGY_ID,
-    resolveClassificationStrategyId,
+    COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR,
+    DEFAULT_COMPANY_CLASSIFICATION_STRATEGY_ID,
+    DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID,
+    INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR,
+    parseStrategyId,
+    resolveCompanyClassificationStrategyId,
+    resolveIndividualClassificationStrategyId,
 } from '../../src/bootstrap/classificationStrategy';
 import { createStubEmbeddingProvider, createStubLlmProvider } from '../doubles/stubProviders';
 
@@ -19,21 +23,55 @@ const CATEGORIES: MoveCategory[] = [
     { id: '166', nameEn: 'Furniture', nameEs: 'Muebles', description: 'sofás, mesas, camas' },
 ];
 
-describe('resolveClassificationStrategyId', () => {
+describe('default classification strategies per use case', () => {
+    it('individual bookings (F4.1) default to semantic, company bookings (F4.2) to keyword', () => {
+        expect(DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID).toBe('semantic');
+        expect(DEFAULT_COMPANY_CLASSIFICATION_STRATEGY_ID).toBe('keyword');
+    });
+});
+
+describe('resolveIndividualClassificationStrategyId', () => {
     it('usa el default cuando la variable no está definida', () => {
-        expect(resolveClassificationStrategyId({})).toBe(DEFAULT_CLASSIFICATION_STRATEGY_ID);
+        expect(resolveIndividualClassificationStrategyId({})).toBe(DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID);
     });
 
-    it('resuelve cada valor válido (case-insensitive y con espacios)', () => {
-        expect(resolveClassificationStrategyId({ [CLASSIFICATION_STRATEGY_ENV_VAR]: 'keyword' })).toBe('keyword');
-        expect(resolveClassificationStrategyId({ [CLASSIFICATION_STRATEGY_ENV_VAR]: ' SEMANTIC ' })).toBe('semantic');
-        expect(resolveClassificationStrategyId({ [CLASSIFICATION_STRATEGY_ENV_VAR]: 'LLM' })).toBe('llm');
+    it('resuelve su propia variable (case-insensitive y con espacios)', () => {
+        expect(
+            resolveIndividualClassificationStrategyId({ [INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR]: ' KEYWORD ' })
+        ).toBe('keyword');
     });
 
     it('falla ante un valor inválido', () => {
-        expect(() => resolveClassificationStrategyId({ [CLASSIFICATION_STRATEGY_ENV_VAR]: 'foo' })).toThrow(
-            CLASSIFICATION_STRATEGY_ENV_VAR
-        );
+        expect(() =>
+            resolveIndividualClassificationStrategyId({ [INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR]: 'foo' })
+        ).toThrow(INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR);
+    });
+});
+
+describe('resolveCompanyClassificationStrategyId', () => {
+    it('usa el default cuando la variable no está definida', () => {
+        expect(resolveCompanyClassificationStrategyId({})).toBe(DEFAULT_COMPANY_CLASSIFICATION_STRATEGY_ID);
+    });
+
+    it('resuelve su propia variable, independiente de la de particular', () => {
+        expect(
+            resolveCompanyClassificationStrategyId({
+                [COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR]: 'semantic',
+                [INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR]: 'keyword',
+            })
+        ).toBe('semantic');
+    });
+});
+
+describe('parseStrategyId', () => {
+    it('resuelve cada valor válido (case-insensitive y con espacios)', () => {
+        expect(parseStrategyId('keyword')).toBe('keyword');
+        expect(parseStrategyId(' SEMANTIC ')).toBe('semantic');
+        expect(parseStrategyId('LLM')).toBe('llm');
+    });
+
+    it('falla ante un valor inválido', () => {
+        expect(() => parseStrategyId('foo')).toThrow('foo');
     });
 });
 

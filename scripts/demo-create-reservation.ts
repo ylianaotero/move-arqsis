@@ -2,16 +2,16 @@
  * End-to-end demo of F4.1 (Individual Customer role - Create booking).
  *
  * Uses the real composition root of the api module (createBookingsModule), which loads the MOVE
- * catalog from the CSV and builds the classifier (Pipes & Filters + Strategy from @move/filters),
- * choosing the strategy dynamically via the MOVE_CLASSIFICATION_STRATEGY environment variable.
+ * catalog from the CSV and builds a classifier per use case (Pipes & Filters + Strategy from
+ * @move/filters). Each use case resolves its own env var
+ * (MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY / MOVE_COMPANY_CLASSIFICATION_STRATEGY).
  *
- * To keep the example deterministic, a bounded subset of the catalog is injected and the keyword
- * heuristic strategy is used (default, no external services).
+ * To keep the example deterministic and offline, a bounded subset of the catalog is injected and
+ * the keyword heuristic strategy is forced for individual bookings (no external services).
  *
  * Usage (from the monorepo root, requires a previous build of the packages):
  *   npm run build
  *   npx tsx scripts/demo-create-reservation.ts
- *   MOVE_CLASSIFICATION_STRATEGY=semantic npx tsx scripts/demo-create-reservation.ts
  */
 
 import { createBookingsModule } from '../modules/api/src/index';
@@ -28,14 +28,15 @@ const preRegisteredGoods: PreRegisteredGoodsProvider = {
 };
 
 async function main(): Promise<void> {
-    const { createIndividualBooking, operatorNotifier, strategyId } = await createBookingsModule({
+    const { createIndividualBooking, operatorNotifier, individualStrategyId } = await createBookingsModule({
         categories: demoCategories,
+        individualStrategyId: 'keyword',
         preRegisteredGoods,
     });
 
     console.log(`\nMOVE categories loaded from CSV: ${catalog.length}`);
     console.log(`Subset used in the demo: ${demoCategories.map((c) => `${c.id}:${c.nameEs}`).join(', ')}`);
-    console.log(`Classification strategy (MOVE_CLASSIFICATION_STRATEGY): ${strategyId}`);
+    console.log(`Individual booking classification strategy (F4.1): ${individualStrategyId}`);
 
     console.log('\n=== Case 1: all goods are classified -> READY_FOR_PAYMENT ===');
     const b1 = await createIndividualBooking.execute({

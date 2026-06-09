@@ -5,15 +5,15 @@ import { parseCategoryFromLlmResponse } from '../llm/parseCategoryFromLlmRespons
 import type { ClassificationResult } from '../../types/ClassificationResult';
 import type { TextProcessingData } from '../../types/TextProcessingData';
 
-/** Categoría MOVE expuesta al LLM en el prompt de clasificación. */
+/** MOVE category exposed to the LLM in the classification prompt. */
 export type LlmCategory = {
     categoryId: string;
     label: string;
 };
 
 /**
- * Clasificación con IA generativa local. El LLM elige un categoryId del catálogo MOVE
- * a partir de un prompt construido con la descripción preprocesada.
+ * Classification with local generative AI. The LLM picks a categoryId from the MOVE catalog
+ * based on a prompt built with the preprocessed description.
  */
 export class LocalLlmClassificationStrategy implements ClassificationStrategy {
     readonly id: string;

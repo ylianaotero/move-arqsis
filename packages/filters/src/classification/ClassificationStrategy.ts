@@ -2,13 +2,13 @@ import type { TextProcessingData } from '../types/TextProcessingData';
 import type { ClassificationResult } from '../types/ClassificationResult';
 
 /**
- * Strategy: implementaciones intercambiables de clasificacion (heurística, LLM local, busqueda semantica, etc.).
+ * Strategy: interchangeable classification implementations (heuristic, local LLM, semantic search, etc.).
  */
 export interface ClassificationStrategy {
     readonly id: string;
 
     /**
-     * Clasifica a partir del texto ya normalizado y tokenizado.
+     * Classifies from the already normalized and tokenized text.
      */
     classify(data: TextProcessingData): ClassificationResult | Promise<ClassificationResult>;
 }

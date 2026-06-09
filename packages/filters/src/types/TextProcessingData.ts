@@ -1,18 +1,18 @@
 import type { ClassificationResult } from './ClassificationResult';
 
 /**
- * Dato que atraviesa el pipeline 
+ * Data that flows through the pipeline.
  */
 export interface TextProcessingData {
     readonly description: string;
     normalizedText?: string;
     tokens?: string[];
-    /** Presente tras el ultimo filtro cuando el pipeline incluye una {@link ClassificationStrategy}. */
+    /** Present after the last filter when the pipeline includes a {@link ClassificationStrategy}. */
     classification?: ClassificationResult;
 }
 
 /**
- * Crea el TextProcessingData inicial para pasarle al pipeline a partir del texto crudo de la descripción del bien a transportar.
+ * Creates the initial TextProcessingData to feed the pipeline from the raw description text of the good to be transported.
  */
 export function createTextProcessingData(rawDescription: string): TextProcessingData {
     return { description: rawDescription };

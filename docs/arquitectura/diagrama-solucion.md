@@ -21,12 +21,12 @@ graph TD
 
     subgraph dominios["Módulos de negocio"]
         BK["@move/bookings<br/>Reservas (F4.1 / F4.2 / F19)"]
-        CAT["@move/catalog<br/>Preregistro de empresas (F3)"]
+        CAT["@move/catalog<br/>Preregistro (F3)<br/>Categorias y reglas (F8)"]
     end
 
     subgraph libs["Librerías compartidas"]
         FIL["@move/filters<br/>Pipes & Filters + estrategias de clasificación"]
-        SH["@move/shared<br/>domain · application · infrastructure"]
+        SH["@move/shared<br/>domain · application · infrastructure<br/>EventBus + eventos"]
     end
 
     API --> BK
@@ -61,6 +61,7 @@ graph LR
         P2["GoodsClassifier"]
         P3["OperatorNotifier"]
         P4["PreRegisteredGoodsProvider"]
+        P5["EventPublisher"]
     end
 
     subgraph adapters["Adaptadores (infraestructura)"]
@@ -70,13 +71,14 @@ graph LR
         A4["preRegisteredGoodsProvider<br/>(lee del repo de @move/catalog)"]
     end
 
-    UC1 --> P1 & P2 & P3
-    UC2 --> P1 & P2 & P3 & P4
+    UC1 --> P1 & P2 & P3 & P5
+    UC2 --> P1 & P2 & P3 & P4 & P5
 
     P1 -.implementa.-> A1
     P2 -.implementa.-> A2
     P3 -.implementa.-> A3
     P4 -.implementa.-> A4
+    P5 -.implementa.-> EB["InMemoryEventBus<br/>(@move/shared)"]
 ```
 
 > `PreRegisteredGoodsProvider` es la frontera entre módulos: `bookings` lee los bienes
@@ -97,23 +99,31 @@ graph TD
     RT --> CR["/catalog → catalogRouter"]
     RT --> BR["/bookings → bookingsRouter"]
 
-    CR --> CM["CatalogModule<br/>ManageCompanyPreRegistration"]
+    CR --> CM["CatalogModule<br/>ManageCompanyPreRegistration<br/>ManageCategories<br/>ManageCategoryRules"]
     BR --> BM["BookingsModule<br/>Create*Booking"]
 
     APP --> NF["404 Not found"]
     APP --> EH["errorHandler (mapea errores de dominio → HTTP)"]
 
     subgraph boot["Bootstrap (inyección de dependencias)"]
+        BUS["InMemoryEventBus"] --> BM2
+        BUS --> CM2
         CM2["createCatalogModule()"] --> CM
         BM2["createBookingsModule()"] --> BM
-        CM2 -. repository .-> PRGP["createPreRegisteredGoodsProvider"]
+        CM2 -. companyPreRegistrationRepository .-> PRGP["createPreRegisteredGoodsProvider"]
         PRGP --> BM2
+        BM2 -. publica bookings.created .-> BUS
+        BUS -. entrega bookings.created .-> CU["CategoryUsage<br/>proyeccion de catalog"]
     end
 ```
 
-El `catalogModule` se crea primero; su `repository` alimenta al `PreRegisteredGoodsProvider`
+El `catalogModule` se crea primero; su `companyPreRegistrationRepository` alimenta al `PreRegisteredGoodsProvider`
 que recibe `bookingsModule`, de modo que ambos módulos comparten la misma fuente de bienes
 preregistrados.
+
+Además, `createApiServer` crea el `EventBus`, suscribe `catalog.onBookingCreated` al tópico
+`bookings.created` y pasa el bus como `EventPublisher` a `bookings`. Así, `catalog` mantiene
+su propia proyección de uso de categorías sin consultar directamente el repositorio de reservas.
 
 ---
 
@@ -121,8 +131,19 @@ preregistrados.
 
 `PipelineGoodsClassifier` (adaptador en `bookings`) corre el pipeline de `@move/filters`:
 `normalize → tokenize → classify`. El filtro `classify` delega en una **estrategia**
-intercambiable, elegida por la variable de entorno `MOVE_CLASSIFICATION_STRATEGY`
-(`keyword` por defecto | `semantic` | `llm`).
+intercambiable (`keyword` | `semantic` | `llm`), elegida **por caso de uso** porque su balance
+latencia/precisión difiere (R1/R10):
+
+- **Reserva de cliente particular (F4.1)** → `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY`
+  (default `semantic`): clasifica por descripción con presupuesto holgado (R1: 5–10 s), prioriza
+  precisión.
+- **Reserva de cliente empresa (F4.2)** → `MOVE_COMPANY_CLASSIFICATION_STRATEGY`
+  (default `keyword`): normalmente la categoría viene del preregistro; cuando clasifica texto el
+  presupuesto es estricto (R1: < 600 ms / 700–1000 ms), prioriza latencia.
+
+`createBookingsModule` construye un clasificador por caso de uso (reutilizando el mismo si ambas
+estrategias coinciden) e inyecta el correspondiente en `CreateIndividualBooking` y
+`CreateCompanyBooking`.
 
 ```mermaid
 graph LR
@@ -176,12 +197,36 @@ clasificar, la reserva se escala al operador igual que en F4.1.
 
 ---
 
-## 6. Endpoints expuestos hoy
+## 6. Reglas de negocio de F8 (configurar categorías y reglas)
+
+El enunciado define varias reglas para F8 que viven en los casos de uso de `catalog`
+(`ManageCategories` / `ManageCategoryRules`), no en la capa HTTP:
+
+- Las categorías del CSV (`source: 'csv'`) son **read-only**: no se pueden editar ni eliminar.
+  El administrador puede crear nuevas categorías (`source: 'admin'`) en cualquier momento.
+- Se pueden definir reglas para **un máximo de 5 categorías** a la vez
+  (`MAX_CATEGORIES_WITH_RULES`). Llegado el límite, se puede seguir **editando** las 5 reglas
+  existentes, pero no crear una sexta (devuelve `400`).
+- Las reglas son **editables en runtime** sin tocar código (es el objetivo de F8).
+- **No se permite eliminar** una categoría ni su regla si la categoría ya fue usada en una
+  reserva (devuelve `409`). Esa verificación se apoya en la proyección `CategoryUsage`
+  alimentada por eventos (ver [ADR 005](../adrs/005-event-bus-y-proyeccion-uso-categorias.md)).
+
+---
+
+## 7. Endpoints expuestos hoy
 
 | Método | Ruta | Descripción | Requisito |
 |--------|------|-------------|-----------|
 | GET | `/health` | Healthcheck | — |
-| GET | `/catalog/categories` | Lista categorías MOVE (`id`, `nameEs`, `nameEn`, `description`, `source`) | — |
+| GET | `/catalog/categories` | Lista categorías MOVE (`id`, `nameEs`, `nameEn`, `description`, `source`). Con `?includeRules=true` incluye `rule` | F8 |
+| POST | `/catalog/categories` | Crea una categoría cargada por administrador (`source: admin`) | F8 |
+| GET | `/catalog/categories/:categoryId` | Obtiene una categoría. Con `?includeRules=true` incluye `rule` | F8 |
+| PUT | `/catalog/categories/:categoryId` | Actualiza una categoría admin (las CSV son read-only) | F8 |
+| DELETE | `/catalog/categories/:categoryId` | Elimina una categoría admin; se rechaza si ya fue usada en reservas | F8 |
+| GET | `/catalog/categories/:categoryId/rules` | Obtiene la regla asociada a una categoría | F8 |
+| PUT | `/catalog/categories/:categoryId/rules` | Crea o actualiza la regla asociada a una categoría | F8 |
+| DELETE | `/catalog/categories/:categoryId/rules` | Elimina la regla; se rechaza si la categoría ya fue usada en reservas | F8 |
 | GET | `/catalog/companies/:companyId/goods` | Lista bienes preregistrados | F3 |
 | POST | `/catalog/companies/:companyId/goods` | Preregistra un bien | F3 |
 | GET | `/catalog/companies/:companyId/goods/:goodId` | Detalle de un bien | F3 |
