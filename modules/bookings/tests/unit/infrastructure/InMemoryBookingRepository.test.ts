@@ -45,4 +45,101 @@ describe('InMemoryBookingRepository', () => {
             status: BookingStatus.ReadyForPayment,
         });
     });
+
+    describe('query', () => {
+        it('returns only the bookings of the given customer', async () => {
+            await repository.save(booking({ id: 'a', customerId: 'cust-1' }));
+            await repository.save(booking({ id: 'b', customerId: 'cust-2' }));
+
+            const result = await repository.query({ customerId: 'cust-1' });
+
+            expect(result.map((b) => b.id)).toEqual(['a']);
+        });
+
+        it('filters by status', async () => {
+            await repository.save(booking({ id: 'ready', status: BookingStatus.ReadyForPayment }));
+            await repository.save(
+                booking({ id: 'pending', status: BookingStatus.PendingClassification })
+            );
+
+            const result = await repository.query({
+                customerId: 'cust-1',
+                status: BookingStatus.PendingClassification,
+            });
+
+            expect(result.map((b) => b.id)).toEqual(['pending']);
+        });
+
+        it('filters by the transport date range (dateFrom/dateTo, inclusive)', async () => {
+            await repository.save(booking({ id: 'before', date: new Date('2026-05-31T12:00:00Z') }));
+            await repository.save(booking({ id: 'inside', date: new Date('2026-06-15T12:00:00Z') }));
+            await repository.save(booking({ id: 'after', date: new Date('2026-07-01T12:00:00Z') }));
+
+            const result = await repository.query({
+                customerId: 'cust-1',
+                dateFrom: new Date('2026-06-01T00:00:00Z'),
+                dateTo: new Date('2026-06-30T23:59:59Z'),
+            });
+
+            expect(result.map((b) => b.id)).toEqual(['inside']);
+        });
+
+        it('filters by the creation date range (createdFrom/createdTo, inclusive)', async () => {
+            await repository.save(
+                booking({ id: 'old', createdAt: new Date('2026-01-01T12:00:00Z') })
+            );
+            await repository.save(
+                booking({ id: 'recent', createdAt: new Date('2026-03-01T12:00:00Z') })
+            );
+
+            const result = await repository.query({
+                customerId: 'cust-1',
+                createdFrom: new Date('2026-02-01T00:00:00Z'),
+            });
+
+            expect(result.map((b) => b.id)).toEqual(['recent']);
+        });
+
+        it('combines both date ranges', async () => {
+            await repository.save(
+                booking({
+                    id: 'match',
+                    date: new Date('2026-06-10T12:00:00Z'),
+                    createdAt: new Date('2026-02-10T12:00:00Z'),
+                })
+            );
+            await repository.save(
+                booking({
+                    id: 'wrong-created',
+                    date: new Date('2026-06-10T12:00:00Z'),
+                    createdAt: new Date('2026-01-01T12:00:00Z'),
+                })
+            );
+
+            const result = await repository.query({
+                customerId: 'cust-1',
+                dateFrom: new Date('2026-06-01T00:00:00Z'),
+                dateTo: new Date('2026-06-30T23:59:59Z'),
+                createdFrom: new Date('2026-02-01T00:00:00Z'),
+            });
+
+            expect(result.map((b) => b.id)).toEqual(['match']);
+        });
+
+        it('orders results by createdAt descending', async () => {
+            await repository.save(
+                booking({ id: 'oldest', createdAt: new Date('2026-01-01T12:00:00Z') })
+            );
+            await repository.save(
+                booking({ id: 'newest', createdAt: new Date('2026-03-01T12:00:00Z') })
+            );
+            await repository.save(
+                booking({ id: 'middle', createdAt: new Date('2026-02-01T12:00:00Z') })
+            );
+
+            const result = await repository.query({ customerId: 'cust-1' });
+
+            expect(result.map((b) => b.id)).toEqual(['newest', 'middle', 'oldest']);
+        });
+    });
 });

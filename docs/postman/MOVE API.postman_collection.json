@@ -2442,7 +2442,99 @@
               ]
             },
             {
-              "name": "GET /bookings método no permitido (405)",
+              "name": "GET /bookings consultar reservas del cliente (F7)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('devuelve un array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/bookings?customerId=cust-1&status=READY_FOR_PAYMENT&dateFrom=2026-01-01T00:00:00.000Z&dateTo=2026-12-31T23:59:59.000Z&createdFrom=2026-01-01T00:00:00.000Z&createdTo=2026-12-31T23:59:59.000Z",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bookings"
+                  ],
+                  "query": [
+                    {
+                      "key": "customerId",
+                      "value": "cust-1",
+                      "description": "Requerido: solo devuelve las reservas de ese cliente."
+                    },
+                    {
+                      "key": "status",
+                      "value": "READY_FOR_PAYMENT",
+                      "description": "Opcional. Uno de PENDING_CLASSIFICATION | REQUIRES_MANUAL_CLASSIFICATION | READY_FOR_PAYMENT."
+                    },
+                    {
+                      "key": "dateFrom",
+                      "value": "2026-01-01T00:00:00.000Z",
+                      "description": "Opcional. Inicio del rango sobre la fecha de traslado."
+                    },
+                    {
+                      "key": "dateTo",
+                      "value": "2026-12-31T23:59:59.000Z",
+                      "description": "Opcional. Fin del rango sobre la fecha de traslado."
+                    },
+                    {
+                      "key": "createdFrom",
+                      "value": "2026-01-01T00:00:00.000Z",
+                      "description": "Opcional. Inicio del rango sobre la fecha de creación."
+                    },
+                    {
+                      "key": "createdTo",
+                      "value": "2026-12-31T23:59:59.000Z",
+                      "description": "Opcional. Fin del rango sobre la fecha de creación."
+                    }
+                  ]
+                },
+                "description": "F7: consulta las reservas de un cliente. customerId es requerido; status y los dos rangos de fechas (traslado y creación) son opcionales y combinables."
+              },
+              "response": []
+            },
+            {
+              "name": "GET /bookings/:bookingId detalle de una reserva (F7)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/bookings/{{bookingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bookings",
+                    "{{bookingId}}"
+                  ]
+                },
+                "description": "F7: detalle completo de una reserva (bienes, categoría inferida, estado y los placeholders cost/assignedResources/flight). Devuelve 404 si el id no existe."
+              },
+              "response": []
+            },
+            {
+              "name": "DELETE /bookings método no permitido (405)",
               "event": [
                 {
                   "listen": "test",
@@ -2450,13 +2542,13 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 405', () => pm.response.to.have.status(405));",
-                      "pm.test('allow POST', () => pm.expect(pm.response.headers.get('allow')).to.eql('POST'));"
+                      "pm.test('allow GET, POST', () => pm.expect(pm.response.headers.get('allow')).to.eql('GET, POST'));"
                     ]
                   }
                 }
               ],
               "request": {
-                "method": "GET",
+                "method": "DELETE",
                 "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2467,70 +2559,14 @@
                     "bookings"
                   ]
                 },
-                "description": "GET sobre /bookings no está permitido (405 con header Allow)."
+                "description": "DELETE sobre /bookings no está permitido (405 con header Allow: GET, POST)."
               },
-              "response": [
-                {
-                  "name": "GET /bookings método no permitido (405)",
-                  "originalRequest": {
-                    "method": "GET",
-                    "header": [],
-                    "url": {
-                      "raw": "{{baseUrl}}/bookings",
-                      "host": [
-                        "{{baseUrl}}"
-                      ],
-                      "path": [
-                        "bookings"
-                      ]
-                    }
-                  },
-                  "status": "Method Not Allowed",
-                  "code": 405,
-                  "_postman_previewlanguage": "Text",
-                  "header": [
-                    {
-                      "key": "X-Powered-By",
-                      "value": "Express"
-                    },
-                    {
-                      "key": "Allow",
-                      "value": "POST"
-                    },
-                    {
-                      "key": "Content-Type",
-                      "value": "application/json; charset=utf-8"
-                    },
-                    {
-                      "key": "Content-Length",
-                      "value": "30"
-                    },
-                    {
-                      "key": "ETag",
-                      "value": "W/\"1e-iziTnYcqoJggpt2KVA8fS/so0II\""
-                    },
-                    {
-                      "key": "Date",
-                      "value": "Fri, 05 Jun 2026 16:29:21 GMT"
-                    },
-                    {
-                      "key": "Connection",
-                      "value": "keep-alive"
-                    },
-                    {
-                      "key": "Keep-Alive",
-                      "value": "timeout=5"
-                    }
-                  ],
-                  "cookie": [],
-                  "body": "{\n    \"error\": \"Method not allowed\"\n}"
-                }
-              ]
+              "response": []
             }
           ]
         }
       ],
-      "description": "Módulo bookings. Crear reservas (F4.1 cliente particular, F4.2 cliente empresa) y futuros endpoints de reservas."
+      "description": "Módulo bookings. Crear reservas (F4.1 cliente particular, F4.2 cliente empresa) y consultar reservas (F7)."
     }
   ],
   "event": [
@@ -2570,6 +2606,10 @@
     {
       "key": "adminCategoryId",
       "value": "reemplazar-con-id-creado"
+    },
+    {
+      "key": "bookingId",
+      "value": "reemplazar-con-id-de-reserva"
     }
   ]
 }

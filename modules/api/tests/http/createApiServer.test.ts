@@ -284,10 +284,86 @@ describe('createApiServer', () => {
     });
 
     it('returns 405 for unsupported methods on /bookings', async () => {
-        const response = await fetch(`${baseUrl}/bookings`);
+        const response = await fetch(`${baseUrl}/bookings`, { method: 'DELETE' });
 
         expect(response.status).toBe(405);
-        expect(response.headers.get('allow')).toBe('POST');
+        expect(response.headers.get('allow')).toBe('GET, POST');
+    });
+
+    it('lists the customer bookings filtered by status and date ranges (F7)', async () => {
+        const create = async (customerId: string, description: string) =>
+            (
+                await fetch(`${baseUrl}/bookings`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        customerId,
+                        origin: 'Centro',
+                        destination: 'Pocitos',
+                        date: futureIsoDate(),
+                        goods: [{ description }],
+                    }),
+                })
+            ).json();
+
+        const mine = await create('cust-7', 'dos monitores');
+        await create('cust-other', 'dos monitores');
+
+        const response = await fetch(
+            `${baseUrl}/bookings?customerId=cust-7&status=READY_FOR_PAYMENT`
+        );
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body).toHaveLength(1);
+        expect(body[0]).toMatchObject({
+            id: mine.id,
+            customerId: 'cust-7',
+            status: 'READY_FOR_PAYMENT',
+            cost: null,
+            assignedResources: null,
+            flight: null,
+        });
+    });
+
+    it('returns 400 when listing bookings without customerId (F7)', async () => {
+        const response = await fetch(`${baseUrl}/bookings`);
+
+        expect(response.status).toBe(400);
+    });
+
+    it('returns the full detail of a booking by id (F7)', async () => {
+        const created = await (
+            await fetch(`${baseUrl}/bookings`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    customerId: 'cust-7',
+                    origin: 'Centro',
+                    destination: 'Pocitos',
+                    date: futureIsoDate(),
+                    goods: [{ description: 'dos monitores' }],
+                }),
+            })
+        ).json();
+
+        const response = await fetch(`${baseUrl}/bookings/${created.id}`);
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body).toMatchObject({
+            id: created.id,
+            inferredCategoryId: '56',
+            cost: null,
+            assignedResources: null,
+            flight: null,
+        });
+    });
+
+    it('returns 404 for a non-existent booking id (F7)', async () => {
+        const response = await fetch(`${baseUrl}/bookings/does-not-exist`);
+
+        expect(response.status).toBe(404);
     });
 
     it('pre-registers company goods with category and optional origin/destination (F3)', async () => {

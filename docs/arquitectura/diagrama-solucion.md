@@ -233,5 +233,7 @@ El enunciado define varias reglas para F8 que viven en los casos de uso de `cata
 | PUT | `/catalog/companies/:companyId/goods/:goodId` | Actualiza un bien | F3 |
 | DELETE | `/catalog/companies/:companyId/goods/:goodId` | Elimina un bien | F3 |
 | POST | `/bookings` | Crea una reserva. Si el body trae `companyId` → reserva de empresa (F4.2); si no → reserva individual (F4.1) | F4.1 / F4.2 |
+| GET | `/bookings` | Lista las reservas de un cliente. Filtros: `customerId` (requerido), `status`, rango de traslado `dateFrom`/`dateTo` y rango de creación `createdFrom`/`createdTo` | F7 |
+| GET | `/bookings/:bookingId` | Detalle completo de una reserva (incluye `cost`, `assignedResources`, `flight` como `null` hasta implementar F5/transfers) | F7 |
 
 Colección Postman lista para probar: [`docs/postman/MOVE API.postman_collection.json`](../postman).
