@@ -1,4 +1,10 @@
-import { BookingValidationError, type Booking, type CompanyBookingGoodInput } from '@move/bookings';
+import {
+    BookingStatus,
+    BookingValidationError,
+    type Booking,
+    type BookingQueryFilter,
+    type CompanyBookingGoodInput,
+} from '@move/bookings';
 import { Router, type Request, type Response } from 'express';
 
 import type { BookingsModule } from '../../bootstrap/bookingsModule';
@@ -26,6 +32,14 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
 
     router
         .route('/')
+        .get(
+            asyncHandler(async (req: Request, res: Response) => {
+                const bookingsForCustomer = await bookings.queryBookings.list(parseBookingQuery(req.query));
+                res.status(200).json(
+                    bookingsForCustomer.map((booking) => serializeBooking(booking, resolveCategoryName))
+                );
+            })
+        )
         .post(
             asyncHandler(async (req: Request, res: Response) => {
                 const companyId = parseOptionalCompanyId(req.body);
@@ -45,10 +59,33 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
             })
         )
         .all((_req: Request, res: Response) => {
-            methodNotAllowed(res, ['POST']);
+            methodNotAllowed(res, ['GET', 'POST']);
+        });
+
+    router
+        .route('/:bookingId')
+        .get(
+            asyncHandler(async (req: Request, res: Response) => {
+                const booking = await bookings.queryBookings.getById(req.params.bookingId);
+                res.status(200).json(serializeBooking(booking, resolveCategoryName));
+            })
+        )
+        .all((_req: Request, res: Response) => {
+            methodNotAllowed(res, ['GET']);
         });
 
     return router;
+}
+
+function parseBookingQuery(query: Request['query']): BookingQueryFilter {
+    return {
+        customerId: requireQueryString(query.customerId, 'customerId'),
+        status: parseOptionalStatus(query.status),
+        dateFrom: parseOptionalQueryDate(query.dateFrom, 'dateFrom'),
+        dateTo: parseOptionalQueryDate(query.dateTo, 'dateTo'),
+        createdFrom: parseOptionalQueryDate(query.createdFrom, 'createdFrom'),
+        createdTo: parseOptionalQueryDate(query.createdTo, 'createdTo'),
+    };
 }
 
 function parseCreateCompanyBooking(
@@ -153,6 +190,40 @@ function parseDate(value: unknown, fieldName: string): Date {
     return new Date(value);
 }
 
+function parseOptionalQueryDate(value: unknown, fieldName: string): Date | undefined {
+    if (value === undefined) {
+        return undefined;
+    }
+    if (typeof value !== 'string') {
+        throw new BookingValidationError([`${fieldName} must be an ISO date string.`]);
+    }
+    return new Date(value);
+}
+
+function requireQueryString(value: unknown, fieldName: string): string {
+    if (typeof value !== 'string' || !value.trim()) {
+        throw new BookingValidationError([`${fieldName} is required.`]);
+    }
+    return value.trim();
+}
+
+function parseOptionalStatus(value: unknown): BookingStatus | undefined {
+    if (value === undefined) {
+        return undefined;
+    }
+    if (typeof value !== 'string') {
+        throw new BookingValidationError(['status must be a string.']);
+    }
+    if (!isBookingStatus(value)) {
+        throw new BookingValidationError([`status must be one of: ${Object.values(BookingStatus).join(', ')}.`]);
+    }
+    return value;
+}
+
+function isBookingStatus(value: string): value is BookingStatus {
+    return (Object.values(BookingStatus) as string[]).includes(value);
+}
+
 function parseGoods(value: unknown): Array<{ description: string; value?: number; size?: number }> {
     if (!Array.isArray(value)) {
         throw new BookingValidationError(['goods must be an array.']);
@@ -193,6 +264,9 @@ function serializeBooking(booking: Booking, resolveCategoryName: CategoryNameRes
         date: booking.date.toISOString(),
         inferredCategoryId: booking.inferredCategoryId,
         inferredCategoryName: resolveCategoryName(booking.inferredCategoryId),
+        cost: null,
+        assignedResources: null,
+        flight: null,
         goods: booking.goods.map((good) => ({
             description: good.description,
             value: good.value,
