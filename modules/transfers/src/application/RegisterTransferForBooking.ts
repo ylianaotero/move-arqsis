@@ -1,0 +1,37 @@
+import type { Clock, IdGenerator } from '@move/shared/application';
+import type { BookingCreatedPayload } from '@move/shared/domain';
+
+import { TransferStatus, type Transfer } from '../domain/Transfer';
+import type { TransferRepository } from './ports/TransferRepository';
+
+export interface RegisterTransferForBookingDeps {
+    repository: TransferRepository;
+    idGenerator: IdGenerator;
+    clock: Clock;
+}
+
+/**
+ * Opens the transfer that will fulfil a booking. The trigger arrives as a booking event over the
+ * bus, so transfers never reads the bookings tables directly. Idempotent on `bookingId` to tolerate
+ * redelivery from the broker.
+ */
+export class RegisterTransferForBooking {
+    constructor(private readonly deps: RegisterTransferForBookingDeps) {}
+
+    async fromBooking(payload: BookingCreatedPayload): Promise<Transfer> {
+        const existing = await this.deps.repository.findByBookingId(payload.bookingId);
+        if (existing) {
+            return existing;
+        }
+
+        const transfer: Transfer = {
+            id: this.deps.idGenerator.next(),
+            bookingId: payload.bookingId,
+            customerId: payload.customerId,
+            status: TransferStatus.Requested,
+            createdAt: this.deps.clock.now(),
+        };
+        await this.deps.repository.save(transfer);
+        return transfer;
+    }
+}

@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+.git
+.vscode
+.cursor
+.DS_Store
+**/.DS_Store
+npm-debug.log*
+coverage

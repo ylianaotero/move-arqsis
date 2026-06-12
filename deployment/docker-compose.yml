@@ -1,0 +1,61 @@
+# Deployment topology:
+#   - core      -> bookings + catalog grouped in one process/container
+#   - transfers 
+# Both services share a single relational database. Payments and telemetry would have their
+# own stores and are not part of this branch yet.
+#
+# Cross-container communication is by events over a broker (ADR 005). The EventBus is in-memory
+# for now (kept in @move/shared as the abstraction), so cross-service event delivery is not wired
+# until the broker below is enabled. Repositories are also still in-memory.
+#
+#   docker compose -f deployment/docker-compose.yml up --build
+
+services:
+  core:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.core
+    environment:
+      - PORT=3000
+      # When BD1 is real, point both services at the same database (separate schemas/pools per ADR 002):
+      # - DATABASE_URL=postgres://move:move@bd1:5432/move
+    ports:
+      - "3000:3000"
+    # depends_on:
+    #   - bd1
+    #   - broker
+
+  transfers:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.transfers
+    environment:
+      - PORT=3100
+      # - DATABASE_URL=postgres://move:move@bd1:5432/move
+    ports:
+      - "3100:3100"
+    # depends_on:
+    #   - bd1
+    #   - broker
+
+  # --- Shared infrastructure (enable when moving off in-memory repos / bus) ---
+  #
+  # bd1:
+  #   image: postgres:16-alpine
+  #   environment:
+  #     - POSTGRES_USER=move
+  #     - POSTGRES_PASSWORD=move
+  #     - POSTGRES_DB=move
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - bd1-data:/var/lib/postgresql/data
+  #
+  # broker:
+  #   image: rabbitmq:3-management-alpine
+  #   ports:
+  #     - "5672:5672"
+  #     - "15672:15672"
+
+# volumes:
+#   bd1-data:
