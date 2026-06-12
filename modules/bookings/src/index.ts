@@ -6,11 +6,11 @@ export {
     inferBookingCategoryFromGoods,
 } from './domain/Booking';
 export type { Booking } from './domain/Booking';
-export { BookingValidationError } from './domain/errors';
+export { BookingNotFoundError, BookingValidationError } from './domain/errors';
 
 export type { GoodsClassifier, GoodsClassification } from './application/ports/GoodsClassifier';
 export type { OperatorNotifier } from './application/ports/OperatorNotifier';
-export type { BookingRepository } from './application/ports/BookingRepository';
+export type { BookingQueryFilter, BookingRepository } from './application/ports/BookingRepository';
 export type {
     PreRegisteredGoodsProvider,
     PreRegisteredCompanyGood,
@@ -29,6 +29,8 @@ export type {
     PreRegisteredCompanyBookingGoodInput,
     TypedCompanyBookingGoodInput,
 } from './application/CreateCompanyBooking';
+export { QueryBookings } from './application/QueryBookings';
+export type { QueryBookingsDeps } from './application/QueryBookings';
 
 export { InMemoryBookingRepository } from './infrastructure/InMemoryBookingRepository';
 export { InMemoryOperatorNotifier } from './infrastructure/InMemoryOperatorNotifier';

@@ -1,6 +1,7 @@
 import {
     CreateIndividualBooking,
     CreateCompanyBooking,
+    QueryBookings,
     InMemoryOperatorNotifier,
     InMemoryBookingRepository,
     type BookingRepository,
@@ -40,6 +41,7 @@ export interface CreateBookingsModuleOptions {
 export interface BookingsModule {
     createIndividualBooking: CreateIndividualBooking;
     createCompanyBooking: CreateCompanyBooking;
+    queryBookings: QueryBookings;
     operatorNotifier: InMemoryOperatorNotifier;
     repository: BookingRepository;
     /** Strategy resolved for individual bookings (F4.1). */
@@ -82,6 +84,7 @@ export async function createBookingsModule(
     const operatorNotifier = new InMemoryOperatorNotifier();
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
+    const queryBookings = new QueryBookings({ repository });
 
     const createIndividualBooking = new CreateIndividualBooking({
         clock,
@@ -105,6 +108,7 @@ export async function createBookingsModule(
     return {
         createIndividualBooking,
         createCompanyBooking,
+        queryBookings,
         operatorNotifier,
         repository,
         individualStrategyId,
