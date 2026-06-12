@@ -1,10 +1,7 @@
-import type { BookingRepository } from '../application/ports/BookingRepository';
+import type { BookingQueryFilter, BookingRepository } from '../application/ports/BookingRepository';
 import type { Booking } from '../domain/Booking';
 
-/**
- * In-memory repository. Enough for tests, demos and development; it can later be replaced
- * by a database-backed implementation without touching the use case.
- */
+// In-memory implementation of the booking repository, for tests and initial development.
 export class InMemoryBookingRepository implements BookingRepository {
     private readonly bookings = new Map<string, Booking>();
 
@@ -14,5 +11,32 @@ export class InMemoryBookingRepository implements BookingRepository {
 
     async findById(id: string): Promise<Booking | null> {
         return this.bookings.get(id) ?? null;
+    }
+
+    async query(filter: BookingQueryFilter): Promise<Booking[]> {
+        const bookings = Array.from(this.bookings.values());
+
+        const bookingsFiltered = bookings.filter((booking) => this.matchesFilter(booking, filter));
+        const bookingsSorted = bookingsFiltered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+        return bookingsSorted;
+    }
+
+    private matchesFilter(booking: Booking, filter: BookingQueryFilter): boolean {
+        const matchesCustomerId = booking.customerId === filter.customerId;
+        const matchesStatus = filter.status === undefined || booking.status === filter.status;
+        const matchesDate = this.isWithinRange(booking.date, filter.dateFrom, filter.dateTo);
+        const matchesCreatedAt = this.isWithinRange(booking.createdAt, filter.createdFrom, filter.createdTo);
+
+        return matchesCustomerId && matchesStatus && matchesDate && matchesCreatedAt;
+    }
+
+    private isWithinRange(value: Date, from?: Date, to?: Date): boolean {
+        const timestamp = value.getTime();
+
+        const isAfterFrom = from === undefined || timestamp >= from.getTime();
+        const isBeforeTo = to === undefined || timestamp <= to.getTime();
+
+        return isAfterFrom && isBeforeTo;
     }
 }

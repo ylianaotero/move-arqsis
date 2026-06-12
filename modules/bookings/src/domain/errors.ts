@@ -8,3 +8,10 @@ export class BookingValidationError extends Error {
         this.name = 'BookingValidationError';
     }
 }
+
+export class BookingNotFoundError extends Error {
+    constructor(message = 'Booking does not exist.') {
+        super(message);
+        this.name = 'BookingNotFoundError';
+    }
+}
