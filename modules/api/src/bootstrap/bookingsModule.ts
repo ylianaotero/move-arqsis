@@ -5,6 +5,7 @@ import {
     InMemoryOperatorNotifier,
     InMemoryBookingRepository,
     type BookingRepository,
+    type UsedCategoryMarker,
     type PreRegisteredGoodsProvider,
 } from '@move/bookings';
 import {
@@ -12,7 +13,6 @@ import {
     SystemClock,
     UuidGenerator,
 } from '@move/shared/infrastructure';
-import type { EventPublisher } from '@move/shared/application';
 import type { MoveCategory } from '@move/shared/domain';
 
 import { createGoodsClassifier } from './goodsClassifier';
@@ -34,8 +34,8 @@ export interface CreateBookingsModuleOptions {
     env?: NodeJS.ProcessEnv;
     /** Adapter to read pre-registered goods from the catalog */
     preRegisteredGoods: PreRegisteredGoodsProvider;
-    /** Bus used to publish BOOKING_CREATED (consumed by the catalog projection and observability) */
-    eventPublisher: EventPublisher;
+    /** Adapter to mark which categories were used by created bookings. */
+    usedCategoryMarker: UsedCategoryMarker;
 }
 
 export interface BookingsModule {
@@ -92,7 +92,7 @@ export async function createBookingsModule(
         classifier: individualClassifier,
         repository,
         operatorNotifier,
-        eventPublisher: options.eventPublisher,
+        usedCategoryMarker: options.usedCategoryMarker,
     });
 
     const createCompanyBooking = new CreateCompanyBooking({
@@ -102,7 +102,7 @@ export async function createBookingsModule(
         classifier: companyClassifier,
         repository,
         operatorNotifier,
-        eventPublisher: options.eventPublisher,
+        usedCategoryMarker: options.usedCategoryMarker,
     });
 
     return {

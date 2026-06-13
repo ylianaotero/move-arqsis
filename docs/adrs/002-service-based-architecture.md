@@ -32,7 +32,7 @@ Para que la base compartida no se vuelva un acoplamiento descontrolado, fijamos 
 - **Propiedad de tablas por servicio**: cada servicio es dueño de sus tablas; los demás no las leen/escriben directamente. Lo que un servicio necesite de otro llega por evento (o por un contrato/vista acotada), no leyendo sus tablas.
 - **Aislamiento lógico dentro de `BD1`**: esquemas y *connection pools* separados por servicio, para que un pico de carga de uno no agote los recursos del otro (bulkhead a nivel de datos).
 
-La comunicación **entre contenedores** (p. ej. `bookings` → `transfers` cuando una reserva se confirma, o eventos hacia `telemetry`/auditoría) se hace por **eventos vía un broker/cola** (ver [ADR 005](005-event-bus-y-proyeccion-uso-categorias.md): el `EventBus` actual es in-memory para el monolito modular y se reemplaza por un adapter real —RabbitMQ/Kafka/Redis— al separar contenedores). **Dentro** del servicio `bookings`+`catalog`, en cambio, la comunicación es in-process (llamadas directas o `EventBus` in-memory), sin cola.
+La comunicación **entre contenedores**, cuando sea necesaria (por ejemplo eventos hacia `telemetry`/auditoría), se hará por **eventos vía un broker/cola**. El `EventBus` queda en `@move/shared` como puerto reutilizable para esos casos. **Dentro** del servicio `bookings`+`catalog`, en cambio, la comunicación es in-process por llamadas directas o puertos/adaptadores; no usamos cola entre esos dos módulos porque forman parte de la misma unidad ejecutable.
 
 ## Justificación
 

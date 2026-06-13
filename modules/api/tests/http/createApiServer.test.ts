@@ -1,8 +1,7 @@
 import { AddressInfo } from 'net';
 import { createServer, type Server } from 'http';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BOOKING_CREATED, type MoveCategory } from '@move/shared/domain';
-import { InMemoryEventBus } from '@move/shared/infrastructure';
+import type { MoveCategory } from '@move/shared/domain';
 
 import { createApiApp } from '../../src/http/createApiApp';
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
@@ -23,8 +22,6 @@ function futureIsoDate(): string {
 
 beforeEach(async () => {
     const catalogModule = createCatalogModule({ categories: CATEGORIES });
-    const eventBus = new InMemoryEventBus();
-    eventBus.subscribe(BOOKING_CREATED, catalogModule.onBookingCreated);
     const bookingsModule = await createBookingsModule({
         categories: CATEGORIES,
         individualStrategyId: 'keyword',
@@ -32,7 +29,7 @@ beforeEach(async () => {
         preRegisteredGoods: createPreRegisteredGoodsProvider(
             catalogModule.companyPreRegistrationRepository
         ),
-        eventPublisher: eventBus,
+        usedCategoryMarker: catalogModule.usedCategoryMarker,
     });
     server = createServer(createApiApp({ bookings: bookingsModule, catalog: catalogModule }));
     await new Promise<void>((resolve) => {

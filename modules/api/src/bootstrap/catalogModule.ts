@@ -1,5 +1,4 @@
 import {
-    createCategoryUsageProjectionHandler,
     createRuleUsageChecker,
     InMemoryCategoryRepository,
     InMemoryCategoryRuleRepository,
@@ -11,14 +10,14 @@ import {
     type CategoryRepository,
     type CompanyPreRegistrationRepository,
 } from '@move/catalog';
-import type { DomainEvent } from '@move/shared/application';
+import type { UsedCategoryMarker } from '@move/bookings';
 import {
     loadMoveCategoriesFromCsv,
     SequentialNumericIdGenerator,
     SystemClock,
     UuidGenerator,
 } from '@move/shared/infrastructure';
-import type { BookingCreatedPayload, MoveCategory } from '@move/shared/domain';
+import type { MoveCategory } from '@move/shared/domain';
 
 export interface CreateCatalogModuleOptions {
     /** Loaded dynamically from the CSV when omitted; CSV categories are seeded as `source: 'csv'`. */
@@ -31,13 +30,13 @@ export interface CatalogModule {
     manageCategoryRules: ManageCategoryRules;
     companyPreRegistrationRepository: CompanyPreRegistrationRepository;
     categoryRepository: CategoryRepository;
-    onBookingCreated: (event: DomainEvent<BookingCreatedPayload>) => Promise<void>;
+    usedCategoryMarker: UsedCategoryMarker;
 }
 
 /**
  * Bootstraps the catalog module: company pre-registration (F3) and the mutable categories/rules
- * catalog (F8). The integrity guard is built on a local read model fed by booking events rather
- * than querying the bookings module directly, keeping the dependency at the integration edge.
+ * catalog (F8). The integrity guard uses a local read model updated by the core wiring when
+ * bookings are created.
  */
 export function createCatalogModule(options: CreateCatalogModuleOptions = {}): CatalogModule {
     const seedCategories = options.categories ?? loadMoveCategoriesFromCsv();
@@ -77,7 +76,13 @@ export function createCatalogModule(options: CreateCatalogModuleOptions = {}): C
         manageCategoryRules,
         companyPreRegistrationRepository,
         categoryRepository,
-        onBookingCreated: createCategoryUsageProjectionHandler(categoryUsage),
+        usedCategoryMarker: {
+            async markCategoriesUsed(categoryIds: string[]): Promise<void> {
+                for (const categoryId of categoryIds) {
+                    await categoryUsage.markUsed(categoryId);
+                }
+            },
+        },
     };
 }
 

@@ -36,9 +36,6 @@ docker compose -f deployment/docker-compose.yml up --build
 
 ## Comunicación entre servicios
 
-La comunicación entre contenedores es por **eventos** (el `EventBus` vive en `@move/shared`). Hoy el adapter es **in-memory**, así que la entrega de eventos entre procesos todavía no está cableada: el `broker` y la base `BD1` están comentados en `docker-compose.yml` como paso siguiente. Cuando se habiliten:
+La comunicación entre contenedores que necesite asincronía (por ejemplo auditoría o telemetría) se hará por **eventos**. El `EventBus` vive en `@move/shared` como puerto reutilizable, pero hoy no se usa para conectar `bookings` con `catalog`: ambos están dentro de `core` y se comunican in-process por puertos/adaptadores.
 
-- `core` publica `bookings.created` en el broker.
-- `transfers` lo consume (`createTransfersModule({ eventSubscriber })`) y abre el traslado correspondiente.
-
-Ningún servicio lee las tablas del otro: lo que necesita llega por evento (propiedad de tablas por servicio, ADR 002).
+El `broker` y la base `BD1` están comentados en `docker-compose.yml` como paso siguiente. Ningún servicio debería leer las tablas internas de otro: cuando un dato cruce límites de servicio, tiene que hacerlo por evento o por un contrato explícito (propiedad de tablas por servicio, ADR 002).

@@ -1,5 +1,4 @@
-import { BookingStatus, type PreRegisteredGoodsProvider } from '@move/bookings';
-import type { EventPublisher } from '@move/shared/application';
+import { BookingStatus, type UsedCategoryMarker, type PreRegisteredGoodsProvider } from '@move/bookings';
 import type { MoveCategory } from '@move/shared/domain';
 import { describe, expect, it } from 'vitest';
 
@@ -19,8 +18,8 @@ const FUTURE_DATE = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 const PRE_REGISTERED_GOODS_PROVIDER: PreRegisteredGoodsProvider = {
     findById: async () => null,
 };
-const EVENT_PUBLISHER: EventPublisher = {
-    publish: async () => undefined,
+const USED_CATEGORY_MARKER: UsedCategoryMarker = {
+    markCategoriesUsed: async () => undefined,
 };
 
 describe('createBookingsModule', () => {
@@ -30,7 +29,7 @@ describe('createBookingsModule', () => {
             individualStrategyId: 'keyword',
             companyStrategyId: 'keyword',
             preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
-            eventPublisher: EVENT_PUBLISHER,
+            usedCategoryMarker: USED_CATEGORY_MARKER,
         });
 
         expect(mod.individualStrategyId).toBe('keyword');
@@ -59,7 +58,7 @@ describe('createBookingsModule', () => {
             },
             providers: { llmProvider: createStubLlmProvider('56') },
             preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
-            eventPublisher: EVENT_PUBLISHER,
+            usedCategoryMarker: USED_CATEGORY_MARKER,
         });
 
         expect(mod.individualStrategyId).toBe('llm');
@@ -72,7 +71,7 @@ describe('createBookingsModule', () => {
                 categories: CATEGORIES,
                 env: { [INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR]: 'no-existe' },
                 preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
-                eventPublisher: EVENT_PUBLISHER,
+                usedCategoryMarker: USED_CATEGORY_MARKER,
             })
         ).rejects.toThrow(INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR);
     });

@@ -29,7 +29,6 @@ export type {
     ManageCategoryRulesDeps,
     UpsertCategoryRuleInput,
 } from './application/ManageCategoryRules';
-export { createCategoryUsageProjectionHandler } from './application/categoryUsageProjectionHandler';
 export { createRuleUsageChecker } from './application/ruleUsageChecker';
 
 export { InMemoryCompanyPreRegistrationRepository } from './infrastructure/InMemoryCompanyPreRegistrationRepository';

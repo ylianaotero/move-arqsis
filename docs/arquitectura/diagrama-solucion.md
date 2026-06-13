@@ -116,24 +116,22 @@ graph TD
     APP --> EH["errorHandler (mapea errores de dominio → HTTP)"]
 
     subgraph boot["CoreModule (inyección de dependencias)"]
-        BUS["InMemoryEventBus"] --> BM2
-        BUS --> CM2
         CM2["createCatalogModule()"] --> CM
         BM2["createBookingsModule()"] --> BM
         CM2 -. companyPreRegistrationRepository .-> PRGP["createPreRegisteredGoodsProvider"]
         PRGP --> BM2
-        BM2 -. publica bookings.created .-> BUS
-        BUS -. entrega bookings.created .-> CU["CategoryUsage<br/>proyeccion de catalog"]
+        CM2 -. usedCategoryMarker .-> CUR["UsedCategoryMarker"]
+        CUR --> BM2
+        BM2 -. marca categorías usadas .-> CUR
+        CUR -. actualiza .-> CU["CategoryUsage<br/>proyeccion de catalog"]
     end
 ```
 
 El `catalogModule` se crea primero; su `companyPreRegistrationRepository` alimenta al `PreRegisteredGoodsProvider`
 que recibe `bookingsModule`, de modo que ambos módulos comparten la misma fuente de bienes
-preregistrados.
-
-Además, `createCoreModule` crea el `EventBus`, suscribe `catalog.onBookingCreated` al tópico
-`bookings.created` y pasa el bus como `EventPublisher` a `bookings`. Así, `catalog` mantiene
-su propia proyección de uso de categorías sin consultar directamente el repositorio de reservas.
+preregistrados. Además expone un `UsedCategoryMarker` que `bookingsModule` usa para marcar
+las categorías utilizadas sin comunicarse por cola: como `bookings` y `catalog` viven dentro del
+mismo servicio `core`, la comunicación es in-process por puerto/adaptador.
 
 ---
 
