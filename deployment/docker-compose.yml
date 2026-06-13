@@ -1,0 +1,82 @@
+# Deployment topology (ADR 002):
+#   - api       -> HTTP gateway / único punto de entrada externo; consume a los demás por red
+#   - core      -> CoreModule (bookings + catalog) en su propio proceso/contenedor
+#   - transfers -> servicio independiente
+# core y transfers comparten una única base relacional (BD1). payments y telemetry tendrían su
+# propio almacenamiento y no son parte de esta rama.
+#
+# Cross-container communication is by events over a broker (ADR 002). The EventBus is in-memory
+# for now (kept in @move/shared as the abstraction), so cross-service event delivery is not wired
+# until the broker below is enabled. Repositories are also still in-memory.
+#
+#   docker compose -f deployment/docker-compose.yml up --build
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.api
+    environment:
+      - PORT=8080
+      - CORE_URL=http://core:3000
+      - TRANSFERS_URL=http://transfers:3100
+    ports:
+      - "8080:8080"
+    depends_on:
+      - core
+      - transfers
+
+  core:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.core
+    environment:
+      - PORT=3000
+      # TODO: En contenedor usamos la estrategia keyword (offline, sin dependencias nativas): la imagen
+      # node:*-alpine usa musl y no puede cargar el binario glibc de onnxruntime-node que arrastra
+      # la estrategia semantic (embeddings). Para semantic, correr core local (npm run core:dev) o
+      # usar una imagen base con glibc + modelo descargado.
+      - MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=keyword
+      - MOVE_COMPANY_CLASSIFICATION_STRATEGY=keyword
+      # When BD1 is real, point both services at the same database (separate schemas/pools per ADR 002):
+      # - DATABASE_URL=postgres://move:move@bd1:5432/move
+    ports:
+      - "3000:3000"
+    # depends_on:
+    #   - bd1
+    #   - broker
+
+  transfers:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.transfers
+    environment:
+      - PORT=3100
+      # - DATABASE_URL=postgres://move:move@bd1:5432/move
+    ports:
+      - "3100:3100"
+    # depends_on:
+    #   - bd1
+    #   - broker
+
+  # --- Shared infrastructure (enable when moving off in-memory repos / bus) ---
+  #
+  # bd1:
+  #   image: postgres:16-alpine
+  #   environment:
+  #     - POSTGRES_USER=move
+  #     - POSTGRES_PASSWORD=move
+  #     - POSTGRES_DB=move
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - bd1-data:/var/lib/postgresql/data
+  #
+  # broker:
+  #   image: rabbitmq:3-management-alpine
+  #   ports:
+  #     - "5672:5672"
+  #     - "15672:15672"
+
+# volumes:
+#   bd1-data:

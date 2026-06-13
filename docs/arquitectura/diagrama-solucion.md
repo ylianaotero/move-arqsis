@@ -7,19 +7,29 @@ Decisiones de fondo en [`docs/adrs/`](../adrs).
 
 ---
 
-## 1. Vista de módulos (monorepo npm workspaces)
+## 1. Vista de servicios y módulos internos
 
-El repo es un monorepo con 5 paquetes. La regla de dependencias va siempre "hacia adentro":
-`api` (composición) → módulos de negocio (`bookings`, `catalog`) → librerías compartidas
-(`shared`, `filters`). `shared` no depende de nadie.
+El repo es un monorepo. Cada servicio desplegable corre en **su propio contenedor/proceso** y sirve
+su propio HTTP: `core` (compone los módulos de negocio `bookings` y `catalog`, carpetas dentro de
+`modules/core/`), `transfers`, y a futuro `payments`/`telemetry`. `api` es el **único punto de
+entrada externo**: un gateway que vive en otro contenedor y **consume a los demás servicios por red**
+(HTTP), reenviando cada prefijo al servicio dueño. Por eso `api` **no depende en tiempo de
+compilación** de `core`/`transfers`; los llama por URL (`CORE_URL`, `TRANSFERS_URL`). `core` por su
+parte **no depende de `api`**. Las flechas punteadas son llamadas HTTP en runtime; las llenas son
+dependencias de compilación. Las librerías compartidas (`shared`, `filters`) no dependen de nadie hacia afuera.
 
 ```mermaid
 graph TD
-    subgraph apps["Composición / entrada"]
-        API["@move/api<br/>HTTP + bootstrap + wiring"]
+    subgraph gateway["Gateway (modules/api · contenedor propio)"]
+        API["@move/api<br/>punto de entrada externo · reverse proxy"]
     end
 
-    subgraph dominios["Módulos de negocio"]
+    subgraph services["Servicios desplegables (cada uno su contenedor/HTTP)"]
+        CORE["@move/core<br/>core service · composición bookings+catalog"]
+        TRANSFERS["@move/transfers<br/>transfers service"]
+    end
+
+    subgraph coreInternals["Módulos de negocio internos de modules/core/"]
         BK["@move/bookings<br/>Reservas (F4.1 / F4.2 / F19)"]
         CAT["@move/catalog<br/>Preregistro (F3)<br/>Categorias y reglas (F8)"]
     end
@@ -29,13 +39,16 @@ graph TD
         SH["@move/shared<br/>domain · application · infrastructure<br/>EventBus + eventos"]
     end
 
-    API --> BK
-    API --> CAT
-    API --> FIL
-    API --> SH
+    API -. "HTTP /bookings,/catalog" .-> CORE
+    API -. "HTTP /transfers" .-> TRANSFERS
+    CORE --> BK
+    CORE --> CAT
+    CORE --> FIL
+    CORE --> SH
     BK --> FIL
     BK --> SH
     CAT --> SH
+    TRANSFERS --> SH
 ```
 
 ---
@@ -43,8 +56,8 @@ graph TD
 ## 2. Arquitectura hexagonal del módulo `bookings`
 
 El núcleo de negocio (casos de uso + dominio) define **puertos** (interfaces) y no conoce
-ninguna tecnología concreta. Los **adaptadores** implementan esos puertos. El `api` los cablea
-en el arranque (inyección de dependencias).
+ninguna tecnología concreta. Los **adaptadores** implementan esos puertos. El servicio `core` los
+cablea en el arranque (inyección de dependencias).
 
 ```mermaid
 graph LR
@@ -83,15 +96,20 @@ graph LR
 
 > `PreRegisteredGoodsProvider` es la frontera entre módulos: `bookings` lee los bienes
 > preregistrados de `catalog` **a través de un puerto**, sin depender directamente de `catalog`.
-> El adaptador concreto vive en `api/bootstrap/preRegisteredGoodsProvider.ts`.
+> El adaptador concreto vive en `modules/core/src/bootstrap/preRegisteredGoodsProvider.ts`.
 
 ---
 
-## 3. Wiring HTTP y arranque (`createApiServer`)
+## 3. Wiring HTTP y arranque (`createCoreServer`)
+
+El servicio `core` se levanta solo (`modules/core/src/server.ts` → `createCoreServer`) y expone su
+propio HTTP. El gateway `api` reenvía hacia este servicio por red; el diagrama muestra lo que pasa
+dentro del proceso `core` al recibir una request.
 
 ```mermaid
 graph TD
-    REQ["Cliente HTTP / Postman"] --> APP["Express app (createApiApp)"]
+    REQ["Cliente HTTP / gateway @move/api"] --> CORE["@move/core<br/>createCoreServer (HTTP propio)"]
+    CORE --> APP["Express app (createCoreApp)"]
     APP --> JSON["express.json (límite 1mb)"]
     JSON --> RT["Router raíz (createRouter)"]
 
@@ -105,25 +123,24 @@ graph TD
     APP --> NF["404 Not found"]
     APP --> EH["errorHandler (mapea errores de dominio → HTTP)"]
 
-    subgraph boot["Bootstrap (inyección de dependencias)"]
-        BUS["InMemoryEventBus"] --> BM2
-        BUS --> CM2
+    subgraph boot["CoreModule (inyección de dependencias)"]
         CM2["createCatalogModule()"] --> CM
         BM2["createBookingsModule()"] --> BM
         CM2 -. companyPreRegistrationRepository .-> PRGP["createPreRegisteredGoodsProvider"]
         PRGP --> BM2
-        BM2 -. publica bookings.created .-> BUS
-        BUS -. entrega bookings.created .-> CU["CategoryUsage<br/>proyeccion de catalog"]
+        BM2 -. repository compartido .-> RUC["createBookingRuleUsageChecker<br/>(consulta bookings)"]
+        RUC --> CM2
+        CM2 -. ¿categoría usada? .-> BM2
     end
 ```
 
 El `catalogModule` se crea primero; su `companyPreRegistrationRepository` alimenta al `PreRegisteredGoodsProvider`
 que recibe `bookingsModule`, de modo que ambos módulos comparten la misma fuente de bienes
-preregistrados.
-
-Además, `createApiServer` crea el `EventBus`, suscribe `catalog.onBookingCreated` al tópico
-`bookings.created` y pasa el bus como `EventPublisher` a `bookings`. Así, `catalog` mantiene
-su propia proyección de uso de categorías sin consultar directamente el repositorio de reservas.
+preregistrados. Para el guard de F8, `core` crea un repositorio de reservas compartido y arma un
+`RuleUsageChecker` (`createBookingRuleUsageChecker`) que consulta directamente a `bookings`
+(`hasBookingUsingCategory`); ese checker se inyecta en `catalogModule`. Como `bookings` y `catalog`
+viven dentro del mismo servicio `core` y comparten BD, no hay proyección duplicada: `catalog`
+pregunta a `bookings` al borrar una categoría.
 
 ---
 
@@ -209,8 +226,9 @@ El enunciado define varias reglas para F8 que viven en los casos de uso de `cata
   existentes, pero no crear una sexta (devuelve `400`).
 - Las reglas son **editables en runtime** sin tocar código (es el objetivo de F8).
 - **No se permite eliminar** una categoría ni su regla si la categoría ya fue usada en una
-  reserva (devuelve `409`). Esa verificación se apoya en la proyección `CategoryUsage`
-  alimentada por eventos (ver [ADR 005](../adrs/005-event-bus-y-proyeccion-uso-categorias.md)).
+  reserva (devuelve `409`). La verificación la hace `catalog` consultando directamente a `bookings`
+  (`hasBookingUsingCategory`) mediante un `RuleUsageChecker` que le cablea `core`, sin proyección
+  duplicada (ver [ADR 002](../adrs/002-service-based-architecture.md)).
 
 ---
 
@@ -233,5 +251,7 @@ El enunciado define varias reglas para F8 que viven en los casos de uso de `cata
 | PUT | `/catalog/companies/:companyId/goods/:goodId` | Actualiza un bien | F3 |
 | DELETE | `/catalog/companies/:companyId/goods/:goodId` | Elimina un bien | F3 |
 | POST | `/bookings` | Crea una reserva. Si el body trae `companyId` → reserva de empresa (F4.2); si no → reserva individual (F4.1) | F4.1 / F4.2 |
+| GET | `/bookings` | Lista las reservas de un cliente. Filtros: `customerId` (requerido), `status`, rango de traslado `dateFrom`/`dateTo` y rango de creación `createdFrom`/`createdTo` | F7 |
+| GET | `/bookings/:bookingId` | Detalle completo de una reserva (incluye `cost`, `assignedResources`, `flight` como `null` hasta implementar F5/transfers) | F7 |
 
 Colección Postman lista para probar: [`docs/postman/MOVE API.postman_collection.json`](../postman).

@@ -13,11 +13,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@move/bookings": "*",
-    "@move/catalog": "*",
-    "@move/filters": "*",
-    "@move/shared": "*",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "http-proxy-middleware": "^3.0.3"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",

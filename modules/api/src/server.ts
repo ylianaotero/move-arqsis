@@ -1,6 +1,8 @@
-import { createApiServer } from './http/createApiServer';
+import { createGatewayApp } from './createGatewayApp';
 
-const DEFAULT_PORT = 3000;
+const DEFAULT_PORT = 8080;
+const DEFAULT_CORE_URL = 'http://localhost:3000';
+const DEFAULT_TRANSFERS_URL = 'http://localhost:3100';
 
 function resolvePort(): number {
     const rawPort = process.env.PORT;
@@ -15,16 +17,18 @@ function resolvePort(): number {
     return port;
 }
 
-async function main(): Promise<void> {
+function main(): void {
     const port = resolvePort();
-    const server = await createApiServer();
+    const core = process.env.CORE_URL ?? DEFAULT_CORE_URL;
+    const transfers = process.env.TRANSFERS_URL ?? DEFAULT_TRANSFERS_URL;
 
-    server.listen(port, () => {
-        console.log(`MOVE API listening on http://localhost:${port}`);
+    const app = createGatewayApp({ core, transfers });
+
+    app.listen(port, () => {
+        console.log(
+            `MOVE api gateway listening on http://localhost:${port} (core=${core}, transfers=${transfers})`
+        );
     });
 }
 
-main().catch((err) => {
-    console.error(err);
-    process.exit(1);
-});
+main();

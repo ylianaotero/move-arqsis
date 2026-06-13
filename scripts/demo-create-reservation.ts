@@ -1,7 +1,7 @@
 /**
  * End-to-end demo of F4.1 (Individual Customer role - Create booking).
  *
- * Uses the real composition root of the api module (createBookingsModule), which loads the MOVE
+ * Uses the real composition root in @move/core (createBookingsModule), which loads the MOVE
  * catalog from the CSV and builds a classifier per use case (Pipes & Filters + Strategy from
  * @move/filters). Each use case resolves its own env var
  * (MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY / MOVE_COMPANY_CLASSIFICATION_STRATEGY).
@@ -14,8 +14,8 @@
  *   npx tsx scripts/demo-create-reservation.ts
  */
 
-import { createBookingsModule } from '../modules/api/src/index';
-import type { PreRegisteredGoodsProvider } from '../modules/bookings/src/index';
+import { createBookingsModule } from '../modules/core/src/index';
+import type { PreRegisteredGoodsProvider } from '../modules/core/bookings/src/index';
 import { loadMoveCategoriesFromCsv } from '../packages/shared/infrastructure/index';
 
 const catalog = loadMoveCategoriesFromCsv();
