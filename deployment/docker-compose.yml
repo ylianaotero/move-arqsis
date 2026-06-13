@@ -32,6 +32,12 @@ services:
       dockerfile: deployment/Dockerfile.core
     environment:
       - PORT=3000
+      # TODO: En contenedor usamos la estrategia keyword (offline, sin dependencias nativas): la imagen
+      # node:*-alpine usa musl y no puede cargar el binario glibc de onnxruntime-node que arrastra
+      # la estrategia semantic (embeddings). Para semantic, correr core local (npm run core:dev) o
+      # usar una imagen base con glibc + modelo descargado.
+      - MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=keyword
+      - MOVE_COMPANY_CLASSIFICATION_STRATEGY=keyword
       # When BD1 is real, point both services at the same database (separate schemas/pools per ADR 002):
       # - DATABASE_URL=postgres://move:move@bd1:5432/move
     ports:
