@@ -7,19 +7,26 @@ Decisiones de fondo en [`docs/adrs/`](../adrs).
 
 ---
 
-## 1. Vista de módulos (monorepo npm workspaces)
+## 1. Vista de servicios y módulos internos
 
-El repo es un monorepo con 5 paquetes. La regla de dependencias va siempre "hacia adentro":
-`api` (composición) → módulos de negocio (`bookings`, `catalog`) → librerías compartidas
-(`shared`, `filters`). `shared` no depende de nadie.
+El repo es un monorepo. En `modules/` viven la **fachada HTTP** (`api`) y los **servicios
+desplegables** (`core`, `transfers`, y a futuro `payments`/`telemetry`). `api` es el punto de
+entrada que a futuro enruta a cada servicio. El servicio `core` agrupa internamente los módulos
+de negocio `bookings` y `catalog` (carpetas dentro de `modules/core/`). Las librerías compartidas
+(`shared`, `filters`) no dependen de nadie hacia afuera.
 
 ```mermaid
 graph TD
-    subgraph apps["Composición / entrada"]
-        API["@move/api<br/>HTTP + bootstrap + wiring"]
+    subgraph gateway["Fachada HTTP (modules/api)"]
+        API["@move/api<br/>gateway / wiring HTTP"]
     end
 
-    subgraph dominios["Módulos de negocio"]
+    subgraph services["Servicios desplegables (modules/)"]
+        CORE["@move/core<br/>core service"]
+        TRANSFERS["@move/transfers<br/>transfers service"]
+    end
+
+    subgraph coreInternals["Módulos de negocio internos de modules/core/"]
         BK["@move/bookings<br/>Reservas (F4.1 / F4.2 / F19)"]
         CAT["@move/catalog<br/>Preregistro (F3)<br/>Categorias y reglas (F8)"]
     end
@@ -29,6 +36,7 @@ graph TD
         SH["@move/shared<br/>domain · application · infrastructure<br/>EventBus + eventos"]
     end
 
+    CORE --> API
     API --> BK
     API --> CAT
     API --> FIL
@@ -36,6 +44,7 @@ graph TD
     BK --> FIL
     BK --> SH
     CAT --> SH
+    TRANSFERS --> SH
 ```
 
 ---

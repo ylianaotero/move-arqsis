@@ -4,8 +4,8 @@
   "workspaces": [
     "packages/shared",
     "packages/filters",
-    "modules/catalog",
-    "modules/bookings",
+    "modules/core/catalog",
+    "modules/core/bookings",
     "modules/transfers",
     "modules/api",
     "modules/core"

@@ -15,7 +15,7 @@
  */
 
 import { createBookingsModule } from '../modules/api/src/index';
-import type { PreRegisteredGoodsProvider } from '../modules/bookings/src/index';
+import type { PreRegisteredGoodsProvider } from '../modules/core/bookings/src/index';
 import { loadMoveCategoriesFromCsv } from '../packages/shared/infrastructure/index';
 
 const catalog = loadMoveCategoriesFromCsv();
