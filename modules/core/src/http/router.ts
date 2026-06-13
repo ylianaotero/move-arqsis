@@ -15,7 +15,7 @@ export interface ApiDeps {
 }
 
 /**
- * Top-level API router. Keeps `createApiApp` thin: it only mounts one router per module so the
+ * Top-level core router. Keeps `createCoreApp` thin: it only mounts one router per module so the
  * routing surface scales without turning the server setup into a catch-all.
  */
 export function createRouter(deps: ApiDeps): Router {

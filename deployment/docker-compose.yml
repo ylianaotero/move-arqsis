@@ -1,8 +1,9 @@
-# Deployment topology:
-#   - core      -> CoreModule (bookings + catalog) grouped in one process/container
-#   - transfers 
-# Both services share a single relational database. Payments and telemetry would have their
-# own stores and are not part of this branch yet.
+# Deployment topology (ADR 002):
+#   - api       -> HTTP gateway / único punto de entrada externo; consume a los demás por red
+#   - core      -> CoreModule (bookings + catalog) en su propio proceso/contenedor
+#   - transfers -> servicio independiente
+# core y transfers comparten una única base relacional (BD1). payments y telemetry tendrían su
+# propio almacenamiento y no son parte de esta rama.
 #
 # Cross-container communication is by events over a broker (ADR 002). The EventBus is in-memory
 # for now (kept in @move/shared as the abstraction), so cross-service event delivery is not wired
@@ -11,6 +12,20 @@
 #   docker compose -f deployment/docker-compose.yml up --build
 
 services:
+  api:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.api
+    environment:
+      - PORT=8080
+      - CORE_URL=http://core:3000
+      - TRANSFERS_URL=http://transfers:3100
+    ports:
+      - "8080:8080"
+    depends_on:
+      - core
+      - transfers
+
   core:
     build:
       context: ..

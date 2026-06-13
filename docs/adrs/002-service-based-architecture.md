@@ -19,7 +19,7 @@ Los módulos son unidades de desarrollo y empaquetado, y luego el despliegue agr
 
 Definimos los siguientes servicios desplegables (cada uno en su propio contenedor / proceso):
 
-1. `api`: gateway HTTP y capa de autenticación/autorización (BD de usuarios propia).
+1. `api`: gateway HTTP y capa de autenticación/autorización (BD de usuarios propia). Es el único punto de entrada externo y corre en su propio contenedor; **consume a los demás servicios por red** (reenvía cada prefijo de ruta al servicio dueño vía HTTP), por lo que no depende de ellos en tiempo de compilación.
 2. **`bookings` + `catalog` agrupados en un único servicio/proceso**: comparten contenedor porque entre ellos hay una dependencia directa y síncrona (F4.2 usa el preregistro de `catalog`, y la clasificación/reglas de F8 también). Mantenerlos en el mismo proceso evita llamadas de red entre ambos y conserva consistencia fuerte; `catalog` de todos modos "falla con" `bookings` desde el punto de vista funcional.
 3. `transfers`: servicio/proceso separado.
 4. `payments`: servicio separado con su propio almacenamiento (`BD2`).
@@ -32,7 +32,7 @@ Para que la base compartida no se vuelva un acoplamiento descontrolado, fijamos 
 - **Propiedad de tablas por servicio**: cada servicio es dueño de sus tablas; los demás no las leen/escriben directamente. Lo que un servicio necesite de otro llega por evento (o por un contrato/vista acotada), no leyendo sus tablas.
 - **Aislamiento lógico dentro de `BD1`**: esquemas y *connection pools* separados por servicio, para que un pico de carga de uno no agote los recursos del otro (bulkhead a nivel de datos).
 
-La comunicación **entre contenedores**, cuando sea necesaria (por ejemplo eventos hacia `telemetry`/auditoría), se hará por **eventos vía un broker/cola**. El `EventBus` queda en `@move/shared` como puerto reutilizable para esos casos. **Dentro** del servicio `bookings`+`catalog`, en cambio, la comunicación es in-process por llamadas directas o puertos/adaptadores; no usamos cola entre esos dos módulos porque forman parte de la misma unidad ejecutable.
+La comunicación **entre contenedores** tiene dos formas según la necesidad: el gateway `api` llega a cada servicio por **HTTP síncrono** (request/response del cliente externo), mientras que los flujos **asíncronos** entre servicios (por ejemplo eventos hacia `telemetry`/auditoría) se harán por **eventos vía un broker/cola**. El `EventBus` queda en `@move/shared` como puerto reutilizable para esos casos. **Dentro** del servicio `bookings`+`catalog`, en cambio, la comunicación es in-process por llamadas directas o puertos/adaptadores; no usamos cola entre esos dos módulos porque forman parte de la misma unidad ejecutable.
 
 ### Comunicación entre `bookings` y `catalog` dentro del servicio
 

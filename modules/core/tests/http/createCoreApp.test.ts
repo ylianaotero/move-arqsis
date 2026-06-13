@@ -5,7 +5,7 @@ import type { MoveCategory } from '@move/shared/domain';
 
 import { InMemoryBookingRepository } from '@move/bookings';
 
-import { createApiApp } from '../../src/http/createApiApp';
+import { createCoreApp } from '../../src/http/createCoreApp';
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
 import { createCatalogModule } from '../../src/bootstrap/catalogModule';
 import { createPreRegisteredGoodsProvider } from '../../src/bootstrap/preRegisteredGoodsProvider';
@@ -38,7 +38,7 @@ beforeEach(async () => {
             catalogModule.companyPreRegistrationRepository
         ),
     });
-    server = createServer(createApiApp({ bookings: bookingsModule, catalog: catalogModule }));
+    server = createServer(createCoreApp({ bookings: bookingsModule, catalog: catalogModule }));
     await new Promise<void>((resolve) => {
         server.listen(0, '127.0.0.1', resolve);
     });
@@ -52,7 +52,7 @@ afterEach(async () => {
     });
 });
 
-describe('createApiApp', () => {
+describe('createCoreApp', () => {
     it('creates an individual booking through POST /bookings', async () => {
         const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',

@@ -7,13 +7,13 @@ import { createRouter } from './router';
 
 const MAX_BODY_SIZE = '1mb';
 
-export interface ApiAppDeps {
+export interface CoreAppDeps {
     bookings: BookingsModule;
     catalog: CatalogModule;
 }
 
-/** Builds the HTTP facade for the core service dependencies. */
-export function createApiApp(deps: ApiAppDeps): Express {
+/** Builds the HTTP app served by the standalone core service (bookings + catalog). */
+export function createCoreApp(deps: CoreAppDeps): Express {
     const app = express();
 
     app.use(express.json({ limit: MAX_BODY_SIZE }));

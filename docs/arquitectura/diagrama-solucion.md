@@ -9,20 +9,23 @@ Decisiones de fondo en [`docs/adrs/`](../adrs).
 
 ## 1. Vista de servicios y módulos internos
 
-El repo es un monorepo. En `modules/` viven la **fachada HTTP** (`api`) y los **servicios
-desplegables** (`core`, `transfers`, y a futuro `payments`/`telemetry`). `api` es el punto de
-entrada que a futuro enruta a cada servicio. El servicio `core` agrupa internamente los módulos
-de negocio `bookings` y `catalog` (carpetas dentro de `modules/core/`). Las librerías compartidas
-(`shared`, `filters`) no dependen de nadie hacia afuera.
+El repo es un monorepo. Cada servicio desplegable corre en **su propio contenedor/proceso** y sirve
+su propio HTTP: `core` (compone los módulos de negocio `bookings` y `catalog`, carpetas dentro de
+`modules/core/`), `transfers`, y a futuro `payments`/`telemetry`. `api` es el **único punto de
+entrada externo**: un gateway que vive en otro contenedor y **consume a los demás servicios por red**
+(HTTP), reenviando cada prefijo al servicio dueño. Por eso `api` **no depende en tiempo de
+compilación** de `core`/`transfers`; los llama por URL (`CORE_URL`, `TRANSFERS_URL`). `core` por su
+parte **no depende de `api`**. Las flechas punteadas son llamadas HTTP en runtime; las llenas son
+dependencias de compilación. Las librerías compartidas (`shared`, `filters`) no dependen de nadie hacia afuera.
 
 ```mermaid
 graph TD
-    subgraph gateway["Fachada HTTP (modules/api)"]
-        API["@move/api<br/>gateway / wiring HTTP"]
+    subgraph gateway["Gateway (modules/api · contenedor propio)"]
+        API["@move/api<br/>punto de entrada externo · reverse proxy"]
     end
 
-    subgraph services["Servicios desplegables (modules/)"]
-        CORE["@move/core<br/>core service"]
+    subgraph services["Servicios desplegables (cada uno su contenedor/HTTP)"]
+        CORE["@move/core<br/>core service · composición bookings+catalog"]
         TRANSFERS["@move/transfers<br/>transfers service"]
     end
 
@@ -36,11 +39,12 @@ graph TD
         SH["@move/shared<br/>domain · application · infrastructure<br/>EventBus + eventos"]
     end
 
-    CORE --> API
-    API --> BK
-    API --> CAT
-    API --> FIL
-    API --> SH
+    API -. "HTTP /bookings,/catalog" .-> CORE
+    API -. "HTTP /transfers" .-> TRANSFERS
+    CORE --> BK
+    CORE --> CAT
+    CORE --> FIL
+    CORE --> SH
     BK --> FIL
     BK --> SH
     CAT --> SH
@@ -52,8 +56,8 @@ graph TD
 ## 2. Arquitectura hexagonal del módulo `bookings`
 
 El núcleo de negocio (casos de uso + dominio) define **puertos** (interfaces) y no conoce
-ninguna tecnología concreta. Los **adaptadores** implementan esos puertos. El `api` los cablea
-en el arranque (inyección de dependencias).
+ninguna tecnología concreta. Los **adaptadores** implementan esos puertos. El servicio `core` los
+cablea en el arranque (inyección de dependencias).
 
 ```mermaid
 graph LR
@@ -92,16 +96,20 @@ graph LR
 
 > `PreRegisteredGoodsProvider` es la frontera entre módulos: `bookings` lee los bienes
 > preregistrados de `catalog` **a través de un puerto**, sin depender directamente de `catalog`.
-> El adaptador concreto vive en `api/bootstrap/preRegisteredGoodsProvider.ts`.
+> El adaptador concreto vive en `modules/core/src/bootstrap/preRegisteredGoodsProvider.ts`.
 
 ---
 
 ## 3. Wiring HTTP y arranque (`createCoreServer`)
 
+El servicio `core` se levanta solo (`modules/core/src/server.ts` → `createCoreServer`) y expone su
+propio HTTP. El gateway `api` reenvía hacia este servicio por red; el diagrama muestra lo que pasa
+dentro del proceso `core` al recibir una request.
+
 ```mermaid
 graph TD
-    REQ["Cliente HTTP / Postman"] --> CORE["Core service<br/>(modules/core)"]
-    CORE --> APP["Express app (createApiApp)"]
+    REQ["Cliente HTTP / gateway @move/api"] --> CORE["@move/core<br/>createCoreServer (HTTP propio)"]
+    CORE --> APP["Express app (createCoreApp)"]
     APP --> JSON["express.json (límite 1mb)"]
     JSON --> RT["Router raíz (createRouter)"]
 

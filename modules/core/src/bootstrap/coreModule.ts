@@ -1,12 +1,9 @@
-import {
-    createBookingsModule,
-    createCatalogModule,
-    createPreRegisteredGoodsProvider,
-    createBookingRuleUsageChecker,
-    InMemoryBookingRepository,
-    type BookingsModule,
-    type CatalogModule,
-} from '@move/api';
+import { InMemoryBookingRepository } from '@move/bookings';
+
+import { createBookingsModule, type BookingsModule } from './bookingsModule';
+import { createCatalogModule, type CatalogModule } from './catalogModule';
+import { createPreRegisteredGoodsProvider } from './preRegisteredGoodsProvider';
+import { createBookingRuleUsageChecker } from './bookingRuleUsageChecker';
 
 export interface CreateCoreModuleOptions {
     catalogModule?: CatalogModule;

@@ -1,27 +1,2 @@
-export { deriveKeywords } from './bootstrap/deriveKeywords';
-export {
-    buildClassificationStrategy,
-    parseStrategyId,
-    resolveIndividualClassificationStrategyId,
-    resolveCompanyClassificationStrategyId,
-    INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR,
-    COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR,
-    DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID,
-    DEFAULT_COMPANY_CLASSIFICATION_STRATEGY_ID,
-} from './bootstrap/classificationStrategy';
-export type {
-    ClassificationStrategyId,
-    StrategyProviders,
-} from './bootstrap/classificationStrategy';
-export { createGoodsClassifier } from './bootstrap/goodsClassifier';
-export type { CreateGoodsClassifierOptions } from './bootstrap/goodsClassifier';
-export { createBookingsModule } from './bootstrap/bookingsModule';
-export type { BookingsModule, CreateBookingsModuleOptions } from './bootstrap/bookingsModule';
-export { createCatalogModule } from './bootstrap/catalogModule';
-export type { CatalogModule, CreateCatalogModuleOptions } from './bootstrap/catalogModule';
-export { createPreRegisteredGoodsProvider } from './bootstrap/preRegisteredGoodsProvider';
-export { createBookingRuleUsageChecker } from './bootstrap/bookingRuleUsageChecker';
-export { InMemoryBookingRepository } from '@move/bookings';
-export type { BookingRepository } from '@move/bookings';
-export { createApiApp } from './http/createApiApp';
-export type { ApiAppDeps } from './http/createApiApp';
+export { createGatewayApp } from './createGatewayApp';
+export type { GatewayTargets } from './createGatewayApp';
