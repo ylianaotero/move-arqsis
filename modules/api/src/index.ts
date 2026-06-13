@@ -20,5 +20,5 @@ export type { BookingsModule, CreateBookingsModuleOptions } from './bootstrap/bo
 export { createCatalogModule } from './bootstrap/catalogModule';
 export type { CatalogModule, CreateCatalogModuleOptions } from './bootstrap/catalogModule';
 export { createPreRegisteredGoodsProvider } from './bootstrap/preRegisteredGoodsProvider';
-export { createApiServer, createApiApp } from './http/createApiServer';
-export type { CreateApiServerOptions } from './http/createApiServer';
+export { createApiApp } from './http/createApiApp';
+export type { ApiAppDeps } from './http/createApiApp';

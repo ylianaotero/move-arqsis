@@ -7,18 +7,17 @@
     "modules/catalog",
     "modules/bookings",
     "modules/transfers",
-    "modules/api"
+    "modules/api",
+    "modules/core"
   ],
   "scripts": {
     "build": "npm run build --workspaces",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present",
-    "core:dev": "npm run dev -w @move/api",
-    "core:start": "npm run start -w @move/api",
+    "core:dev": "npm run dev -w @move/core",
+    "core:start": "npm run start -w @move/core",
     "transfers:dev": "npm run dev -w @move/transfers",
     "transfers:start": "npm run start -w @move/transfers",
-    "api:dev": "npm run dev -w @move/api",
-    "api:start": "npm run start -w @move/api",
     "demo:classify": "npx tsx scripts/demo-classification-pipeline.ts",
     "demo:reserva": "npx tsx scripts/demo-create-reservation.ts"
   },

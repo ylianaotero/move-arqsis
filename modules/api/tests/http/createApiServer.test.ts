@@ -1,9 +1,10 @@
 import { AddressInfo } from 'net';
-import type { Server } from 'http';
+import { createServer, type Server } from 'http';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { MoveCategory } from '@move/shared/domain';
+import { BOOKING_CREATED, type MoveCategory } from '@move/shared/domain';
+import { InMemoryEventBus } from '@move/shared/infrastructure';
 
-import { createApiServer } from '../../src/http/createApiServer';
+import { createApiApp } from '../../src/http/createApiApp';
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
 import { createCatalogModule } from '../../src/bootstrap/catalogModule';
 import { createPreRegisteredGoodsProvider } from '../../src/bootstrap/preRegisteredGoodsProvider';
@@ -22,19 +23,18 @@ function futureIsoDate(): string {
 
 beforeEach(async () => {
     const catalogModule = createCatalogModule({ categories: CATEGORIES });
-    server = await createApiServer({
-        catalogModule,
-        bookingsModule: (catalog, eventPublisher) =>
-            createBookingsModule({
-                categories: CATEGORIES,
-                individualStrategyId: 'keyword',
-                companyStrategyId: 'keyword',
-                preRegisteredGoods: createPreRegisteredGoodsProvider(
-                    catalog.companyPreRegistrationRepository
-                ),
-                eventPublisher,
-            }),
+    const eventBus = new InMemoryEventBus();
+    eventBus.subscribe(BOOKING_CREATED, catalogModule.onBookingCreated);
+    const bookingsModule = await createBookingsModule({
+        categories: CATEGORIES,
+        individualStrategyId: 'keyword',
+        companyStrategyId: 'keyword',
+        preRegisteredGoods: createPreRegisteredGoodsProvider(
+            catalogModule.companyPreRegistrationRepository
+        ),
+        eventPublisher: eventBus,
     });
+    server = createServer(createApiApp({ bookings: bookingsModule, catalog: catalogModule }));
     await new Promise<void>((resolve) => {
         server.listen(0, '127.0.0.1', resolve);
     });
@@ -48,7 +48,7 @@ afterEach(async () => {
     });
 });
 
-describe('createApiServer', () => {
+describe('createApiApp', () => {
     it('creates an individual booking through POST /bookings', async () => {
         const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',

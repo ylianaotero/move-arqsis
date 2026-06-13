@@ -1,5 +1,5 @@
 # Deployment topology:
-#   - core      -> bookings + catalog grouped in one process/container
+#   - core      -> CoreModule (bookings + catalog) grouped in one process/container
 #   - transfers 
 # Both services share a single relational database. Payments and telemetry would have their
 # own stores and are not part of this branch yet.

@@ -4,10 +4,10 @@ Topología de despliegue de la arquitectura *service based* (ver [ADR 002](../do
 
 | Servicio    | Contiene              | Puerto | Imagen / Dockerfile             |
 | ----------- | --------------------- | ------ | ------------------------------- |
-| `core`      | `bookings` + `catalog`| 3000   | `deployment/Dockerfile.core`    |
+| `core`      | `CoreModule` (`bookings` + `catalog`) | 3000   | `deployment/Dockerfile.core`    |
 | `transfers` | `transfers`           | 3100   | `deployment/Dockerfile.transfers` |
 
-`core` y `transfers` corren en contenedores separados (aislamiento de fallos/carga a nivel de proceso, R7/R8) y comparten una misma base de datos relacional (`BD1`). `payments` y `telemetry` quedan fuera de esta rama.
+`core` levanta `modules/core/src/server.ts`, que compone internamente `bookings` y `catalog` como una sola unidad desplegable usando `createCoreModule()`. La fachada HTTP sigue viviendo en `modules/api`, pero el proceso desplegable ya no arranca desde ahí. `core` y `transfers` corren en contenedores separados (aislamiento de fallos/carga a nivel de proceso, R7/R8) y comparten una misma base de datos relacional (`BD1`). `payments` y `telemetry` quedan fuera de esta rama.
 
 ## Correr en local (sin Docker)
 

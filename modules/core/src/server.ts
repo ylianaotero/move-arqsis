@@ -1,5 +1,4 @@
-// Entrypoint of the core service (bookings + catalog), deployed as one container (ADR 002).
-import { createApiServer } from './http/createApiServer';
+import { createCoreServer } from './createCoreServer';
 
 const DEFAULT_PORT = 3000;
 
@@ -18,7 +17,7 @@ function resolvePort(): number {
 
 async function main(): Promise<void> {
     const port = resolvePort();
-    const server = await createApiServer();
+    const server = await createCoreServer();
 
     server.listen(port, () => {
         console.log(`MOVE core service (bookings + catalog) listening on http://localhost:${port}`);

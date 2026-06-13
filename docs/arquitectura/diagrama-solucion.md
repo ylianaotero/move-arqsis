@@ -87,11 +87,12 @@ graph LR
 
 ---
 
-## 3. Wiring HTTP y arranque (`createApiServer`)
+## 3. Wiring HTTP y arranque (`createCoreServer`)
 
 ```mermaid
 graph TD
-    REQ["Cliente HTTP / Postman"] --> APP["Express app (createApiApp)"]
+    REQ["Cliente HTTP / Postman"] --> CORE["Core service<br/>(modules/core)"]
+    CORE --> APP["Express app (createApiApp)"]
     APP --> JSON["express.json (límite 1mb)"]
     JSON --> RT["Router raíz (createRouter)"]
 
@@ -105,7 +106,7 @@ graph TD
     APP --> NF["404 Not found"]
     APP --> EH["errorHandler (mapea errores de dominio → HTTP)"]
 
-    subgraph boot["Bootstrap (inyección de dependencias)"]
+    subgraph boot["CoreModule (inyección de dependencias)"]
         BUS["InMemoryEventBus"] --> BM2
         BUS --> CM2
         CM2["createCatalogModule()"] --> CM
@@ -121,7 +122,7 @@ El `catalogModule` se crea primero; su `companyPreRegistrationRepository` alimen
 que recibe `bookingsModule`, de modo que ambos módulos comparten la misma fuente de bienes
 preregistrados.
 
-Además, `createApiServer` crea el `EventBus`, suscribe `catalog.onBookingCreated` al tópico
+Además, `createCoreModule` crea el `EventBus`, suscribe `catalog.onBookingCreated` al tópico
 `bookings.created` y pasa el bus como `EventPublisher` a `bookings`. Así, `catalog` mantiene
 su propia proyección de uso de categorías sin consultar directamente el repositorio de reservas.
 
