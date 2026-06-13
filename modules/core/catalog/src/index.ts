@@ -7,7 +7,6 @@ export { CatalogValidationError, CatalogNotFoundError, CatalogConflictError } fr
 export type { CompanyPreRegistrationRepository } from './application/contracts/CompanyPreRegistrationRepository';
 export type { CategoryRepository } from './application/contracts/CategoryRepository';
 export type { CategoryRuleRepository } from './application/contracts/CategoryRuleRepository';
-export type { CategoryUsage } from './application/contracts/CategoryUsage';
 export type { RuleUsageChecker } from './application/contracts/RuleUsageChecker';
 
 export { ManageCompanyPreRegistration } from './application/ManageCompanyPreRegistration';
@@ -29,9 +28,7 @@ export type {
     ManageCategoryRulesDeps,
     UpsertCategoryRuleInput,
 } from './application/ManageCategoryRules';
-export { createRuleUsageChecker } from './application/ruleUsageChecker';
 
 export { InMemoryCompanyPreRegistrationRepository } from './infrastructure/InMemoryCompanyPreRegistrationRepository';
 export { InMemoryCategoryRepository } from './infrastructure/InMemoryCategoryRepository';
 export { InMemoryCategoryRuleRepository } from './infrastructure/InMemoryCategoryRuleRepository';
-export { InMemoryCategoryUsage } from './infrastructure/InMemoryCategoryUsage';

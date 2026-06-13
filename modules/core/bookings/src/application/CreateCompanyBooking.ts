@@ -8,9 +8,7 @@ import {
 } from '../domain/Booking';
 import type { Clock, IdGenerator } from '@move/shared/application';
 
-import { usedCategoryIds } from './usedCategoryIds';
 import type { BookingRepository } from './ports/BookingRepository';
-import type { UsedCategoryMarker } from './ports/UsedCategoryMarker';
 import type { GoodsClassifier } from './ports/GoodsClassifier';
 import type { OperatorNotifier } from './ports/OperatorNotifier';
 import type { PreRegisteredGoodsProvider } from './ports/PreRegisteredGoodsProvider';
@@ -55,7 +53,6 @@ export interface CreateCompanyBookingDeps {
     classifier: GoodsClassifier;
     repository: BookingRepository;
     operatorNotifier: OperatorNotifier;
-    usedCategoryMarker: UsedCategoryMarker;
 }
 
 /**
@@ -110,8 +107,6 @@ export class CreateCompanyBooking {
             await this.deps.repository.save(booking);
             await this.deps.operatorNotifier.notifyUnclassifiedBooking(booking);
         }
-
-        await this.deps.usedCategoryMarker.markCategoriesUsed(usedCategoryIds(booking));
 
         return booking;
     }

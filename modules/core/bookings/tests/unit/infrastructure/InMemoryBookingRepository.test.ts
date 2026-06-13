@@ -142,4 +142,30 @@ describe('InMemoryBookingRepository', () => {
             expect(result.map((b) => b.id)).toEqual(['newest', 'middle', 'oldest']);
         });
     });
+
+    describe('hasBookingUsingCategory', () => {
+        it('is true when some booking has a good assigned to the category', async () => {
+            await repository.save(
+                booking({ id: 'a', goods: [{ description: 'monitor', categoryId: '56' }] })
+            );
+
+            await expect(repository.hasBookingUsingCategory('56')).resolves.toBe(true);
+        });
+
+        it('is false when no booking uses the category', async () => {
+            await repository.save(
+                booking({ id: 'a', goods: [{ description: 'monitor', categoryId: '56' }] })
+            );
+
+            await expect(repository.hasBookingUsingCategory('166')).resolves.toBe(false);
+        });
+
+        it('ignores unclassified goods (categoryId null)', async () => {
+            await repository.save(
+                booking({ id: 'a', goods: [{ description: 'algo raro', categoryId: null }] })
+            );
+
+            await expect(repository.hasBookingUsingCategory('56')).resolves.toBe(false);
+        });
+    });
 });

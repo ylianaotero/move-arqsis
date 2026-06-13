@@ -34,11 +34,13 @@ Para que la base compartida no se vuelva un acoplamiento descontrolado, fijamos 
 
 La comunicación **entre contenedores**, cuando sea necesaria (por ejemplo eventos hacia `telemetry`/auditoría), se hará por **eventos vía un broker/cola**. El `EventBus` queda en `@move/shared` como puerto reutilizable para esos casos. **Dentro** del servicio `bookings`+`catalog`, en cambio, la comunicación es in-process por llamadas directas o puertos/adaptadores; no usamos cola entre esos dos módulos porque forman parte de la misma unidad ejecutable.
 
-### Acoplamiento entre `bookings` y `catalog` dentro del servicio
+### Comunicación entre `bookings` y `catalog` dentro del servicio
 
-Aunque viven en el mismo proceso, mantenemos a `bookings` y `catalog` desacoplados para que el grupo pueda separarse en contenedores distintos más adelante si R7/R8 lo exigen. El caso testigo es F8: el guard de integridad de `catalog` (no borrar una categoría/regla ya usada) necesita saber qué categorías quedaron usadas por reservas de `bookings`. En vez de que `catalog` lea el repositorio de `bookings` (lo que sumaría una dependencia bidireccional, ya que `bookings` ya consume el preregistro de `catalog` en F4.2), `bookings` expone el puerto de salida `UsedCategoryMarker` y marca las categorías usadas al crear una reserva. `catalog` implementa ese puerto desde su bootstrap respaldado por la proyección local `CategoryUsage`, que los casos de uso de F8 consultan vía `RuleUsageChecker`.
+`bookings` y `catalog` corren en el mismo proceso (`core`), así que su comunicación es in-process y directa, sin colas ni abstracciones intermedias. Esto **no** es una decisión de R7/R8 (esos RNF aplican a la separación en contenedores, ver más abajo); es simplemente la opción más simple para dos módulos que comparten unidad ejecutable.
 
-Así el acoplamiento queda en el borde de integración (un puerto), no en el dominio: `bookings` no importa `catalog`, `catalog` no toca la persistencia de `bookings`, y `core` cablea ambos. Si en el futuro se separan en contenedores, se reemplaza el adaptador in-process por un contrato remoto o un broker sin tocar los casos de uso.
+El único punto de contacto relevante es F8: el guard de integridad de `catalog` (no borrar una categoría/regla ya usada) necesita saber si una categoría quedó usada por alguna reserva. Como ambos módulos comparten proceso y base de datos, `catalog` lo consulta **directamente** a `bookings` (`hasBookingUsingCategory`) en el momento de borrar, sin proyección duplicada ni avisos al crear reservas. `catalog` define el contrato `RuleUsageChecker`; `core` lo implementa contra el repositorio de `bookings` y se lo inyecta. Así `bookings` no importa `catalog` ni viceversa, y el cableado vive en `core`.
+
+El orden de construcción evita cualquier ciclo: se crea primero el repositorio de reservas, luego `catalog` (que lo consulta vía el checker) y por último `bookings` (que es dueño de ese repositorio y además usa el preregistro de `catalog`). Si algún día el grupo se separara en contenedores, ese único punto pasaría a ser una llamada remota o un evento por broker.
 
 ## Justificación
 
@@ -75,7 +77,7 @@ Aceptado
 2. Preparación para Docker por modulo o por grupo de módulos.
 3. Facilita la division del trabajo porque nos podemos repartir los modulos (tanto desarrollo como despliegue) entre los tres.
 4. Aislamiento de fallos/carga a nivel de proceso entre los dos grupos críticos de R7 (reservas vs traslados) y para `telemetry`/`payments`.
-5. El desacople por puerto entre `bookings` y `catalog` (F8) deja el grupo listo para partirse en contenedores sin reescribir casos de uso, y permite migrar `CategoryUsage` a una tabla real sin cambiar el contrato.
+5. El guard de F8 consulta a `bookings` directamente (sin proyección duplicada que sincronizar); el día que el grupo se separe en contenedores, solo cambia ese punto de integración.
 
 **Negativas:** 
 1. Hay que coordinar como van a ser los contratos e integración entre módulos 

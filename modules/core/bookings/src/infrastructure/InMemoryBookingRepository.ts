@@ -22,6 +22,15 @@ export class InMemoryBookingRepository implements BookingRepository {
         return bookingsSorted;
     }
 
+    async hasBookingUsingCategory(categoryId: string): Promise<boolean> {
+        for (const booking of this.bookings.values()) {
+            if (booking.goods.some((good) => good.categoryId === categoryId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private matchesFilter(booking: Booking, filter: BookingQueryFilter): boolean {
         const matchesCustomerId = booking.customerId === filter.customerId;
         const matchesStatus = filter.status === undefined || booking.status === filter.status;

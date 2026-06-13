@@ -32,7 +32,6 @@ async function main(): Promise<void> {
         categories: demoCategories,
         individualStrategyId: 'keyword',
         preRegisteredGoods,
-        usedCategoryMarker: { markCategoriesUsed: async () => undefined },
     });
 
     console.log(`\nMOVE categories loaded from CSV: ${catalog.length}`);

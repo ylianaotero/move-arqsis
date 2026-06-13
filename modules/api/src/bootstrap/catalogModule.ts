@@ -1,16 +1,14 @@
 import {
-    createRuleUsageChecker,
     InMemoryCategoryRepository,
     InMemoryCategoryRuleRepository,
-    InMemoryCategoryUsage,
     InMemoryCompanyPreRegistrationRepository,
     ManageCategories,
     ManageCategoryRules,
     ManageCompanyPreRegistration,
     type CategoryRepository,
     type CompanyPreRegistrationRepository,
+    type RuleUsageChecker,
 } from '@move/catalog';
-import type { UsedCategoryMarker } from '@move/bookings';
 import {
     loadMoveCategoriesFromCsv,
     SequentialNumericIdGenerator,
@@ -22,6 +20,8 @@ import type { MoveCategory } from '@move/shared/domain';
 export interface CreateCatalogModuleOptions {
     /** Loaded dynamically from the CSV when omitted; CSV categories are seeded as `source: 'csv'`. */
     categories?: MoveCategory[];
+    /** F8 integrity guard: tells whether a category was already used in a booking. */
+    ruleUsageChecker: RuleUsageChecker;
 }
 
 export interface CatalogModule {
@@ -30,15 +30,14 @@ export interface CatalogModule {
     manageCategoryRules: ManageCategoryRules;
     companyPreRegistrationRepository: CompanyPreRegistrationRepository;
     categoryRepository: CategoryRepository;
-    usedCategoryMarker: UsedCategoryMarker;
 }
 
 /**
  * Bootstraps the catalog module: company pre-registration (F3) and the mutable categories/rules
- * catalog (F8). The integrity guard uses a local read model updated by the core wiring when
- * bookings are created.
+ * catalog (F8). The F8 delete guard queries bookings directly through the injected
+ * {@link RuleUsageChecker}, so there is no duplicated usage projection to keep in sync.
  */
-export function createCatalogModule(options: CreateCatalogModuleOptions = {}): CatalogModule {
+export function createCatalogModule(options: CreateCatalogModuleOptions): CatalogModule {
     const seedCategories = options.categories ?? loadMoveCategoriesFromCsv();
     const clock = new SystemClock();
 
@@ -46,8 +45,7 @@ export function createCatalogModule(options: CreateCatalogModuleOptions = {}): C
     const categoryRepository = new InMemoryCategoryRepository(seedCategories);
     const categoryRuleRepository = new InMemoryCategoryRuleRepository();
 
-    const categoryUsage = new InMemoryCategoryUsage();
-    const ruleUsageChecker = createRuleUsageChecker(categoryUsage);
+    const ruleUsageChecker = options.ruleUsageChecker;
 
     const manageCompanyPreRegistration = new ManageCompanyPreRegistration({
         clock,
@@ -76,13 +74,6 @@ export function createCatalogModule(options: CreateCatalogModuleOptions = {}): C
         manageCategoryRules,
         companyPreRegistrationRepository,
         categoryRepository,
-        usedCategoryMarker: {
-            async markCategoriesUsed(categoryIds: string[]): Promise<void> {
-                for (const categoryId of categoryIds) {
-                    await categoryUsage.markUsed(categoryId);
-                }
-            },
-        },
     };
 }
 

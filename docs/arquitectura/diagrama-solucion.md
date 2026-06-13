@@ -120,18 +120,19 @@ graph TD
         BM2["createBookingsModule()"] --> BM
         CM2 -. companyPreRegistrationRepository .-> PRGP["createPreRegisteredGoodsProvider"]
         PRGP --> BM2
-        CM2 -. usedCategoryMarker .-> CUR["UsedCategoryMarker"]
-        CUR --> BM2
-        BM2 -. marca categorías usadas .-> CUR
-        CUR -. actualiza .-> CU["CategoryUsage<br/>proyeccion de catalog"]
+        BM2 -. repository compartido .-> RUC["createBookingRuleUsageChecker<br/>(consulta bookings)"]
+        RUC --> CM2
+        CM2 -. ¿categoría usada? .-> BM2
     end
 ```
 
 El `catalogModule` se crea primero; su `companyPreRegistrationRepository` alimenta al `PreRegisteredGoodsProvider`
 que recibe `bookingsModule`, de modo que ambos módulos comparten la misma fuente de bienes
-preregistrados. Además expone un `UsedCategoryMarker` que `bookingsModule` usa para marcar
-las categorías utilizadas sin comunicarse por cola: como `bookings` y `catalog` viven dentro del
-mismo servicio `core`, la comunicación es in-process por puerto/adaptador.
+preregistrados. Para el guard de F8, `core` crea un repositorio de reservas compartido y arma un
+`RuleUsageChecker` (`createBookingRuleUsageChecker`) que consulta directamente a `bookings`
+(`hasBookingUsingCategory`); ese checker se inyecta en `catalogModule`. Como `bookings` y `catalog`
+viven dentro del mismo servicio `core` y comparten BD, no hay proyección duplicada: `catalog`
+pregunta a `bookings` al borrar una categoría.
 
 ---
 
@@ -217,9 +218,9 @@ El enunciado define varias reglas para F8 que viven en los casos de uso de `cata
   existentes, pero no crear una sexta (devuelve `400`).
 - Las reglas son **editables en runtime** sin tocar código (es el objetivo de F8).
 - **No se permite eliminar** una categoría ni su regla si la categoría ya fue usada en una
-  reserva (devuelve `409`). Esa verificación se apoya en la proyección `CategoryUsage`,
-  que `bookings` actualiza al crear reservas a través del puerto `UsedCategoryMarker`
-  (ver [ADR 002](../adrs/002-service-based-architecture.md)).
+  reserva (devuelve `409`). La verificación la hace `catalog` consultando directamente a `bookings`
+  (`hasBookingUsingCategory`) mediante un `RuleUsageChecker` que le cablea `core`, sin proyección
+  duplicada (ver [ADR 002](../adrs/002-service-based-architecture.md)).
 
 ---
 

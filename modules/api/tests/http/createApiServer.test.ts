@@ -3,10 +3,13 @@ import { createServer, type Server } from 'http';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MoveCategory } from '@move/shared/domain';
 
+import { InMemoryBookingRepository } from '@move/bookings';
+
 import { createApiApp } from '../../src/http/createApiApp';
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
 import { createCatalogModule } from '../../src/bootstrap/catalogModule';
 import { createPreRegisteredGoodsProvider } from '../../src/bootstrap/preRegisteredGoodsProvider';
+import { createBookingRuleUsageChecker } from '../../src/bootstrap/bookingRuleUsageChecker';
 
 const CATEGORIES: MoveCategory[] = [
     { id: '56', nameEn: 'Computer Monitors', nameEs: 'Monitores de Computadora', description: 'monitores LED' },
@@ -21,15 +24,19 @@ function futureIsoDate(): string {
 }
 
 beforeEach(async () => {
-    const catalogModule = createCatalogModule({ categories: CATEGORIES });
+    const bookingRepository = new InMemoryBookingRepository();
+    const catalogModule = createCatalogModule({
+        categories: CATEGORIES,
+        ruleUsageChecker: createBookingRuleUsageChecker(bookingRepository),
+    });
     const bookingsModule = await createBookingsModule({
         categories: CATEGORIES,
         individualStrategyId: 'keyword',
         companyStrategyId: 'keyword',
+        repository: bookingRepository,
         preRegisteredGoods: createPreRegisteredGoodsProvider(
             catalogModule.companyPreRegistrationRepository
         ),
-        usedCategoryMarker: catalogModule.usedCategoryMarker,
     });
     server = createServer(createApiApp({ bookings: bookingsModule, catalog: catalogModule }));
     await new Promise<void>((resolve) => {

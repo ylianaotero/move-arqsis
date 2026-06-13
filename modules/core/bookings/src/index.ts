@@ -11,7 +11,6 @@ export { BookingNotFoundError, BookingValidationError } from './domain/errors';
 export type { GoodsClassifier, GoodsClassification } from './application/ports/GoodsClassifier';
 export type { OperatorNotifier } from './application/ports/OperatorNotifier';
 export type { BookingQueryFilter, BookingRepository } from './application/ports/BookingRepository';
-export type { UsedCategoryMarker } from './application/ports/UsedCategoryMarker';
 export type {
     PreRegisteredGoodsProvider,
     PreRegisteredCompanyGood,

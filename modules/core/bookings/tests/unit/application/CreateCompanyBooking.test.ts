@@ -14,7 +14,6 @@ import { BookingValidationError } from '../../../src/domain/errors';
 import { InMemoryBookingRepository } from '../../../src/infrastructure/InMemoryBookingRepository';
 import { InMemoryOperatorNotifier } from '../../../src/infrastructure/InMemoryOperatorNotifier';
 import { createFakeClock } from '../../doubles/fakeClock';
-import { createRecordingUsedCategoryMarker } from '../../doubles/recordingUsedCategoryMarker';
 import { createStubClassifier } from '../../doubles/stubClassifier';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
@@ -48,7 +47,6 @@ function build(
         classifier,
         repository,
         operatorNotifier,
-        usedCategoryMarker: createRecordingUsedCategoryMarker(),
     });
 }
 

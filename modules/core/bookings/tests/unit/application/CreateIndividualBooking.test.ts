@@ -9,7 +9,6 @@ import { BookingValidationError } from '../../../src/domain/errors';
 import { InMemoryOperatorNotifier } from '../../../src/infrastructure/InMemoryOperatorNotifier';
 import { InMemoryBookingRepository } from '../../../src/infrastructure/InMemoryBookingRepository';
 import { createFakeClock } from '../../doubles/fakeClock';
-import { createRecordingUsedCategoryMarker } from '../../doubles/recordingUsedCategoryMarker';
 import { createFailingClassifier, createStubClassifier } from '../../doubles/stubClassifier';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
@@ -18,7 +17,6 @@ const PAST_DATE = new Date('2025-06-01T12:00:00Z');
 
 let repository: InMemoryBookingRepository;
 let operatorNotifier: InMemoryOperatorNotifier;
-let usedCategoryMarker: ReturnType<typeof createRecordingUsedCategoryMarker>;
 let sequence: number;
 
 function build(classifier = createStubClassifier({ 'a monitor': '56' })): CreateIndividualBooking {
@@ -28,7 +26,6 @@ function build(classifier = createStubClassifier({ 'a monitor': '56' })): Create
         classifier,
         repository,
         operatorNotifier,
-        usedCategoryMarker,
     });
 }
 
@@ -46,7 +43,6 @@ function input(overrides: Partial<CreateIndividualBookingInput> = {}): CreateInd
 beforeEach(() => {
     repository = new InMemoryBookingRepository();
     operatorNotifier = new InMemoryOperatorNotifier();
-    usedCategoryMarker = createRecordingUsedCategoryMarker();
     sequence = 0;
 });
 
@@ -124,11 +120,13 @@ describe('CreateIndividualBooking', () => {
         }
     });
 
-    it('marks the resolved category ids used by the booking', async () => {
+    it('reports a booking as using its resolved categories (F8 guard source)', async () => {
         await build(createStubClassifier({ 'a monitor': '56', 'a couch': '166' })).execute(
             input({ goods: [{ description: 'a monitor' }, { description: 'a couch' }] })
         );
 
-        expect(usedCategoryMarker.markedCategoryIds).toEqual([['56', '166']]);
+        await expect(repository.hasBookingUsingCategory('56')).resolves.toBe(true);
+        await expect(repository.hasBookingUsingCategory('166')).resolves.toBe(true);
+        await expect(repository.hasBookingUsingCategory('999')).resolves.toBe(false);
     });
 });

@@ -20,5 +20,8 @@ export type { BookingsModule, CreateBookingsModuleOptions } from './bootstrap/bo
 export { createCatalogModule } from './bootstrap/catalogModule';
 export type { CatalogModule, CreateCatalogModuleOptions } from './bootstrap/catalogModule';
 export { createPreRegisteredGoodsProvider } from './bootstrap/preRegisteredGoodsProvider';
+export { createBookingRuleUsageChecker } from './bootstrap/bookingRuleUsageChecker';
+export { InMemoryBookingRepository } from '@move/bookings';
+export type { BookingRepository } from '@move/bookings';
 export { createApiApp } from './http/createApiApp';
 export type { ApiAppDeps } from './http/createApiApp';

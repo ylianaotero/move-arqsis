@@ -1,4 +1,4 @@
-import { BookingStatus, type UsedCategoryMarker, type PreRegisteredGoodsProvider } from '@move/bookings';
+import { BookingStatus, type PreRegisteredGoodsProvider } from '@move/bookings';
 import type { MoveCategory } from '@move/shared/domain';
 import { describe, expect, it } from 'vitest';
 
@@ -18,10 +18,6 @@ const FUTURE_DATE = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 const PRE_REGISTERED_GOODS_PROVIDER: PreRegisteredGoodsProvider = {
     findById: async () => null,
 };
-const USED_CATEGORY_MARKER: UsedCategoryMarker = {
-    markCategoriesUsed: async () => undefined,
-};
-
 describe('createBookingsModule', () => {
     it('wires each use case with its own strategy and classifies a booking', async () => {
         const mod = await createBookingsModule({
@@ -29,7 +25,6 @@ describe('createBookingsModule', () => {
             individualStrategyId: 'keyword',
             companyStrategyId: 'keyword',
             preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
-            usedCategoryMarker: USED_CATEGORY_MARKER,
         });
 
         expect(mod.individualStrategyId).toBe('keyword');
@@ -58,7 +53,6 @@ describe('createBookingsModule', () => {
             },
             providers: { llmProvider: createStubLlmProvider('56') },
             preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
-            usedCategoryMarker: USED_CATEGORY_MARKER,
         });
 
         expect(mod.individualStrategyId).toBe('llm');
@@ -71,7 +65,6 @@ describe('createBookingsModule', () => {
                 categories: CATEGORIES,
                 env: { [INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR]: 'no-existe' },
                 preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
-                usedCategoryMarker: USED_CATEGORY_MARKER,
             })
         ).rejects.toThrow(INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR);
     });

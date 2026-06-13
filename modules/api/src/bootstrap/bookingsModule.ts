@@ -5,7 +5,6 @@ import {
     InMemoryOperatorNotifier,
     InMemoryBookingRepository,
     type BookingRepository,
-    type UsedCategoryMarker,
     type PreRegisteredGoodsProvider,
 } from '@move/bookings';
 import {
@@ -34,8 +33,9 @@ export interface CreateBookingsModuleOptions {
     env?: NodeJS.ProcessEnv;
     /** Adapter to read pre-registered goods from the catalog */
     preRegisteredGoods: PreRegisteredGoodsProvider;
-    /** Adapter to mark which categories were used by created bookings. */
-    usedCategoryMarker: UsedCategoryMarker;
+    /** Booking store. Defaults to a fresh in-memory repository; injected by `core` so the catalog
+     * F8 guard can query the same bookings. */
+    repository?: BookingRepository;
 }
 
 export interface BookingsModule {
@@ -80,7 +80,7 @@ export async function createBookingsModule(
                   providers: options.providers,
               });
 
-    const repository = new InMemoryBookingRepository();
+    const repository = options.repository ?? new InMemoryBookingRepository();
     const operatorNotifier = new InMemoryOperatorNotifier();
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
@@ -92,7 +92,6 @@ export async function createBookingsModule(
         classifier: individualClassifier,
         repository,
         operatorNotifier,
-        usedCategoryMarker: options.usedCategoryMarker,
     });
 
     const createCompanyBooking = new CreateCompanyBooking({
@@ -102,7 +101,6 @@ export async function createBookingsModule(
         classifier: companyClassifier,
         repository,
         operatorNotifier,
-        usedCategoryMarker: options.usedCategoryMarker,
     });
 
     return {
