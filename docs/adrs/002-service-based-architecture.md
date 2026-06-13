@@ -34,6 +34,12 @@ Para que la base compartida no se vuelva un acoplamiento descontrolado, fijamos 
 
 La comunicación **entre contenedores**, cuando sea necesaria (por ejemplo eventos hacia `telemetry`/auditoría), se hará por **eventos vía un broker/cola**. El `EventBus` queda en `@move/shared` como puerto reutilizable para esos casos. **Dentro** del servicio `bookings`+`catalog`, en cambio, la comunicación es in-process por llamadas directas o puertos/adaptadores; no usamos cola entre esos dos módulos porque forman parte de la misma unidad ejecutable.
 
+### Acoplamiento entre `bookings` y `catalog` dentro del servicio
+
+Aunque viven en el mismo proceso, mantenemos a `bookings` y `catalog` desacoplados para que el grupo pueda separarse en contenedores distintos más adelante si R7/R8 lo exigen. El caso testigo es F8: el guard de integridad de `catalog` (no borrar una categoría/regla ya usada) necesita saber qué categorías quedaron usadas por reservas de `bookings`. En vez de que `catalog` lea el repositorio de `bookings` (lo que sumaría una dependencia bidireccional, ya que `bookings` ya consume el preregistro de `catalog` en F4.2), `bookings` expone el puerto de salida `UsedCategoryMarker` y marca las categorías usadas al crear una reserva. `catalog` implementa ese puerto desde su bootstrap respaldado por la proyección local `CategoryUsage`, que los casos de uso de F8 consultan vía `RuleUsageChecker`.
+
+Así el acoplamiento queda en el borde de integración (un puerto), no en el dominio: `bookings` no importa `catalog`, `catalog` no toca la persistencia de `bookings`, y `core` cablea ambos. Si en el futuro se separan en contenedores, se reemplaza el adaptador in-process por un contrato remoto o un broker sin tocar los casos de uso.
+
 ## Justificación
 
 La letra agrupa funcionalidades en reservas, traslados, monitoreo, catálogo y pagos.
@@ -69,6 +75,7 @@ Aceptado
 2. Preparación para Docker por modulo o por grupo de módulos.
 3. Facilita la division del trabajo porque nos podemos repartir los modulos (tanto desarrollo como despliegue) entre los tres.
 4. Aislamiento de fallos/carga a nivel de proceso entre los dos grupos críticos de R7 (reservas vs traslados) y para `telemetry`/`payments`.
+5. El desacople por puerto entre `bookings` y `catalog` (F8) deja el grupo listo para partirse en contenedores sin reescribir casos de uso, y permite migrar `CategoryUsage` a una tabla real sin cambiar el contrato.
 
 **Negativas:** 
 1. Hay que coordinar como van a ser los contratos e integración entre módulos 

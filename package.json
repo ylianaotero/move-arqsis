@@ -11,7 +11,7 @@
     "modules/core"
   ],
   "scripts": {
-    "build": "npm run build --workspaces",
+    "build": "npm run build -w @move/shared && npm run build -w @move/filters && npm run build -w @move/catalog && npm run build -w @move/bookings && npm run build -w @move/transfers && npm run build -w @move/api && npm run build -w @move/core",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present",
     "core:dev": "npm run dev -w @move/core",

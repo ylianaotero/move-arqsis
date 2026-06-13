@@ -217,8 +217,9 @@ El enunciado define varias reglas para F8 que viven en los casos de uso de `cata
   existentes, pero no crear una sexta (devuelve `400`).
 - Las reglas son **editables en runtime** sin tocar código (es el objetivo de F8).
 - **No se permite eliminar** una categoría ni su regla si la categoría ya fue usada en una
-  reserva (devuelve `409`). Esa verificación se apoya en la proyección `CategoryUsage`
-  alimentada por eventos (ver [ADR 005](../adrs/005-event-bus-y-proyeccion-uso-categorias.md)).
+  reserva (devuelve `409`). Esa verificación se apoya en la proyección `CategoryUsage`,
+  que `bookings` actualiza al crear reservas a través del puerto `UsedCategoryMarker`
+  (ver [ADR 002](../adrs/002-service-based-architecture.md)).
 
 ---
 
