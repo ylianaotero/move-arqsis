@@ -2,11 +2,16 @@ import {
     CreateIndividualBooking,
     CreateCompanyBooking,
     QueryBookings,
+    ClassifyBookingByOperator,
+    RejectBookingByOperator,
+    EventBusOperatorNotifier,
     InMemoryOperatorNotifier,
     InMemoryBookingRepository,
     type BookingRepository,
     type PreRegisteredGoodsProvider,
+    type OperatorNotifier,
 } from '@move/bookings';
+import type { EventPublisher } from '@move/shared/application';
 import {
     loadMoveCategoriesFromCsv,
     SystemClock,
@@ -23,40 +28,33 @@ import {
 } from './classificationStrategy';
 
 export interface CreateBookingsModuleOptions {
-    /** Loaded dynamically from the CSV */
     categories?: MoveCategory[];
-    /** Strategy for individual bookings (F4.1). Defaults to the env var (semantic). */
     individualStrategyId?: ClassificationStrategyId;
-    /** Strategy for company bookings (F4.2). Defaults to the env var (keyword). */
     companyStrategyId?: ClassificationStrategyId;
     providers?: StrategyProviders;
     env?: NodeJS.ProcessEnv;
-    /** Adapter to read pre-registered goods from the catalog */
     preRegisteredGoods: PreRegisteredGoodsProvider;
-    /** Booking store. Defaults to a fresh in-memory repository; injected by `core` so the catalog
-     * F8 guard can query the same bookings. */
     repository?: BookingRepository;
+    /** Bus para notificar al operador (F4.1 → F19) y publicar bookings.created / bookings.rejected. */
+    eventPublisher?: EventPublisher;
+    /** Valida que las categorías asignadas por el operador existan (inyectado desde catalog). */
+    isValidCategoryId?: (categoryId: string) => Promise<boolean>;
 }
 
 export interface BookingsModule {
     createIndividualBooking: CreateIndividualBooking;
     createCompanyBooking: CreateCompanyBooking;
     queryBookings: QueryBookings;
-    operatorNotifier: InMemoryOperatorNotifier;
+    classifyBookingByOperator: ClassifyBookingByOperator;
+    rejectBookingByOperator: RejectBookingByOperator;
+    operatorNotifier: OperatorNotifier;
     repository: BookingRepository;
-    /** Strategy resolved for individual bookings (F4.1). */
     individualStrategyId: ClassificationStrategyId;
-    /** Strategy resolved for company bookings (F4.2). */
     companyStrategyId: ClassificationStrategyId;
     categories: MoveCategory[];
     categoriesCount: number;
 }
 
-/**
- * Loads the MOVE catalog and builds a classifier per use case: individual bookings (F4.1) and
- * company bookings (F4.2) can run different strategies (resolved per env var), since their latency
- * vs precision trade-offs differ (R1/R10). Injects all dependencies of the use cases.
- */
 export async function createBookingsModule(
     options: CreateBookingsModuleOptions
 ): Promise<BookingsModule> {
@@ -70,8 +68,6 @@ export async function createBookingsModule(
         strategyId: individualStrategyId,
         providers: options.providers,
     });
-    // Reuse the same classifier when both use cases share the strategy, avoiding a redundant
-    // (and potentially expensive, e.g. semantic) build.
     const companyClassifier =
         companyStrategyId === individualStrategyId
             ? individualClassifier
@@ -81,7 +77,10 @@ export async function createBookingsModule(
               });
 
     const repository = options.repository ?? new InMemoryBookingRepository();
-    const operatorNotifier = new InMemoryOperatorNotifier();
+    const operatorNotifier: OperatorNotifier = options.eventPublisher
+        ? new EventBusOperatorNotifier(options.eventPublisher)
+        : new InMemoryOperatorNotifier();
+
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
     const queryBookings = new QueryBookings({ repository });
@@ -103,10 +102,30 @@ export async function createBookingsModule(
         operatorNotifier,
     });
 
+    const classifyBookingByOperator = new ClassifyBookingByOperator({
+        repository,
+        categoryValidator: {
+            isValidCategoryId:
+                options.isValidCategoryId ?? (async () => true),
+        },
+        eventPublisher: options.eventPublisher ?? {
+            publish: async () => {},
+        },
+    });
+
+    const rejectBookingByOperator = new RejectBookingByOperator({
+        repository,
+        eventPublisher: options.eventPublisher ?? {
+            publish: async () => {},
+        },
+    });
+
     return {
         createIndividualBooking,
         createCompanyBooking,
         queryBookings,
+        classifyBookingByOperator,
+        rejectBookingByOperator,
         operatorNotifier,
         repository,
         individualStrategyId,

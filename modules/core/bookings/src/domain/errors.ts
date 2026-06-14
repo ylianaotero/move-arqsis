@@ -15,3 +15,10 @@ export class BookingNotFoundError extends Error {
         this.name = 'BookingNotFoundError';
     }
 }
+
+export class BookingStateConflictError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'BookingStateConflictError';
+    }
+}

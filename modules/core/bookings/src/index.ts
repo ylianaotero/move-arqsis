@@ -6,7 +6,11 @@ export {
     inferBookingCategoryFromGoods,
 } from './domain/Booking';
 export type { Booking } from './domain/Booking';
-export { BookingNotFoundError, BookingValidationError } from './domain/errors';
+export {
+    BookingNotFoundError,
+    BookingValidationError,
+    BookingStateConflictError,
+} from './domain/errors';
 
 export type { GoodsClassifier, GoodsClassification } from './application/ports/GoodsClassifier';
 export type { OperatorNotifier } from './application/ports/OperatorNotifier';
@@ -15,6 +19,8 @@ export type {
     PreRegisteredGoodsProvider,
     PreRegisteredCompanyGood,
 } from './application/ports/PreRegisteredGoodsProvider';
+export type { MoveCategoryValidator } from './application/ports/MoveCategoryValidator';
+export type { CustomerNotifier } from './application/ports/CustomerNotifier';
 
 export { CreateIndividualBooking } from './application/CreateIndividualBooking';
 export type {
@@ -32,7 +38,24 @@ export type {
 export { QueryBookings } from './application/QueryBookings';
 export type { QueryBookingsDeps } from './application/QueryBookings';
 
+export { ClassifyBookingByOperator } from './application/ClassifyBookingByOperator';
+export type {
+    ClassifyBookingByOperatorInput,
+    ClassifyBookingByOperatorDeps,
+    GoodClassificationAssignment,
+} from './application/ClassifyBookingByOperator';
+export { RejectBookingByOperator } from './application/RejectBookingByOperator';
+export type {
+    RejectBookingByOperatorInput,
+    RejectBookingByOperatorDeps,
+} from './application/RejectBookingByOperator';
+
 export { InMemoryBookingRepository } from './infrastructure/InMemoryBookingRepository';
 export { InMemoryOperatorNotifier } from './infrastructure/InMemoryOperatorNotifier';
 export type { OperatorNotification } from './infrastructure/InMemoryOperatorNotifier';
 export { PipelineGoodsClassifier } from './infrastructure/PipelineGoodsClassifier';
+export { EventBusOperatorNotifier } from './infrastructure/EventBusOperatorNotifier';
+export { InMemoryOperatorInbox } from './infrastructure/InMemoryOperatorInbox';
+export type { OperatorInboxItem } from './infrastructure/InMemoryOperatorInbox';
+export { InMemoryCustomerNotifier } from './infrastructure/InMemoryCustomerNotifier';
+export type { CustomerEmailRecord } from './infrastructure/InMemoryCustomerNotifier';

@@ -7,6 +7,8 @@ export enum BookingStatus {
     RequiresManualClassification = 'REQUIRES_MANUAL_CLASSIFICATION',
     /** All goods have a MOVE category. The booking is ready for payment. */
     ReadyForPayment = 'READY_FOR_PAYMENT',
+    /** The Operator rejected the booking because MOVE cannot transport the goods. */
+    Rejected = 'REJECTED',
 }
 
 export interface Booking {

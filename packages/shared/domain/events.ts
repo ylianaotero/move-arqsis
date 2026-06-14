@@ -1,4 +1,6 @@
 export const BOOKING_CREATED = 'bookings.created';
+export const BOOKING_REQUIRES_CLASSIFICATION = 'bookings.requires_classification';
+export const BOOKING_REJECTED = 'bookings.rejected';
 
 /**
  * Payload of {@link BOOKING_CREATED}. `categoryIds` are the resolved (non-null) MOVE categories of
@@ -9,4 +11,23 @@ export interface BookingCreatedPayload {
     customerId: string;
     companyId: string | null;
     categoryIds: string[];
+}
+
+export interface BookingRequiresClassificationPayload {
+    bookingId: string;
+    customerId: string;
+    companyId: string | null;
+    goods: Array<{ description: string; categoryId: null }>;
+    origin: string;
+    destination: string;
+    date: string; // ISO
+}
+
+export interface BookingRejectedPayload {
+    bookingId: string;
+    customerId: string;
+    companyId: string | null;
+    origin: string;
+    destination: string;
+    date: string; // ISO
 }
