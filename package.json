@@ -14,6 +14,7 @@
     "build": "npm run build -w @move/shared && npm run build -w @move/filters && npm run build -w @move/catalog && npm run build -w @move/bookings && npm run build -w @move/transfers && npm run build -w @move/core && npm run build -w @move/api",
     "migrate:build": "tsc -p deployment/tsconfig.json",
     "migrate": "node deployment/dist/migrate.js",
+    "generate:categories-seed": "npm run build -w @move/shared && node deployment/scripts/generate-categories-seed.mjs",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present",
     "core:dev": "npm run dev -w @move/core",

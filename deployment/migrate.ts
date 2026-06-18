@@ -2,7 +2,7 @@ import pg from 'pg';
 import { readdir, readFile } from 'fs/promises';
 import path from 'path';
 
-const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
+const MIGRATIONS_DIR = path.join(__dirname, '..', 'migrations');
 
 async function ensureMigrationsTable(client: pg.Client): Promise<void> {
     await client.query(`

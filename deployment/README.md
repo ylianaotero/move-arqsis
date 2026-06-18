@@ -14,6 +14,18 @@ Cada servicio de aplicación corre en **su propio contenedor/proceso** (R7/R8). 
 
 Al levantar con Docker, el servicio `migrate` corre **una vez**, aplica los `.sql` pendientes en `deployment/migrations/` y termina; `core` y `transfers` arrancan solo después (`depends_on: service_completed_successfully`).
 
+Migraciones SQL (orden lexicográfico):
+
+| Archivo | Contenido |
+| ------- | --------- |
+| `001_schemas.sql` | Schemas `core` y `transfers` |
+| `002_bookings.sql` | `core.bookings`, `core.booking_goods` + índices F7/F8 |
+| `003_catalog.sql` | `core.categories`, `core.category_rules`, `core.pre_registered_goods` |
+| `004_seed_categories.sql` | 248 categorías del CSV de la cátedra |
+| `005_transfers.sql` | `transfers.transfers` |
+
+Para regenerar el seed tras cambiar el CSV: `npm run generate:categories-seed`.
+
 - `core` (módulos de negocio `bookings` y `catalog`, carpetas dentro de `modules/core/`) se compone en `@move/core` (`createCoreModule()`) y **sirve su propio HTTP** (`modules/core/src/server.ts`). No depende de `api`.
 - `transfers` se levanta solo de la misma forma (`modules/transfers/src/server.ts`).
 - `api` es el **único punto de entrada externo** de MOVE: un gateway HTTP que **consume a los demás servicios por red** (reenvía `/bookings`, `/catalog` y `/operator` a `core`, `/transfers` a `transfers`). No importa ningún servicio en tiempo de compilación.
