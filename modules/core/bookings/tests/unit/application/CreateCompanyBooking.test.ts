@@ -47,6 +47,7 @@ function build(
         classifier,
         repository,
         operatorNotifier,
+        eventPublisher: { publish: async () => {} },
     });
 }
 

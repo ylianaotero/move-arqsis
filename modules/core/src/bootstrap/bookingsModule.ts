@@ -77,6 +77,7 @@ export async function createBookingsModule(
               });
 
     const repository = options.repository ?? new InMemoryBookingRepository();
+    const eventPublisher = options.eventPublisher ?? { publish: async () => {} };
     const operatorNotifier: OperatorNotifier = options.eventPublisher
         ? new EventBusOperatorNotifier(options.eventPublisher)
         : new InMemoryOperatorNotifier();
@@ -91,6 +92,7 @@ export async function createBookingsModule(
         classifier: individualClassifier,
         repository,
         operatorNotifier,
+        eventPublisher,
     });
 
     const createCompanyBooking = new CreateCompanyBooking({
@@ -100,6 +102,7 @@ export async function createBookingsModule(
         classifier: companyClassifier,
         repository,
         operatorNotifier,
+        eventPublisher,
     });
 
     const classifyBookingByOperator = new ClassifyBookingByOperator({
@@ -108,16 +111,12 @@ export async function createBookingsModule(
             isValidCategoryId:
                 options.isValidCategoryId ?? (async () => true),
         },
-        eventPublisher: options.eventPublisher ?? {
-            publish: async () => {},
-        },
+        eventPublisher,
     });
 
     const rejectBookingByOperator = new RejectBookingByOperator({
         repository,
-        eventPublisher: options.eventPublisher ?? {
-            publish: async () => {},
-        },
+        eventPublisher,
     });
 
     return {

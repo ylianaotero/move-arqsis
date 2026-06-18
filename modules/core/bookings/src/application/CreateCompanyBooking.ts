@@ -6,12 +6,13 @@ import {
     inferBookingCategoryFromGoods,
     type Booking,
 } from '../domain/Booking';
-import type { Clock, IdGenerator } from '@move/shared/application';
+import type { Clock, EventPublisher, IdGenerator } from '@move/shared/application';
 
 import type { BookingRepository } from './ports/BookingRepository';
 import type { GoodsClassifier } from './ports/GoodsClassifier';
 import type { OperatorNotifier } from './ports/OperatorNotifier';
 import type { PreRegisteredGoodsProvider } from './ports/PreRegisteredGoodsProvider';
+import { publishBookingCreated } from './publishBookingCreated';
 
 /**
  * A good in a company booking can be provided in two mutually exclusive ways:
@@ -53,6 +54,7 @@ export interface CreateCompanyBookingDeps {
     classifier: GoodsClassifier;
     repository: BookingRepository;
     operatorNotifier: OperatorNotifier;
+    eventPublisher: EventPublisher;
 }
 
 /**
@@ -101,6 +103,7 @@ export class CreateCompanyBooking {
             booking.inferredCategoryId = inferBookingCategoryFromGoods(booking.goods);
             booking.status = BookingStatus.ReadyForPayment;
             await this.deps.repository.save(booking);
+            await publishBookingCreated(this.deps.eventPublisher, booking);
         } else {
             booking.inferredCategoryId = null;
             booking.status = BookingStatus.RequiresManualClassification;
