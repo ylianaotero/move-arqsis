@@ -8,6 +8,7 @@ Topología de despliegue de la arquitectura *service based* (ver [ADR 002](../do
 | `core`      | `CoreModule` (`bookings` + `catalog`) | 3000   | `deployment/Dockerfile.core`    |
 | `transfers` | `transfers`           | 3100   | `deployment/Dockerfile.transfers` |
 | `postgres`  | PostgreSQL compartida (`core` + `transfers`) | 5432   | imagen oficial `postgres:16-alpine` |
+| `rabbitmq`  | Broker de eventos entre servicios | 5672 / 15672 (UI) | imagen oficial `rabbitmq:3-management-alpine` |
 | `migrate`   | Migraciones SQL (one-shot) | —      | `deployment/Dockerfile.migrate` |
 
 Cada servicio de aplicación corre en **su propio contenedor/proceso** (R7/R8). La persistencia relacional usa **PostgreSQL** ([ADR 005](../docs/adrs/005-almacenamiento-y-motores.md)): `core` y `transfers` reciben `DATABASE_URL` y comparten la instancia `postgres` con **schemas separados por servicio desplegable** (`core` para `bookings`+`catalog`, `transfers` — las tablas se crean en el Paso 2 de migraciones).
@@ -82,6 +83,6 @@ npm run migrate:build && npm run migrate
 
 ## Comunicación entre servicios
 
-El `EventBus` vive en `@move/shared` como puerto reutilizable; hoy es in-memory dentro de `core`. RabbitMQ y MongoDB están previstos en compose (comentados) para Fase 2 ([ADR 005](../docs/adrs/005-almacenamiento-y-motores.md)).
+El `EventBus` in-process en `core` atiende al operador (F19) y notificaciones locales. Los eventos de dominio se publican también en **RabbitMQ** (`move.domain.events`, routing key = topic) cuando `RABBITMQ_URL` está definida; `transfers` consume `bookings.created` y crea el traslado sin leer tablas de `core`.
 
 Ningún servicio debería leer las tablas internas de otro: propiedad de schema por servicio desplegable (`core` vs `transfers`; ver ADR 002 y ADR 005).

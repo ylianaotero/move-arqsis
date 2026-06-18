@@ -1,6 +1,8 @@
 import express, { type Express, type Request, type Response } from 'express';
 import { createServer, type Server } from 'http';
 
+import { resolveRabbitMqUrl, RabbitMqEventSubscriber } from '@move/shared/infrastructure';
+
 import {
     createTransfersModule,
     type CreateTransfersModuleOptions,
@@ -30,7 +32,22 @@ export function createTransfersApp(module: TransfersModule): Express {
     return app;
 }
 
-export function createTransfersServer(options: CreateTransfersModuleOptions = {}): Server {
-    const module = createTransfersModule(options);
+export async function createTransfersServer(
+    options: CreateTransfersModuleOptions = {}
+): Promise<Server> {
+    const rabbitMqUrl = resolveRabbitMqUrl();
+    const rabbitSubscriber = rabbitMqUrl
+        ? new RabbitMqEventSubscriber(rabbitMqUrl, 'move.transfers')
+        : undefined;
+
+    const module = createTransfersModule({
+        ...options,
+        eventSubscriber: rabbitSubscriber ?? options.eventSubscriber,
+    });
+
+    if (rabbitSubscriber) {
+        await rabbitSubscriber.start();
+    }
+
     return createServer(createTransfersApp(module));
 }

@@ -10,13 +10,10 @@ import {
     BookingValidationError,
 } from '../domain/errors';
 import type { EventPublisher } from '@move/shared/application';
-import {
-    BOOKING_CREATED,
-    type BookingCreatedPayload,
-} from '@move/shared/domain';
 
 import type { BookingRepository } from './ports/BookingRepository';
 import type { MoveCategoryValidator } from './ports/MoveCategoryValidator';
+import { publishBookingCreated } from './publishBookingCreated';
 
 export interface GoodClassificationAssignment {
     /** Índice del bien en booking.goods (0-based). */
@@ -102,17 +99,7 @@ export class ClassifyBookingByOperator {
         booking.status = BookingStatus.ReadyForPayment;
         await this.deps.repository.save(booking);
 
-        const payload: BookingCreatedPayload = {
-            bookingId: booking.id,
-            customerId: booking.customerId,
-            companyId: booking.companyId,
-            categoryIds: booking.goods.map((good) => good.categoryId as string),
-        };
-        await this.deps.eventPublisher.publish({
-            topic: BOOKING_CREATED,
-            payload,
-            occurredAt: new Date(),
-        });
+        await publishBookingCreated(this.deps.eventPublisher, booking);
 
         return booking;
     }

@@ -12,7 +12,13 @@ import {
 } from '@move/catalog';
 import type { MoveCategory } from '@move/shared/domain';
 import type { EventBus } from '@move/shared/application';
-import { createPgPool, InMemoryEventBus } from '@move/shared/infrastructure';
+import {
+    CompositeEventPublisher,
+    createPgPool,
+    InMemoryEventBus,
+    RabbitMqEventPublisher,
+    resolveRabbitMqUrl,
+} from '@move/shared/infrastructure';
 
 import { createBookingsModule, type BookingsModule } from './bookingsModule';
 import { createCatalogModule, type CatalogModule } from './catalogModule';
@@ -45,15 +51,23 @@ export async function createCoreModule(
         ? new PostgresBookingRepository(corePool)
         : new InMemoryBookingRepository();
 
-    const eventBus = new InMemoryEventBus((topic, error) => {
+    const localEventBus = new InMemoryEventBus((topic, error) => {
         console.error(`Event handler failed for ${topic}`, error);
     });
+
+    const rabbitMqUrl = resolveRabbitMqUrl();
+    const eventPublisher = rabbitMqUrl
+        ? new CompositeEventPublisher([
+              localEventBus,
+              new RabbitMqEventPublisher(rabbitMqUrl),
+          ])
+        : localEventBus;
 
     const operatorInbox = new InMemoryOperatorInbox();
     const customerNotifier = new InMemoryCustomerNotifier();
 
-    registerOperatorInboxHandler(eventBus, operatorInbox);
-    registerCustomerRejectionHandler(eventBus, customerNotifier);
+    registerOperatorInboxHandler(localEventBus, operatorInbox);
+    registerCustomerRejectionHandler(localEventBus, customerNotifier);
 
     const catalogModule =
         options.catalogModule ??
@@ -66,7 +80,7 @@ export async function createCoreModule(
               preRegisteredGoods: createPreRegisteredGoodsProvider(
                   catalogModule.companyPreRegistrationRepository
               ),
-              eventPublisher: eventBus,
+              eventPublisher,
               isValidCategoryId: (categoryId) =>
                   catalogModule.categoryRepository.exists(categoryId),
           });
@@ -74,7 +88,7 @@ export async function createCoreModule(
     return {
         bookings: bookingsModule,
         catalog: catalogModule,
-        eventBus,
+        eventBus: localEventBus,
         operatorInbox,
         customerNotifier,
     };

@@ -18,6 +18,7 @@ const PAST_DATE = new Date('2025-06-01T12:00:00Z');
 let repository: InMemoryBookingRepository;
 let operatorNotifier: InMemoryOperatorNotifier;
 let sequence: number;
+const eventPublisher = { publish: async () => {} };
 
 function build(classifier = createStubClassifier({ 'a monitor': '56' })): CreateIndividualBooking {
     return new CreateIndividualBooking({
@@ -26,6 +27,7 @@ function build(classifier = createStubClassifier({ 'a monitor': '56' })): Create
         classifier,
         repository,
         operatorNotifier,
+        eventPublisher,
     });
 }
 

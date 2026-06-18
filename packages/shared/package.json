@@ -23,9 +23,11 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "amqplib": "^0.10.5",
     "pg": "^8.13.1"
   },
   "devDependencies": {
+    "@types/amqplib": "^0.10.7",
     "@types/pg": "^8.11.10",
     "vitest": "^3.2.0"
   }

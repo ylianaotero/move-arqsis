@@ -15,13 +15,16 @@ function resolvePort(): number {
     return port;
 }
 
-function main(): void {
+async function main(): Promise<void> {
     const port = resolvePort();
-    const server = createTransfersServer();
+    const server = await createTransfersServer();
 
     server.listen(port, () => {
         console.log(`MOVE transfers service listening on http://localhost:${port}`);
     });
 }
 
-main();
+main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+});
