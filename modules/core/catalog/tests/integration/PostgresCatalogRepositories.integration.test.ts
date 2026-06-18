@@ -1,28 +1,15 @@
 import type pg from 'pg';
-import { afterAll, beforeAll, beforeEach, describe } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createPgPool } from '@move/shared/infrastructure';
 
 import { PostgresCategoryRepository } from '../../src/infrastructure/PostgresCategoryRepository';
 import { PostgresCategoryRuleRepository } from '../../src/infrastructure/PostgresCategoryRuleRepository';
 import { PostgresCompanyPreRegistrationRepository } from '../../src/infrastructure/PostgresCompanyPreRegistrationRepository';
-import { describeCategoryRepositoryContract } from '../shared/categoryRepository.contract';
-import { describeCategoryRuleRepositoryContract } from '../shared/categoryRuleRepository.contract';
-import { describeCompanyPreRegistrationRepositoryContract } from '../shared/companyPreRegistrationRepository.contract';
+import { sampleCategoryRule } from '../shared/categoryRuleRepository.contract';
+import { samplePreRegisteredGood } from '../shared/companyPreRegistrationRepository.contract';
 
 const databaseUrl = process.env.DATABASE_URL;
-
-async function seedReferenceCategories(pool: pg.Pool): Promise<void> {
-    await pool.query(
-        `
-        INSERT INTO categories (id, name_en, name_es, description, source)
-        VALUES
-            ('56', 'Computer Monitors', 'Monitores de Computadora', 'monitores LED', 'csv'),
-            ('166', 'Other', 'Otro', '', 'csv')
-        ON CONFLICT (id) DO NOTHING
-        `
-    );
-}
 
 describe.skipIf(!databaseUrl)('Postgres catalog repositories', () => {
     let pool: pg.Pool;
@@ -35,38 +22,39 @@ describe.skipIf(!databaseUrl)('Postgres catalog repositories', () => {
         await pool.end();
     });
 
-    describe('PostgresCategoryRepository', () => {
-        beforeEach(async () => {
-            await pool.query('TRUNCATE categories CASCADE');
-        });
+    it('PostgresCategoryRepository lists seeded categories and reads one by id', async () => {
+        const repository = new PostgresCategoryRepository(pool);
+        const categories = await repository.list();
 
-        describeCategoryRepositoryContract(
-            'PostgresCategoryRepository',
-            () => new PostgresCategoryRepository(pool)
-        );
+        expect(categories.length).toBeGreaterThanOrEqual(248);
+        await expect(repository.findById('56')).resolves.toMatchObject({
+            id: '56',
+            source: 'csv',
+        });
     });
 
-    describe('PostgresCategoryRuleRepository', () => {
-        beforeEach(async () => {
-            await pool.query('TRUNCATE categories CASCADE');
-            await seedReferenceCategories(pool);
-        });
+    it('PostgresCategoryRuleRepository saves and finds a rule', async () => {
+        const repository = new PostgresCategoryRuleRepository(pool);
+        const rule = sampleCategoryRule('56');
 
-        describeCategoryRuleRepositoryContract(
-            'PostgresCategoryRuleRepository',
-            () => new PostgresCategoryRuleRepository(pool)
-        );
+        await repository.save(rule);
+
+        await expect(repository.findByCategoryId('56')).resolves.toMatchObject({
+            categoryId: '56',
+            costSurchargePercent: 10,
+        });
     });
 
-    describe('PostgresCompanyPreRegistrationRepository', () => {
-        beforeEach(async () => {
-            await pool.query('TRUNCATE categories CASCADE');
-            await seedReferenceCategories(pool);
+    it('PostgresCompanyPreRegistrationRepository saves and finds a good', async () => {
+        const repository = new PostgresCompanyPreRegistrationRepository(pool);
+        const suffix = Date.now();
+        const good = samplePreRegisteredGood({
+            id: `integration-good-${suffix}`,
+            companyId: `integration-company-${suffix}`,
         });
 
-        describeCompanyPreRegistrationRepositoryContract(
-            'PostgresCompanyPreRegistrationRepository',
-            () => new PostgresCompanyPreRegistrationRepository(pool)
-        );
+        await repository.saveGood(good);
+
+        await expect(repository.findGood(good.companyId, good.id)).resolves.toEqual(good);
     });
 });

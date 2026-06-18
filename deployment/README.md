@@ -32,10 +32,11 @@ Para regenerar el seed tras cambiar el CSV: `npm run generate:categories-seed`.
 
 Los repositorios usan **Postgres** cuando `DATABASE_URL` está definida (`coreModule` / `transfersModule`); si no, **InMemory** (tests locales sin Docker).
 
+**Tests de integración** — levantan un Postgres efímero en Docker (puerto **5433**, distinto del dev en 5432), corren migraciones y 5 smoke tests contra los repos Postgres. Al terminar bajan el contenedor. Solo hace falta tener Docker corriendo:
+
 ```bash
-export DATABASE_URL=postgres://move:move@localhost:5432/move
-npm run test:integration          # solo adapters contra Postgres
-npm run test                      # unitarios rápidos (sin integración)
+npm run test:integration
+npm run test   # unitarios (InMemory, sin Docker)
 ```
 
 ## Correr en local (sin Docker)
