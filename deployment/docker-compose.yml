@@ -1,17 +1,40 @@
-# Deployment topology (ADR 002):
-#   - api       -> HTTP gateway / único punto de entrada externo; consume a los demás por red
-#   - core      -> CoreModule (bookings + catalog) en su propio proceso/contenedor
-#   - transfers -> servicio independiente
-# core y transfers comparten una única base relacional (BD1). payments y telemetry tendrían su
-# propio almacenamiento y no son parte de esta rama.
-#
-# Cross-container communication is by events over a broker (ADR 002). The EventBus is in-memory
-# for now (kept in @move/shared as the abstraction), so cross-service event delivery is not wired
-# until the broker below is enabled. Repositories are also still in-memory.
+# Deployment topology (ADR 002, ADR 005):
+#   - api       -> HTTP gateway
+#   - core      -> bookings + catalog
+#   - transfers -> transfers service
+#   - postgres  -> BD1 (PostgreSQL)
+#   - migrate   -> aplica migraciones SQL y termina (one-shot)
 #
 #   docker compose -f deployment/docker-compose.yml up --build
 
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: move
+      POSTGRES_PASSWORD: move
+      POSTGRES_DB: move
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U move -d move"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.migrate
+    environment:
+      DATABASE_URL: postgres://move:move@postgres:5432/move
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
   api:
     build:
       context: ..
@@ -32,19 +55,15 @@ services:
       dockerfile: deployment/Dockerfile.core
     environment:
       - PORT=3000
-      # TODO: En contenedor usamos la estrategia keyword (offline, sin dependencias nativas): la imagen
-      # node:*-alpine usa musl y no puede cargar el binario glibc de onnxruntime-node que arrastra
-      # la estrategia semantic (embeddings). Para semantic, correr core local (npm run core:dev) o
-      # usar una imagen base con glibc + modelo descargado.
+      - DATABASE_URL=postgres://move:move@postgres:5432/move
+      # node:*-alpine + musl: semantic/embeddings need glibc; keyword is offline-safe in Docker.
       - MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=keyword
       - MOVE_COMPANY_CLASSIFICATION_STRATEGY=keyword
-      # When BD1 is real, point both services at the same database (separate schemas/pools per ADR 002):
-      # - DATABASE_URL=postgres://move:move@bd1:5432/move
     ports:
       - "3000:3000"
-    # depends_on:
-    #   - bd1
-    #   - broker
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   transfers:
     build:
@@ -52,31 +71,27 @@ services:
       dockerfile: deployment/Dockerfile.transfers
     environment:
       - PORT=3100
-      # - DATABASE_URL=postgres://move:move@bd1:5432/move
+      - DATABASE_URL=postgres://move:move@postgres:5432/move
     ports:
       - "3100:3100"
-    # depends_on:
-    #   - bd1
-    #   - broker
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
-  # --- Shared infrastructure (enable when moving off in-memory repos / bus) ---
+  # --- Fase 2: mensajería y telemetría ---
   #
-  # bd1:
-  #   image: postgres:16-alpine
-  #   environment:
-  #     - POSTGRES_USER=move
-  #     - POSTGRES_PASSWORD=move
-  #     - POSTGRES_DB=move
-  #   ports:
-  #     - "5432:5432"
-  #   volumes:
-  #     - bd1-data:/var/lib/postgresql/data
-  #
-  # broker:
+  # rabbitmq:
   #   image: rabbitmq:3-management-alpine
   #   ports:
   #     - "5672:5672"
   #     - "15672:15672"
+  #
+  # mongodb:
+  #   image: mongo:7
+  #   ports:
+  #     - "27017:27017"
+  #   volumes:
+  #     - mongo-data:/data/db
 
-# volumes:
-#   bd1-data:
+volumes:
+  postgres-data:

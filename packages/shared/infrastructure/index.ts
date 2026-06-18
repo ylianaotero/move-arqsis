@@ -7,3 +7,4 @@ export { SystemClock } from './SystemClock';
 export { UuidGenerator } from './UuidGenerator';
 export { SequentialNumericIdGenerator } from './SequentialNumericIdGenerator';
 export { InMemoryEventBus } from './InMemoryEventBus';
+export { createPgPool } from './createPgPool';

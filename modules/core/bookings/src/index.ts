@@ -51,6 +51,7 @@ export type {
 } from './application/RejectBookingByOperator';
 
 export { InMemoryBookingRepository } from './infrastructure/InMemoryBookingRepository';
+export { PostgresBookingRepository } from './infrastructure/PostgresBookingRepository';
 export { InMemoryOperatorNotifier } from './infrastructure/InMemoryOperatorNotifier';
 export type { OperatorNotification } from './infrastructure/InMemoryOperatorNotifier';
 export { PipelineGoodsClassifier } from './infrastructure/PipelineGoodsClassifier';
