@@ -12,6 +12,8 @@
   ],
   "scripts": {
     "build": "npm run build -w @move/shared && npm run build -w @move/filters && npm run build -w @move/catalog && npm run build -w @move/bookings && npm run build -w @move/transfers && npm run build -w @move/core && npm run build -w @move/api",
+    "migrate:build": "tsc -p deployment/tsconfig.json",
+    "migrate": "node deployment/dist/migrate.js",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present",
     "core:dev": "npm run dev -w @move/core",
@@ -23,8 +25,12 @@
     "demo:classify": "npx tsx scripts/demo-classification-pipeline.ts",
     "demo:reserva": "npx tsx scripts/demo-create-reservation.ts"
   },
+  "dependencies": {
+    "pg": "^8.13.1"
+  },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
     "typescript": "~5.7.3"
   }
 }
