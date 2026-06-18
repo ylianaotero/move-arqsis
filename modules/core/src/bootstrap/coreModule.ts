@@ -1,33 +1,51 @@
-import { InMemoryBookingRepository } from '@move/bookings';
+import {
+    InMemoryBookingRepository,
+    InMemoryOperatorInbox,
+    InMemoryCustomerNotifier,
+} from '@move/bookings';
+import type { EventBus } from '@move/shared/application';
+import { InMemoryEventBus } from '@move/shared/infrastructure';
 
 import { createBookingsModule, type BookingsModule } from './bookingsModule';
 import { createCatalogModule, type CatalogModule } from './catalogModule';
 import { createPreRegisteredGoodsProvider } from './preRegisteredGoodsProvider';
 import { createBookingRuleUsageChecker } from './bookingRuleUsageChecker';
+import { registerOperatorInboxHandler } from './operatorInboxHandler';
+import { registerCustomerRejectionHandler } from './customerRejectionHandler';
 
 export interface CreateCoreModuleOptions {
     catalogModule?: CatalogModule;
-    /** Receives the effective catalog so overrides stay wired to the same module instance. */
     bookingsModule?: (catalogModule: CatalogModule) => BookingsModule | Promise<BookingsModule>;
 }
 
 export interface CoreModule {
     bookings: BookingsModule;
     catalog: CatalogModule;
+    eventBus: EventBus;
+    operatorInbox: InMemoryOperatorInbox;
+    customerNotifier: InMemoryCustomerNotifier;
 }
 
-/**
- * Composition root of the core service: bookings + catalog deployed as one process (ADR 002).
- * The modules stay separated internally; both share a single booking repository so catalog's F8
- * guard can check usage by querying bookings directly. Build order avoids any cycle:
- * repository -> catalog (queries it) -> bookings (owns it + uses catalog's pre-registration).
- */
-export async function createCoreModule(options: CreateCoreModuleOptions = {}): Promise<CoreModule> {
+export async function createCoreModule(
+    options: CreateCoreModuleOptions = {}
+): Promise<CoreModule> {
     const bookingRepository = new InMemoryBookingRepository();
+
+    const eventBus = new InMemoryEventBus((topic, error) => {
+        console.error(`Event handler failed for ${topic}`, error);
+    });
+
+    const operatorInbox = new InMemoryOperatorInbox();
+    const customerNotifier = new InMemoryCustomerNotifier();
+
+    registerOperatorInboxHandler(eventBus, operatorInbox);
+    registerCustomerRejectionHandler(eventBus, customerNotifier);
 
     const catalogModule =
         options.catalogModule ??
-        createCatalogModule({ ruleUsageChecker: createBookingRuleUsageChecker(bookingRepository) });
+        createCatalogModule({
+            ruleUsageChecker: createBookingRuleUsageChecker(bookingRepository),
+        });
 
     const bookingsModule = options.bookingsModule
         ? await options.bookingsModule(catalogModule)
@@ -36,10 +54,16 @@ export async function createCoreModule(options: CreateCoreModuleOptions = {}): P
               preRegisteredGoods: createPreRegisteredGoodsProvider(
                   catalogModule.companyPreRegistrationRepository
               ),
+              eventPublisher: eventBus,
+              isValidCategoryId: (categoryId) =>
+                  catalogModule.categoryRepository.exists(categoryId),
           });
 
     return {
         bookings: bookingsModule,
         catalog: catalogModule,
+        eventBus,
+        operatorInbox,
+        customerNotifier,
     };
 }

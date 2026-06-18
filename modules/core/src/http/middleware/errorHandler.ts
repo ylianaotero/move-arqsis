@@ -1,11 +1,11 @@
-import { BookingNotFoundError, BookingValidationError } from '@move/bookings';
+import {
+    BookingNotFoundError,
+    BookingStateConflictError,
+    BookingValidationError,
+} from '@move/bookings';
 import { CatalogConflictError, CatalogNotFoundError, CatalogValidationError } from '@move/catalog';
 import type { NextFunction, Request, Response } from 'express';
 
-/**
- * Central error handler. Maps domain/transport errors to HTTP status codes so individual route
- * handlers stay focused on the happy path.
- */
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
     if (res.headersSent) {
         return;
@@ -16,7 +16,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
         return;
     }
 
-    if (err instanceof CatalogConflictError) {
+    if (err instanceof CatalogConflictError || err instanceof BookingStateConflictError) {
         res.status(409).json({ error: err.message });
         return;
     }

@@ -1,5 +1,13 @@
 export type { MoveCategory, MoveCategorySource } from './MoveCategory';
 export { categoryRepresentativeText } from './MoveCategory';
 export type { CategoryRule } from './CategoryRule';
-export { BOOKING_CREATED } from './events';
-export type { BookingCreatedPayload } from './events';
+export {
+    BOOKING_CREATED,
+    BOOKING_REQUIRES_CLASSIFICATION,
+    BOOKING_REJECTED,
+} from './events';
+export type {
+    BookingCreatedPayload,
+    BookingRequiresClassificationPayload,
+    BookingRejectedPayload,
+} from './events';
