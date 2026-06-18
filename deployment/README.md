@@ -30,7 +30,7 @@ Para regenerar el seed tras cambiar el CSV: `npm run generate:categories-seed`.
 - `transfers` se levanta solo de la misma forma (`modules/transfers/src/server.ts`).
 - `api` es el **único punto de entrada externo** de MOVE: un gateway HTTP que **consume a los demás servicios por red** (reenvía `/bookings`, `/catalog` y `/operator` a `core`, `/transfers` a `transfers`). No importa ningún servicio en tiempo de compilación.
 
-Los repositorios siguen siendo **in-memory** en runtime hasta el Paso 5 (wiring con `DATABASE_URL`). `PostgresBookingRepository` ya existe; sus tests de **integración** (repositorio + Postgres, no e2e HTTP) van aparte:
+Los repositorios usan **Postgres** cuando `DATABASE_URL` está definida (`coreModule` / `transfersModule`); si no, **InMemory** (tests locales sin Docker).
 
 ```bash
 export DATABASE_URL=postgres://move:move@localhost:5432/move

@@ -1,10 +1,12 @@
 import type { EventSubscriber } from '@move/shared/application';
 import { BOOKING_CREATED, type BookingCreatedPayload } from '@move/shared/domain';
-import { SystemClock, UuidGenerator } from '@move/shared/infrastructure';
+import { createPgPool, SystemClock, UuidGenerator } from '@move/shared/infrastructure';
 
 import { QueryTransfers } from '../application/QueryTransfers';
 import { RegisterTransferForBooking } from '../application/RegisterTransferForBooking';
+import type { TransferRepository } from '../application/ports/TransferRepository';
 import { InMemoryTransferRepository } from '../infrastructure/InMemoryTransferRepository';
+import { PostgresTransferRepository } from '../infrastructure/PostgresTransferRepository';
 
 export interface TransfersModule {
     queryTransfers: QueryTransfers;
@@ -13,6 +15,9 @@ export interface TransfersModule {
 
 export interface CreateTransfersModuleOptions {
     eventSubscriber?: EventSubscriber;
+    /** When set (or via `DATABASE_URL` env), wires the Postgres transfer repository. */
+    databaseUrl?: string;
+    transferRepository?: TransferRepository;
 }
 
 /**
@@ -21,7 +26,7 @@ export interface CreateTransfersModuleOptions {
  * tables.
  */
 export function createTransfersModule(options: CreateTransfersModuleOptions = {}): TransfersModule {
-    const repository = new InMemoryTransferRepository();
+    const repository = createTransferRepository(options);
 
     const registerTransferForBooking = new RegisterTransferForBooking({
         repository,
@@ -35,4 +40,17 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
     });
 
     return { queryTransfers, registerTransferForBooking };
+}
+
+function createTransferRepository(options: CreateTransfersModuleOptions): TransferRepository {
+    if (options.transferRepository) {
+        return options.transferRepository;
+    }
+
+    const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
+    if (databaseUrl) {
+        return new PostgresTransferRepository(createPgPool(databaseUrl, 'transfers'));
+    }
+
+    return new InMemoryTransferRepository();
 }

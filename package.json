@@ -17,7 +17,7 @@
     "generate:categories-seed": "npm run build -w @move/shared && node deployment/scripts/generate-categories-seed.mjs",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present",
-    "test:integration": "npm run test:integration -w @move/bookings && npm run test:integration -w @move/catalog",
+    "test:integration": "npm run test:integration -w @move/bookings && npm run test:integration -w @move/catalog && npm run test:integration -w @move/transfers",
     "core:dev": "npm run dev -w @move/core",
     "core:start": "npm run start -w @move/core",
     "transfers:dev": "npm run dev -w @move/transfers",
