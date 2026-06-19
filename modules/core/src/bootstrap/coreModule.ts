@@ -1,7 +1,6 @@
 import {
     EventBusOperatorNotifier,
     InMemoryBookingRepository,
-    InMemoryOperatorInbox,
     InMemoryCustomerNotifier,
     PostgresBookingRepository,
     type BookingRepository,
@@ -24,7 +23,6 @@ import { createBookingsModule, type BookingsModule } from './bookingsModule';
 import { createCatalogModule, type CatalogModule } from './catalogModule';
 import { createPreRegisteredGoodsProvider } from './preRegisteredGoodsProvider';
 import { createBookingRuleUsageChecker } from './bookingRuleUsageChecker';
-import { registerOperatorInboxHandler } from './operatorInboxHandler';
 import { registerCustomerRejectionHandler } from './customerRejectionHandler';
 
 export interface CreateCoreModuleOptions {
@@ -38,7 +36,6 @@ export interface CoreModule {
     bookings: BookingsModule;
     catalog: CatalogModule;
     eventBus: EventBus;
-    operatorInbox: InMemoryOperatorInbox;
     customerNotifier: InMemoryCustomerNotifier;
 }
 
@@ -60,10 +57,8 @@ export async function createCoreModule(
         ? new RabbitMqEventPublisher(rabbitMqUrl)
         : { publish: async () => {} };
 
-    const operatorInbox = new InMemoryOperatorInbox();
     const customerNotifier = new InMemoryCustomerNotifier();
 
-    registerOperatorInboxHandler(localEventBus, operatorInbox);
     registerCustomerRejectionHandler(localEventBus, customerNotifier);
 
     const catalogModule =
@@ -88,7 +83,6 @@ export async function createCoreModule(
         bookings: bookingsModule,
         catalog: catalogModule,
         eventBus: localEventBus,
-        operatorInbox,
         customerNotifier,
     };
 }

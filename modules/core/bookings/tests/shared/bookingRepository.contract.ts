@@ -161,6 +161,34 @@ export function describeBookingRepositoryContract(
             });
         });
 
+        describe('findByStatus', () => {
+            it('returns all bookings in the given status ordered by createdAt ascending', async () => {
+                await repository.save(
+                    sampleBooking({
+                        id: 'older',
+                        status: BookingStatus.RequiresManualClassification,
+                        createdAt: new Date('2026-01-01T12:00:00Z'),
+                    })
+                );
+                await repository.save(
+                    sampleBooking({
+                        id: 'newer',
+                        status: BookingStatus.RequiresManualClassification,
+                        createdAt: new Date('2026-03-01T12:00:00Z'),
+                    })
+                );
+                await repository.save(
+                    sampleBooking({ id: 'ready', status: BookingStatus.ReadyForPayment })
+                );
+
+                const result = await repository.findByStatus(
+                    BookingStatus.RequiresManualClassification
+                );
+
+                expect(result.map((b) => b.id)).toEqual(['older', 'newer']);
+            });
+        });
+
         describe('hasBookingUsingCategory', () => {
             it('is true when some booking has a good assigned to the category', async () => {
                 await repository.save(

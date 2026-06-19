@@ -37,6 +37,8 @@ export type {
 } from './application/CreateCompanyBooking';
 export { QueryBookings } from './application/QueryBookings';
 export type { QueryBookingsDeps } from './application/QueryBookings';
+export { QueryBookingsPendingClassification } from './application/QueryBookingsPendingClassification';
+export type { QueryBookingsPendingClassificationDeps } from './application/QueryBookingsPendingClassification';
 
 export { ClassifyBookingByOperator } from './application/ClassifyBookingByOperator';
 export type {
@@ -56,7 +58,5 @@ export { InMemoryOperatorNotifier } from './infrastructure/InMemoryOperatorNotif
 export type { OperatorNotification } from './infrastructure/InMemoryOperatorNotifier';
 export { PipelineGoodsClassifier } from './infrastructure/PipelineGoodsClassifier';
 export { EventBusOperatorNotifier } from './infrastructure/EventBusOperatorNotifier';
-export { InMemoryOperatorInbox } from './infrastructure/InMemoryOperatorInbox';
-export type { OperatorInboxItem } from './infrastructure/InMemoryOperatorInbox';
 export { InMemoryCustomerNotifier } from './infrastructure/InMemoryCustomerNotifier';
 export type { CustomerEmailRecord } from './infrastructure/InMemoryCustomerNotifier';

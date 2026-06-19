@@ -342,10 +342,93 @@ describe('createCoreApp', () => {
         });
     });
 
-    it('returns 400 when listing bookings without customerId (F7)', async () => {
+    it('returns 400 when listing bookings without customerId unless querying operator pending queue (F7/F19)', async () => {
         const response = await fetch(`${baseUrl}/bookings`);
 
         expect(response.status).toBe(400);
+    });
+
+    it('lists bookings pending manual classification for the operator (F19)', async () => {
+        const created = await (
+            await fetch(`${baseUrl}/bookings`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    customerId: 'cust-op',
+                    origin: 'Centro',
+                    destination: 'Pocitos',
+                    date: futureIsoDate(),
+                    goods: [{ description: 'xyzzy qwerty plumbus' }],
+                }),
+            })
+        ).json();
+
+        expect(created.status).toBe('REQUIRES_MANUAL_CLASSIFICATION');
+
+        const listResponse = await fetch(
+            `${baseUrl}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION`
+        );
+        const pending = await listResponse.json();
+
+        expect(listResponse.status).toBe(200);
+        expect(pending).toHaveLength(1);
+        expect(pending[0]).toMatchObject({
+            id: created.id,
+            status: 'REQUIRES_MANUAL_CLASSIFICATION',
+        });
+    });
+
+    it('classifies and rejects operator pending bookings through POST /bookings/:id (F19)', async () => {
+        const created = await (
+            await fetch(`${baseUrl}/bookings`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    customerId: 'cust-op-2',
+                    origin: 'Centro',
+                    destination: 'Pocitos',
+                    date: futureIsoDate(),
+                    goods: [{ description: 'xyzzy qwerty plumbus' }],
+                }),
+            })
+        ).json();
+
+        const classifyResponse = await fetch(`${baseUrl}/bookings/${created.id}/classify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ assignments: [{ goodIndex: 0, categoryId: '56' }] }),
+        });
+        const classified = await classifyResponse.json();
+
+        expect(classifyResponse.status).toBe(200);
+        expect(classified.status).toBe('READY_FOR_PAYMENT');
+
+        const emptyQueue = await (
+            await fetch(`${baseUrl}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION`)
+        ).json();
+        expect(emptyQueue).toEqual([]);
+
+        const rejectCandidate = await (
+            await fetch(`${baseUrl}/bookings`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    customerId: 'cust-op-3',
+                    origin: 'Centro',
+                    destination: 'Pocitos',
+                    date: futureIsoDate(),
+                    goods: [{ description: 'otro bien irreconocible' }],
+                }),
+            })
+        ).json();
+
+        const rejectResponse = await fetch(`${baseUrl}/bookings/${rejectCandidate.id}/reject`, {
+            method: 'POST',
+        });
+        const rejected = await rejectResponse.json();
+
+        expect(rejectResponse.status).toBe(200);
+        expect(rejected.status).toBe('REJECTED');
     });
 
     it('returns the full detail of a booking by id (F7)', async () => {

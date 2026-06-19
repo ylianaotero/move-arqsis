@@ -1,5 +1,5 @@
 import type { BookingQueryFilter, BookingRepository } from '../application/ports/BookingRepository';
-import type { Booking } from '../domain/Booking';
+import { BookingStatus, type Booking } from '../domain/Booking';
 
 // In-memory implementation of the booking repository, for tests and initial development.
 export class InMemoryBookingRepository implements BookingRepository {
@@ -20,6 +20,12 @@ export class InMemoryBookingRepository implements BookingRepository {
         const bookingsSorted = bookingsFiltered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
         return bookingsSorted;
+    }
+
+    async findByStatus(status: BookingStatus): Promise<Booking[]> {
+        return Array.from(this.bookings.values())
+            .filter((booking) => booking.status === status)
+            .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     }
 
     async hasBookingUsingCategory(categoryId: string): Promise<boolean> {

@@ -119,8 +119,8 @@ En la UI de Rabbit (`15672`) podés inspeccionar el exchange `move.domain.events
 
 `core` publica con `RabbitMqEventPublisher`; `transfers` consume con `RabbitMqEventSubscriber` y ejecuta `RegisterTransferForBooking` (idempotente por `bookingId`).
 
-**Eventos locales (solo in-process en `core`):** `bookings.requires_classification` (operador F19) y `bookings.rejected` (correo al cliente) usan `InMemoryEventBus` y **no** salen por Rabbit — así un fallo del broker no bloquea F4.1 ni F19 (R7).
+**Eventos locales (solo in-process en `core`):** `bookings.requires_classification` (notificación al operador en F4.1) y `bookings.rejected` (correo al cliente) usan `InMemoryEventBus` y **no** salen por Rabbit — así un fallo del broker no bloquea F4.1 ni F19 (R7).
 
-Las reservas en `REQUIRES_MANUAL_CLASSIFICATION` **no** emiten `bookings.created` hasta que el operador clasifique (F19).
+La cola F19 se consulta con `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` (Postgres, no memoria). Las reservas en ese estado **no** emiten `bookings.created` hasta que el operador clasifique.
 
 Ningún servicio debería leer las tablas internas de otro: propiedad de schema por servicio desplegable (`core` vs `transfers`; ver ADR 002 y ADR 005).
