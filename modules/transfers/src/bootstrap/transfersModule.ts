@@ -1,16 +1,22 @@
+import { ManageVehicles } from '../application/ManageVehicles';
+import type { VehicleRepository } from '../application/ports/VehicleRepository';
+import { QueryTransfers } from '../application/QueryTransfers';
+import { RegisterTransferForBooking } from '../application/RegisterTransferForBooking';
 import type { EventSubscriber } from '@move/shared/application';
 import { BOOKING_CREATED, type BookingCreatedPayload } from '@move/shared/domain';
 import { createPgPool, SystemClock, UuidGenerator } from '@move/shared/infrastructure';
 
-import { QueryTransfers } from '../application/QueryTransfers';
-import { RegisterTransferForBooking } from '../application/RegisterTransferForBooking';
 import type { TransferRepository } from '../application/ports/TransferRepository';
 import { InMemoryTransferRepository } from '../infrastructure/InMemoryTransferRepository';
+import { InMemoryVehicleRepository } from '../infrastructure/InMemoryVehicleRepository';
 import { PostgresTransferRepository } from '../infrastructure/PostgresTransferRepository';
+import { PostgresVehicleRepository } from '../infrastructure/PostgresVehicleRepository';
 
 export interface TransfersModule {
     queryTransfers: QueryTransfers;
     registerTransferForBooking: RegisterTransferForBooking;
+    manageVehicles: ManageVehicles;
+    vehicleRepository: VehicleRepository;
 }
 
 export interface CreateTransfersModuleOptions {
@@ -18,6 +24,7 @@ export interface CreateTransfersModuleOptions {
     /** When set (or via `DATABASE_URL` env), wires the Postgres transfer repository. */
     databaseUrl?: string;
     transferRepository?: TransferRepository;
+    vehicleRepository?: VehicleRepository;
 }
 
 /**
@@ -27,19 +34,27 @@ export interface CreateTransfersModuleOptions {
  */
 export function createTransfersModule(options: CreateTransfersModuleOptions = {}): TransfersModule {
     const repository = createTransferRepository(options);
+    const vehicleRepository = createVehicleRepository(options);
+    const clock = new SystemClock();
+    const idGenerator = new UuidGenerator();
 
     const registerTransferForBooking = new RegisterTransferForBooking({
         repository,
-        idGenerator: new UuidGenerator(),
-        clock: new SystemClock(),
+        idGenerator,
+        clock,
     });
     const queryTransfers = new QueryTransfers({ repository });
+    const manageVehicles = new ManageVehicles({
+        clock,
+        idGenerator,
+        vehicleRepository,
+    });
 
     options.eventSubscriber?.subscribe<BookingCreatedPayload>(BOOKING_CREATED, async (event) => {
         await registerTransferForBooking.fromBooking(event.payload);
     });
 
-    return { queryTransfers, registerTransferForBooking };
+    return { queryTransfers, registerTransferForBooking, manageVehicles, vehicleRepository };
 }
 
 function createTransferRepository(options: CreateTransfersModuleOptions): TransferRepository {
@@ -53,4 +68,17 @@ function createTransferRepository(options: CreateTransfersModuleOptions): Transf
     }
 
     return new InMemoryTransferRepository();
+}
+
+function createVehicleRepository(options: CreateTransfersModuleOptions): VehicleRepository {
+    if (options.vehicleRepository) {
+        return options.vehicleRepository;
+    }
+
+    const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
+    if (databaseUrl) {
+        return new PostgresVehicleRepository(createPgPool(databaseUrl, 'transfers'));
+    }
+
+    return new InMemoryVehicleRepository();
 }

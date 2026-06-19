@@ -1,7 +1,7 @@
-import type { Vehicle } from '@move/shared/domain';
+import type { Vehicle } from '../../../src/domain/Vehicle';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { InMemoryVehicleRepository } from '../../src';
+import { InMemoryVehicleRepository } from '../../../src';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
 

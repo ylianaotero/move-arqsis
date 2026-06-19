@@ -8,8 +8,8 @@ Adoptamos una arquitectura orientada a servicios, donde el código se organiza e
 
 1. `api` (fachada HTTP y políticas)
 2. `bookings` (reservas y flujo comercial — F4–F7, F19)
-3. `catalog` (categorías, reglas, zonas, vehículos — F3, F8–F10)
-4. `transfers` (asignación y ciclo de vida del traslado — F12, F13, F17)
+3. `catalog` (categorías, reglas, zonas — F3, F8–F9)
+4. `transfers` (vehículos, asignación y ciclo de vida del traslado — F10, F12, F13, F17)
 5. `telemetry` (ingesta GPS, detección y alertas — F14–F16)
 6. `payments` (integración con pasarela de pagos en F6 como componente intercambiable)
 

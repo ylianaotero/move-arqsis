@@ -1,6 +1,5 @@
-import type { Vehicle } from '@move/shared/domain';
-
-import type { VehicleRepository } from '../application/contracts/VehicleRepository';
+import type { VehicleRepository } from '../application/ports/VehicleRepository';
+import type { Vehicle } from '../domain/Vehicle';
 
 /**
  * In-memory implementation of the vehicle catalog (F10).

@@ -1,4 +1,4 @@
-import type { Vehicle } from '@move/shared/domain';
+import type { Vehicle } from '../../domain/Vehicle';
 
 export interface VehicleRepository {
     list(): Promise<Vehicle[]>;

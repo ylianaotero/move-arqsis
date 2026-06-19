@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { InMemoryVehicleRepository, ManageVehicles } from '../../src';
+import { InMemoryVehicleRepository, ManageVehicles } from '../../../src';
 import {
-    CatalogConflictError,
-    CatalogNotFoundError,
-    CatalogValidationError,
-} from '../../src/domain/errors';
-import { createFakeClock } from '../doubles/fakeClock';
+    TransfersConflictError,
+    TransfersNotFoundError,
+    TransfersValidationError,
+} from '../../../src/domain/errors';
+import { createFakeClock } from '../../doubles/fakeClock';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
 
@@ -80,22 +80,22 @@ describe('ManageVehicles', () => {
     it('rejects create when required fields are missing or invalid', async () => {
         await expect(
             useCase.create({ ...validInput, licensePlate: '  ' })
-        ).rejects.toBeInstanceOf(CatalogValidationError);
+        ).rejects.toBeInstanceOf(TransfersValidationError);
         await expect(
             useCase.create({ ...validInput, type: '' })
-        ).rejects.toBeInstanceOf(CatalogValidationError);
+        ).rejects.toBeInstanceOf(TransfersValidationError);
         await expect(
             useCase.create({ ...validInput, gpsDeviceId: '  ' })
-        ).rejects.toBeInstanceOf(CatalogValidationError);
+        ).rejects.toBeInstanceOf(TransfersValidationError);
         await expect(
             useCase.create({ ...validInput, capacity: 0 })
-        ).rejects.toBeInstanceOf(CatalogValidationError);
+        ).rejects.toBeInstanceOf(TransfersValidationError);
         await expect(
             useCase.create({ ...validInput, capacity: -10 })
-        ).rejects.toBeInstanceOf(CatalogValidationError);
+        ).rejects.toBeInstanceOf(TransfersValidationError);
         await expect(
             useCase.create({ ...validInput, available: 'yes' as unknown as boolean })
-        ).rejects.toBeInstanceOf(CatalogValidationError);
+        ).rejects.toBeInstanceOf(TransfersValidationError);
     });
 
     it('rejects invalid customCharacteristics', async () => {
@@ -104,14 +104,14 @@ describe('ManageVehicles', () => {
                 ...validInput,
                 customCharacteristics: ['not', 'an', 'object'] as unknown as Record<string, string>,
             })
-        ).rejects.toBeInstanceOf(CatalogValidationError);
+        ).rejects.toBeInstanceOf(TransfersValidationError);
 
         await expect(
             useCase.create({
                 ...validInput,
                 customCharacteristics: { refrigerated: true as unknown as string },
             })
-        ).rejects.toBeInstanceOf(CatalogValidationError);
+        ).rejects.toBeInstanceOf(TransfersValidationError);
     });
 
     it('rejects duplicate license plates on create', async () => {
@@ -119,7 +119,7 @@ describe('ManageVehicles', () => {
 
         await expect(
             useCase.create({ ...validInput, gpsDeviceId: 'gps-002' })
-        ).rejects.toBeInstanceOf(CatalogConflictError);
+        ).rejects.toBeInstanceOf(TransfersConflictError);
     });
 
     it('rejects duplicate GPS devices on create', async () => {
@@ -127,7 +127,7 @@ describe('ManageVehicles', () => {
 
         await expect(
             useCase.create({ ...validInput, licensePlate: 'OTHER123' })
-        ).rejects.toBeInstanceOf(CatalogConflictError);
+        ).rejects.toBeInstanceOf(TransfersConflictError);
     });
 
     it('updates an existing vehicle and refreshes updatedAt', async () => {
@@ -193,7 +193,7 @@ describe('ManageVehicles', () => {
                 ...validInput,
                 licensePlate: 'OTHER999',
             })
-        ).rejects.toBeInstanceOf(CatalogConflictError);
+        ).rejects.toBeInstanceOf(TransfersConflictError);
 
         await expect(
             useCase.update({
@@ -201,20 +201,20 @@ describe('ManageVehicles', () => {
                 ...validInput,
                 gpsDeviceId: 'gps-002',
             })
-        ).rejects.toBeInstanceOf(CatalogConflictError);
+        ).rejects.toBeInstanceOf(TransfersConflictError);
     });
 
     it('rejects get/update/delete when the vehicle does not exist', async () => {
-        await expect(useCase.get('missing')).rejects.toBeInstanceOf(CatalogNotFoundError);
+        await expect(useCase.get('missing')).rejects.toBeInstanceOf(TransfersNotFoundError);
         await expect(
             useCase.update({ vehicleId: 'missing', ...validInput })
-        ).rejects.toBeInstanceOf(CatalogNotFoundError);
-        await expect(useCase.delete('missing')).rejects.toBeInstanceOf(CatalogNotFoundError);
+        ).rejects.toBeInstanceOf(TransfersNotFoundError);
+        await expect(useCase.delete('missing')).rejects.toBeInstanceOf(TransfersNotFoundError);
     });
 
     it('rejects get/update/delete when vehicleId is blank', async () => {
-        await expect(useCase.get('  ')).rejects.toBeInstanceOf(CatalogValidationError);
-        await expect(useCase.delete('  ')).rejects.toBeInstanceOf(CatalogValidationError);
+        await expect(useCase.get('  ')).rejects.toBeInstanceOf(TransfersValidationError);
+        await expect(useCase.delete('  ')).rejects.toBeInstanceOf(TransfersValidationError);
     });
 
     it('deletes an existing vehicle', async () => {

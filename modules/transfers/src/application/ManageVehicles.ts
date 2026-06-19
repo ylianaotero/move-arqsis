@@ -1,8 +1,8 @@
 import type { Clock, IdGenerator } from '@move/shared/application';
-import type { Vehicle } from '@move/shared/domain';
 
-import { CatalogConflictError, CatalogNotFoundError, CatalogValidationError } from '../domain/errors';
-import type { VehicleRepository } from './contracts/VehicleRepository';
+import type { Vehicle } from '../domain/Vehicle';
+import { TransfersConflictError, TransfersNotFoundError, TransfersValidationError } from '../domain/errors';
+import type { VehicleRepository } from './ports/VehicleRepository';
 
 export interface ManageVehiclesDeps {
     clock: Clock;
@@ -24,7 +24,8 @@ export interface UpdateVehicleInput extends CreateVehicleInput {
 }
 
 /**
- * F10: admin CRUD for the vehicle catalog (capacity, availability, GPS association).
+ * F10: admin CRUD for vehicles (capacity, availability, GPS association).
+ * Lives in transfers because vehicles are operational resources for traslados.
  */
 export class ManageVehicles {
     constructor(private readonly deps: ManageVehiclesDeps) {}
@@ -37,7 +38,7 @@ export class ManageVehicles {
         this.validateId(vehicleId, 'vehicleId');
         const vehicle = await this.deps.vehicleRepository.findById(vehicleId.trim());
         if (!vehicle) {
-            throw new CatalogNotFoundError('Vehicle does not exist.');
+            throw new TransfersNotFoundError('Vehicle does not exist.');
         }
         return vehicle;
     }
@@ -94,7 +95,7 @@ export class ManageVehicles {
         this.validateId(vehicleId, 'vehicleId');
         const deleted = await this.deps.vehicleRepository.delete(vehicleId.trim());
         if (!deleted) {
-            throw new CatalogNotFoundError('Vehicle does not exist.');
+            throw new TransfersNotFoundError('Vehicle does not exist.');
         }
     }
 
@@ -121,27 +122,27 @@ export class ManageVehicles {
         }
 
         if (errors.length > 0) {
-            throw new CatalogValidationError(errors);
+            throw new TransfersValidationError(errors);
         }
     }
 
     private async assertUniqueLicensePlate(licensePlate: string, excludeVehicleId?: string): Promise<void> {
         const existing = await this.deps.vehicleRepository.findByLicensePlate(licensePlate);
         if (existing && existing.id !== excludeVehicleId) {
-            throw new CatalogConflictError('License plate is already registered.');
+            throw new TransfersConflictError('License plate is already registered.');
         }
     }
 
     private async assertUniqueGpsDeviceId(gpsDeviceId: string, excludeVehicleId?: string): Promise<void> {
         const existing = await this.deps.vehicleRepository.findByGpsDeviceId(gpsDeviceId);
         if (existing && existing.id !== excludeVehicleId) {
-            throw new CatalogConflictError('GPS device is already associated with another vehicle.');
+            throw new TransfersConflictError('GPS device is already associated with another vehicle.');
         }
     }
 
     private validateId(id: string, fieldName: string): void {
         if (!id?.trim()) {
-            throw new CatalogValidationError([`${fieldName} is required.`]);
+            throw new TransfersValidationError([`${fieldName} is required.`]);
         }
     }
 }
