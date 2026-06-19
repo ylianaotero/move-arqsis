@@ -2,6 +2,7 @@ import {
     CreateIndividualBooking,
     CreateCompanyBooking,
     QueryBookings,
+    QueryBookingsPendingClassification,
     ClassifyBookingByOperator,
     RejectBookingByOperator,
     EventBusOperatorNotifier,
@@ -41,8 +42,6 @@ export interface CreateBookingsModuleOptions {
     localEventPublisher?: EventPublisher;
     /** Notifica al operador en F4.1; debe usar solo el bus local. */
     operatorNotifier?: OperatorNotifier;
-    /** @deprecated Use crossContainerEventPublisher + localEventPublisher. */
-    eventPublisher?: EventPublisher;
     /** Valida que las categorías asignadas por el operador existan (inyectado desde catalog). */
     isValidCategoryId?: (categoryId: string) => Promise<boolean>;
 }
@@ -51,6 +50,7 @@ export interface BookingsModule {
     createIndividualBooking: CreateIndividualBooking;
     createCompanyBooking: CreateCompanyBooking;
     queryBookings: QueryBookings;
+    queryPendingClassification: QueryBookingsPendingClassification;
     classifyBookingByOperator: ClassifyBookingByOperator;
     rejectBookingByOperator: RejectBookingByOperator;
     operatorNotifier: OperatorNotifier;
@@ -84,21 +84,18 @@ export async function createBookingsModule(
 
     const repository = options.repository ?? new InMemoryBookingRepository();
     const noopPublisher: EventPublisher = { publish: async () => {} };
-    const crossContainerEventPublisher =
-        options.crossContainerEventPublisher ?? options.eventPublisher ?? noopPublisher;
-    const localEventPublisher =
-        options.localEventPublisher ?? options.eventPublisher ?? noopPublisher;
+    const crossContainerEventPublisher = options.crossContainerEventPublisher ?? noopPublisher;
+    const localEventPublisher = options.localEventPublisher ?? noopPublisher;
     const operatorNotifier: OperatorNotifier =
         options.operatorNotifier ??
         (options.localEventPublisher
             ? new EventBusOperatorNotifier(options.localEventPublisher)
-            : options.eventPublisher
-              ? new EventBusOperatorNotifier(options.eventPublisher)
-              : new InMemoryOperatorNotifier());
+            : new InMemoryOperatorNotifier());
 
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
     const queryBookings = new QueryBookings({ repository });
+    const queryPendingClassification = new QueryBookingsPendingClassification({ repository });
 
     const createIndividualBooking = new CreateIndividualBooking({
         clock,
@@ -137,6 +134,7 @@ export async function createBookingsModule(
         createIndividualBooking,
         createCompanyBooking,
         queryBookings,
+        queryPendingClassification,
         classifyBookingByOperator,
         rejectBookingByOperator,
         operatorNotifier,

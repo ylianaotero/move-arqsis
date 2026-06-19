@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "25822767-a5cd-4dca-8b8f-e736f91f71b6",
     "name": "MOVE API",
-    "description": "Colección maestra de la API de MOVE. Las carpetas se organizan por módulo/recurso (igual que los routers: /catalog, /bookings, /operator, y a futuro /transfers, /payments, /telemetry). A medida que se agreguen endpoints, sumarlos dentro de la carpeta del módulo correspondiente. Levantar con `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=keyword npm run core:dev` desde la raíz del monorepo.",
+    "description": "Colección maestra de la API de MOVE. Las carpetas se organizan por módulo/recurso (igual que los routers: /catalog, /bookings, y a futuro /transfers, /payments, /telemetry). A medida que se agreguen endpoints, sumarlos dentro de la carpeta del módulo correspondiente. Levantar con `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=keyword npm run core:dev` desde la raíz del monorepo.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "33095968",
     "_collection_link": "https://go.postman.co/collection/33095968-25822767-a5cd-4dca-8b8f-e736f91f71b6?source=collection_link"
@@ -2109,7 +2109,7 @@
           "name": "Operador (F19)",
       "item": [
         {
-              "name": "GET inbox del operador",
+              "name": "GET reservas pendientes de clasificación (operador)",
               "event": [
                 {
                   "listen": "test",
@@ -2117,9 +2117,9 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
-                      "const inbox = pm.response.json();",
-                      "pm.test('inbox has pending booking', () => pm.expect(inbox.length).to.be.at.least(1));",
-                      "pm.test('booking in inbox', () => pm.expect(inbox[0].bookingId).to.eql(pm.collectionVariables.get('bookingId')));"
+                      "const pending = pm.response.json();",
+                      "pm.test('pending queue has booking', () => pm.expect(pending.length).to.be.at.least(1));",
+                      "pm.test('booking in queue', () => pm.expect(pending[0].id).to.eql(pm.collectionVariables.get('bookingId')));"
                     ]
                   }
                 }
@@ -2128,16 +2128,21 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/operator/inbox",
+                  "raw": "{{baseUrl}}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
-                    "operator",
-                    "inbox"
+                    "bookings"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "REQUIRES_MANUAL_CLASSIFICATION"
+                    }
                   ]
                 },
-                "description": "F19: cola de reservas pendientes de clasificación manual (read model alimentado por bookings.requires_classification)."
+                "description": "F19: cola durable de reservas pendientes de clasificación manual (consulta DB por status)."
               },
               "response": []
             },
@@ -2168,12 +2173,11 @@
                   "raw": "{\n  \"assignments\": [\n    { \"goodIndex\": 0, \"categoryId\": \"56\" }\n  ]\n}"
             },
             "url": {
-                  "raw": "{{baseUrl}}/operator/bookings/{{bookingId}}/classify",
+                  "raw": "{{baseUrl}}/bookings/{{bookingId}}/classify",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                    "operator",
                     "bookings",
                     "{{bookingId}}",
                     "classify"
@@ -2201,12 +2205,11 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/operator/bookings/{{bookingId}}/reject",
+                  "raw": "{{baseUrl}}/bookings/{{bookingId}}/reject",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
-                    "operator",
                     "bookings",
                     "{{bookingId}}",
                     "reject"
@@ -2217,7 +2220,7 @@
               "response": []
             },
             {
-              "name": "GET inbox vacío tras clasificar/rechazar",
+              "name": "GET cola vacía tras clasificar/rechazar",
               "event": [
                 {
                   "listen": "test",
@@ -2225,7 +2228,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
-                      "pm.test('inbox empty', () => pm.expect(pm.response.json()).to.eql([]));"
+                      "pm.test('queue empty', () => pm.expect(pm.response.json()).to.eql([]));"
                     ]
                   }
                 }
@@ -2234,21 +2237,26 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/operator/inbox",
+                  "raw": "{{baseUrl}}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
-                    "operator",
-                    "inbox"
+                    "bookings"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "REQUIRES_MANUAL_CLASSIFICATION"
+                    }
                   ]
                 },
-                "description": "Verifica que la reserva salió del inbox después de clasificar o rechazar."
+                "description": "Verifica que la reserva salió de la cola después de clasificar o rechazar."
               },
               "response": []
             }
           ],
-          "description": "F19 — Clasificación de reservas no reconocidas. Flujo: POST reserva particular requiere operador → GET inbox → POST classify o POST reject → GET inbox vacío."
+          "description": "F19 — Clasificación de reservas no reconocidas. Flujo: POST reserva particular requiere operador → GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION → POST classify o POST reject → cola vacía."
         },
         {
           "name": "Cliente Empresa (F4.2)",

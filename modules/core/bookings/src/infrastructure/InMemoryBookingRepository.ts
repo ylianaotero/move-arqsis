@@ -5,7 +5,7 @@ import {
     isBeforeBookingCursor,
     paginateBookings,
 } from '../application/bookingCursor';
-import type { Booking } from '../domain/Booking';
+import { BookingStatus, type Booking } from '../domain/Booking';
 
 // In-memory implementation of the booking repository, for tests and initial development.
 export class InMemoryBookingRepository implements BookingRepository {
@@ -29,6 +29,12 @@ export class InMemoryBookingRepository implements BookingRepository {
             .sort(compareBookingsByCreatedAtDesc);
 
         return paginateBookings(bookingsFiltered.slice(0, filter.limit + 1), filter.limit);
+    }
+
+    async findByStatus(status: BookingStatus): Promise<Booking[]> {
+        return Array.from(this.bookings.values())
+            .filter((booking) => booking.status === status)
+            .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     }
 
     async hasBookingUsingCategory(categoryId: string): Promise<boolean> {

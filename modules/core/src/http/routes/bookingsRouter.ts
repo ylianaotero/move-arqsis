@@ -23,6 +23,10 @@ type CategoryNameResolver = (categoryId: string | null) => string | null;
  * Routes owned by the bookings module. Bookings are exposed as a collection resource at `/bookings`.
  * The customer role is discriminated by the optional `companyId`: when absent the booking belongs to
  * an individual customer (F4.1); when present it belongs to a company customer (F4.2).
+ *
+ * F19 (operador): `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` lista la cola durable;
+ * `POST /bookings/:id/classify` y `POST /bookings/:id/reject` completan el flujo manual.
+ * Las restricciones por rol se aplicarán en el gateway cuando exista autenticación.
  */
 export function createBookingsRouter(bookings: BookingsModule): Router {
     const router = Router();
@@ -34,6 +38,18 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
         .route('/')
         .get(
             asyncHandler(async (req: Request, res: Response) => {
+                const status = parseOptionalStatus(req.query.status);
+                if (
+                    status === BookingStatus.RequiresManualClassification &&
+                    !hasQueryCustomerId(req.query.customerId)
+                ) {
+                    const pending = await bookings.queryPendingClassification.list();
+                    res.status(200).json(
+                        pending.map((booking) => serializeBooking(booking, resolveCategoryName))
+                    );
+                    return;
+                }
+
                 const page = await bookings.queryBookings.list(parseBookingQuery(req.query));
                 res.status(200).json({
                     items: page.items.map((booking) => serializeBooking(booking, resolveCategoryName)),
@@ -64,6 +80,37 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
         });
 
     router
+        .route('/:bookingId/classify')
+        .post(
+            asyncHandler(async (req: Request, res: Response) => {
+                const body = (req.body ?? {}) as Record<string, unknown>;
+                const assignments = parseAssignments(body.assignments);
+                const booking = await bookings.classifyBookingByOperator.execute({
+                    bookingId: req.params.bookingId,
+                    assignments,
+                });
+                res.status(200).json(serializeBooking(booking, resolveCategoryName));
+            })
+        )
+        .all((_req: Request, res: Response) => {
+            methodNotAllowed(res, ['POST']);
+        });
+
+    router
+        .route('/:bookingId/reject')
+        .post(
+            asyncHandler(async (req: Request, res: Response) => {
+                const booking = await bookings.rejectBookingByOperator.execute({
+                    bookingId: req.params.bookingId,
+                });
+                res.status(200).json(serializeBooking(booking, resolveCategoryName));
+            })
+        )
+        .all((_req: Request, res: Response) => {
+            methodNotAllowed(res, ['POST']);
+        });
+
+    router
         .route('/:bookingId')
         .get(
             asyncHandler(async (req: Request, res: Response) => {
@@ -78,6 +125,10 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
     return router;
 }
 
+function hasQueryCustomerId(value: unknown): boolean {
+    return typeof value === 'string' && value.trim().length > 0;
+}
+
 function parseBookingQuery(query: Request['query']): Parameters<QueryBookings['list']>[0] {
     return {
         customerId: requireQueryString(query.customerId, 'customerId'),
@@ -89,6 +140,22 @@ function parseBookingQuery(query: Request['query']): Parameters<QueryBookings['l
         limit: parseOptionalQueryLimit(query.limit),
         cursor: parseOptionalQueryCursor(query.cursor),
     };
+}
+
+function parseAssignments(value: unknown): Array<{ goodIndex: number; categoryId: string }> {
+    if (!Array.isArray(value)) {
+        throw new BookingValidationError(['assignments must be an array.']);
+    }
+    return value.map((raw, index) => {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+            throw new BookingValidationError([`assignments[${index}] must be an object.`]);
+        }
+        const item = raw as Record<string, unknown>;
+        return {
+            goodIndex: requireNonNegativeInteger(item.goodIndex, `assignments[${index}].goodIndex`),
+            categoryId: requireString(item.categoryId, `assignments[${index}].categoryId`),
+        };
+    });
 }
 
 function parseCreateCompanyBooking(
@@ -273,6 +340,13 @@ function parseGoods(value: unknown): Array<{ description: string; value?: number
 function requireNumber(value: unknown, fieldName: string): number {
     if (typeof value !== 'number' || Number.isNaN(value)) {
         throw new BookingValidationError([`${fieldName} must be a number.`]);
+    }
+    return value;
+}
+
+function requireNonNegativeInteger(value: unknown, fieldName: string): number {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+        throw new BookingValidationError([`${fieldName} must be a non-negative integer.`]);
     }
     return value;
 }

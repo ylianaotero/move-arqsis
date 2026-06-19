@@ -167,6 +167,30 @@ export class PostgresBookingRepository implements BookingRepository {
         };
     }
 
+    async findByStatus(status: BookingStatus): Promise<Booking[]> {
+        const bookingResult = await this.pool.query<BookingRow>(
+            `
+            SELECT id, customer_id, company_id, origin, destination,
+                   date, inferred_category_id, status, created_at
+            FROM bookings
+            WHERE status = $1
+            ORDER BY created_at ASC
+            `,
+            [status]
+        );
+
+        if (bookingResult.rows.length === 0) {
+            return [];
+        }
+
+        const bookingIds = bookingResult.rows.map((row) => row.id);
+        const goodsByBookingId = await this.loadGoodsForBookings(bookingIds);
+
+        return bookingResult.rows.map((row) =>
+            mapBookingRow(row, goodsByBookingId.get(row.id) ?? [])
+        );
+    }
+
     async hasBookingUsingCategory(categoryId: string): Promise<boolean> {
         const result = await this.pool.query<{ found: boolean }>(
             `
