@@ -204,6 +204,24 @@ export function describeBookingRepositoryContract(
                 expect(result.items.map((booking) => booking.id)).toEqual(['b-z']);
                 expect(result.totalItems).toBe(2);
             });
+            it('returns goodsCount without loading full goods', async () => {
+                await repository.save(
+                    sampleBooking({
+                        id: 'with-goods',
+                        goods: [
+                            { description: 'monitor', categoryId: '56' },
+                            { description: 'perfume', categoryId: '46' },
+                        ],
+                    })
+                );
+
+                const result = await repository.query(baseFilter);
+
+                expect(result.items).toHaveLength(1);
+                expect(result.items[0]).toMatchObject({ id: 'with-goods', goodsCount: 2 });
+                expect(result.items[0]).not.toHaveProperty('goods');
+            });
+
             it('returns all bookings when customerId is omitted', async () => {
                 await repository.save(
                     sampleBooking({ id: 'oldest', createdAt: new Date('2026-01-01T12:00:00Z') })

@@ -1,6 +1,13 @@
 import type { QueryPage } from '@move/shared/application';
 
-import type { Booking, BookingStatus } from '../../domain/Booking';
+import type { BookingStatus } from '../../domain/Booking';
+
+import type { Booking } from '../../domain/Booking';
+
+import type { BookingListItem } from './BookingListItem';
+
+export type { BookingListItem } from './BookingListItem';
+export { toBookingListItem } from './BookingListItem';
 
 export interface BookingQueryFilter {
     customerId?: string;
@@ -15,7 +22,7 @@ export interface BookingQueryFilter {
     sortDirection: 'asc' | 'desc';
 }
 
-export type BookingQueryPage = QueryPage<Booking>;
+export type BookingQueryPage = QueryPage<BookingListItem>;
 
 export interface BookingRepository {
     save(booking: Booking): Promise<void>;

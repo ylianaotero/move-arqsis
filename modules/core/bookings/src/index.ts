@@ -14,7 +14,7 @@ export {
 
 export type { GoodsClassifier, GoodsClassification } from './application/ports/GoodsClassifier';
 export type { OperatorNotifier } from './application/ports/OperatorNotifier';
-export type { BookingQueryFilter, BookingQueryPage, BookingRepository } from './application/ports/BookingRepository';
+export type { BookingQueryFilter, BookingQueryPage, BookingRepository, BookingListItem } from './application/ports/BookingRepository';
 export type {
     PreRegisteredGoodsProvider,
     PreRegisteredCompanyGood,

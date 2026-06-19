@@ -338,10 +338,9 @@ describe('createCoreApp', () => {
             id: mine.id,
             customerId: 'cust-7',
             status: 'READY_FOR_PAYMENT',
-            cost: null,
-            assignedResources: null,
-            flight: null,
+            goodsCount: 1,
         });
+        expect(body.items[0]).not.toHaveProperty('goods');
     });
 
     it('lists all bookings without customerId (paginated)', async () => {
@@ -492,6 +491,14 @@ describe('createCoreApp', () => {
             assignedResources: null,
             flight: null,
         });
+        expect(body.goods).toEqual([
+            expect.objectContaining({
+                description: 'dos monitores',
+                categoryId: '56',
+                categoryName: 'Monitores de Computadora',
+            }),
+        ]);
+        expect(body).not.toHaveProperty('goodsCount');
     });
 
     it('returns 404 for a non-existent booking id (F7)', async () => {

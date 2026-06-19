@@ -71,6 +71,7 @@ describe.skipIf(!databaseUrl)('PostgresBookingRepository', () => {
         });
 
         expect(result.items.map((booking) => booking.id)).toEqual([`integration-pending-${suffix}`]);
+        expect(result.items[0]?.goodsCount).toBe(0);
     });
 
     it('reports whether a category is used by a booking good', async () => {

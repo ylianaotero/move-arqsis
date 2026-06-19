@@ -2,6 +2,7 @@ import {
     BookingStatus,
     BookingValidationError,
     type Booking,
+    type BookingListItem,
     type QueryBookings,
     type CompanyBookingGoodInput,
 } from '@move/bookings';
@@ -40,7 +41,7 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
             asyncHandler(async (req: Request, res: Response) => {
                 const page = await bookings.queryBookings.list(parseBookingListQuery(req.query));
                 res.status(200).json({
-                    items: page.items.map((booking) => serializeBooking(booking, resolveCategoryName)),
+                    items: page.items.map((item) => serializeBookingListItem(item, resolveCategoryName)),
                     page: page.page,
                     pageSize: page.pageSize,
                     totalItems: page.totalItems,
@@ -56,14 +57,14 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
                     const booking = await bookings.createCompanyBooking.execute(
                         parseCreateCompanyBooking(req.body, companyId)
                     );
-                    res.status(201).json(serializeBooking(booking, resolveCategoryName));
+                    res.status(201).json(serializeBookingDetail(booking, resolveCategoryName));
                     return;
                 }
 
                 const booking = await bookings.createIndividualBooking.execute(
                     parseCreateIndividualBooking(req.body)
                 );
-                res.status(201).json(serializeBooking(booking, resolveCategoryName));
+                res.status(201).json(serializeBookingDetail(booking, resolveCategoryName));
             })
         )
         .all((_req: Request, res: Response) => {
@@ -80,7 +81,7 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
                     bookingId: req.params.bookingId,
                     assignments,
                 });
-                res.status(200).json(serializeBooking(booking, resolveCategoryName));
+                res.status(200).json(serializeBookingDetail(booking, resolveCategoryName));
             })
         )
         .all((_req: Request, res: Response) => {
@@ -94,7 +95,7 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
                 const booking = await bookings.rejectBookingByOperator.execute({
                     bookingId: req.params.bookingId,
                 });
-                res.status(200).json(serializeBooking(booking, resolveCategoryName));
+                res.status(200).json(serializeBookingDetail(booking, resolveCategoryName));
             })
         )
         .all((_req: Request, res: Response) => {
@@ -106,7 +107,7 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
         .get(
             asyncHandler(async (req: Request, res: Response) => {
                 const booking = await bookings.queryBookings.getById(req.params.bookingId);
-                res.status(200).json(serializeBooking(booking, resolveCategoryName));
+                res.status(200).json(serializeBookingDetail(booking, resolveCategoryName));
             })
         )
         .all((_req: Request, res: Response) => {
@@ -336,7 +337,26 @@ function requireNonNegativeInteger(value: unknown, fieldName: string): number {
     return value;
 }
 
-function serializeBooking(booking: Booking, resolveCategoryName: CategoryNameResolver): object {
+function serializeBookingListItem(
+    item: BookingListItem,
+    resolveCategoryName: CategoryNameResolver
+): object {
+    return {
+        id: item.id,
+        customerId: item.customerId,
+        companyId: item.companyId,
+        origin: item.origin,
+        destination: item.destination,
+        date: item.date.toISOString(),
+        inferredCategoryId: item.inferredCategoryId,
+        inferredCategoryName: resolveCategoryName(item.inferredCategoryId),
+        goodsCount: item.goodsCount,
+        status: item.status,
+        createdAt: item.createdAt.toISOString(),
+    };
+}
+
+function serializeBookingDetail(booking: Booking, resolveCategoryName: CategoryNameResolver): object {
     return {
         id: booking.id,
         customerId: booking.customerId,

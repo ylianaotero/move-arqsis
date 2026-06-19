@@ -1,4 +1,5 @@
 import type { BookingQueryFilter, BookingQueryPage, BookingRepository } from '../application/ports/BookingRepository';
+import { toBookingListItem } from '../application/ports/BookingListItem';
 import {
     buildQueryPage,
     compareByCreatedAtAsc,
@@ -25,7 +26,8 @@ export class InMemoryBookingRepository implements BookingRepository {
 
         const bookingsFiltered = Array.from(this.bookings.values())
             .filter((booking) => this.matchesFilter(booking, filter))
-            .sort(compare);
+            .sort(compare)
+            .map(toBookingListItem);
 
         return buildQueryPage(
             slicePage(bookingsFiltered, filter.page, filter.pageSize),

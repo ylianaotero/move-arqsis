@@ -2961,7 +2961,7 @@
                     }
                   ]
                 },
-                "description": "F7: primera página del listado paginado de un cliente.\n\n**Respuesta (200):**\n```json\n{\n  \"items\": [ { \"id\", \"customerId\", \"status\", \"goods\", ... } ],\n  \"page\": 1,\n  \"pageSize\": 50,\n  \"totalItems\": 120,\n  \"totalPages\": 3\n}\n```\n\n- `items`: hasta `pageSize` reservas, ordenadas por `createdAt` desc (desempate por `id`).\n- Para la siguiente página, incrementar `page` manteniendo los mismos filtros."
+                "description": "F7: primera página del listado paginado de un cliente.\n\n**Respuesta (200):**\n```json\n{\n  \"items\": [ { \"id\", \"customerId\", \"status\", \"goodsCount\", ... } ],\n  \"page\": 1,\n  \"pageSize\": 50,\n  \"totalItems\": 120,\n  \"totalPages\": 3\n}\n```\n\n- `items`: resumen sin array `goods`; usar `goodsCount`. Detalle completo en `GET /bookings/:bookingId`.\n- Para la siguiente página, incrementar `page` manteniendo los mismos filtros."
               },
               "response": []
             },
