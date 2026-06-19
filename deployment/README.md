@@ -35,6 +35,18 @@ Para regenerar el seed tras cambiar el CSV: `npm run generate:categories-seed`.
 
 Los repositorios usan **Postgres** cuando `DATABASE_URL` está definida (`coreModule` / `transfersModule`); si no, **InMemory** (tests locales sin Docker).
 
+### Pool de conexiones (bulkhead R2)
+
+Cada servicio que usa `BD1` crea su propio pool vía `createPgPool` (`@move/shared/infrastructure`). Variables opcionales:
+
+| Variable | Default | Descripción |
+| -------- | ------- | ----------- |
+| `PG_POOL_MAX` | `10` | Máximo de conexiones simultáneas del proceso |
+| `PG_POOL_IDLE_TIMEOUT_MS` | `30000` | Cierra conexiones idle |
+| `PG_POOL_CONNECTION_TIMEOUT_MS` | `5000` | Timeout al obtener conexión del pool |
+
+En Docker Compose: `core` usa `PG_POOL_MAX=10`, `transfers` usa `5` — así un pico en un servicio no agota todas las conexiones de Postgres para el otro (ADR 002 / ADR 005).
+
 **Tests de integración** — levantan un Postgres efímero en Docker (puerto **5433**, distinto del dev en 5432), corren migraciones y smoke tests contra los repos Postgres. Al terminar bajan el contenedor. Solo hace falta tener Docker corriendo:
 
 ```bash
