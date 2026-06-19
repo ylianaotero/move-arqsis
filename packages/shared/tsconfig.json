@@ -5,6 +5,6 @@
     "rootDir": ".",
     "declaration": true
   },
-  "include": ["domain/**/*.ts", "application/**/*.ts", "infrastructure/**/*.ts"],
+  "include": ["domain/**/*.ts", "application/**/*.ts", "infrastructure/**/*.ts", "../../modules/core/catalog/src/domain/Vehicle.ts"],
   "exclude": ["dist", "tests/**", "**/data/**"]
 }
