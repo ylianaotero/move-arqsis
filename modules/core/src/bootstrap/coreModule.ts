@@ -1,4 +1,5 @@
 import {
+    EventBusOperatorNotifier,
     InMemoryBookingRepository,
     InMemoryOperatorInbox,
     InMemoryCustomerNotifier,
@@ -13,7 +14,6 @@ import {
 import type { MoveCategory } from '@move/shared/domain';
 import type { EventBus } from '@move/shared/application';
 import {
-    CompositeEventPublisher,
     createPgPool,
     InMemoryEventBus,
     RabbitMqEventPublisher,
@@ -56,12 +56,9 @@ export async function createCoreModule(
     });
 
     const rabbitMqUrl = resolveRabbitMqUrl();
-    const eventPublisher = rabbitMqUrl
-        ? new CompositeEventPublisher([
-              localEventBus,
-              new RabbitMqEventPublisher(rabbitMqUrl),
-          ])
-        : localEventBus;
+    const crossContainerEventPublisher = rabbitMqUrl
+        ? new RabbitMqEventPublisher(rabbitMqUrl)
+        : { publish: async () => {} };
 
     const operatorInbox = new InMemoryOperatorInbox();
     const customerNotifier = new InMemoryCustomerNotifier();
@@ -80,7 +77,9 @@ export async function createCoreModule(
               preRegisteredGoods: createPreRegisteredGoodsProvider(
                   catalogModule.companyPreRegistrationRepository
               ),
-              eventPublisher,
+              crossContainerEventPublisher,
+              localEventPublisher: localEventBus,
+              operatorNotifier: new EventBusOperatorNotifier(localEventBus),
               isValidCategoryId: (categoryId) =>
                   catalogModule.categoryRepository.exists(categoryId),
           });
