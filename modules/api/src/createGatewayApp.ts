@@ -23,7 +23,6 @@ export function createGatewayApp(targets: GatewayTargets): Express {
 
     app.use('/bookings', createPrefixProxy(targets.core, '/bookings'));
     app.use('/catalog', createPrefixProxy(targets.core, '/catalog'));
-    app.use('/operator', createPrefixProxy(targets.core, '/operator'));
     app.use('/transfers', createPrefixProxy(targets.transfers, '/transfers'));
 
     app.use((_req: Request, res: Response) => {

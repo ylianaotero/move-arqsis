@@ -1,8 +1,8 @@
 import {
     InMemoryBookingRepository,
-    InMemoryOperatorInbox,
     InMemoryCustomerNotifier,
     PostgresBookingRepository,
+    EventBusOperatorNotifier,
     type BookingRepository,
 } from '@move/bookings';
 import {
@@ -24,7 +24,6 @@ import { createBookingsModule, type BookingsModule } from './bookingsModule';
 import { createCatalogModule, type CatalogModule } from './catalogModule';
 import { createPreRegisteredGoodsProvider } from './preRegisteredGoodsProvider';
 import { createBookingRuleUsageChecker } from './bookingRuleUsageChecker';
-import { registerOperatorInboxHandler } from './operatorInboxHandler';
 import { registerCustomerRejectionHandler } from './customerRejectionHandler';
 
 export interface CreateCoreModuleOptions {
@@ -38,7 +37,6 @@ export interface CoreModule {
     bookings: BookingsModule;
     catalog: CatalogModule;
     eventBus: EventBus;
-    operatorInbox: InMemoryOperatorInbox;
     customerNotifier: InMemoryCustomerNotifier;
 }
 
@@ -63,10 +61,8 @@ export async function createCoreModule(
           ])
         : localEventBus;
 
-    const operatorInbox = new InMemoryOperatorInbox();
     const customerNotifier = new InMemoryCustomerNotifier();
 
-    registerOperatorInboxHandler(localEventBus, operatorInbox);
     registerCustomerRejectionHandler(localEventBus, customerNotifier);
 
     const catalogModule =
@@ -81,6 +77,7 @@ export async function createCoreModule(
                   catalogModule.companyPreRegistrationRepository
               ),
               eventPublisher,
+              operatorNotifier: new EventBusOperatorNotifier(localEventBus),
               isValidCategoryId: (categoryId) =>
                   catalogModule.categoryRepository.exists(categoryId),
           });
@@ -89,7 +86,6 @@ export async function createCoreModule(
         bookings: bookingsModule,
         catalog: catalogModule,
         eventBus: localEventBus,
-        operatorInbox,
         customerNotifier,
     };
 }

@@ -2,6 +2,7 @@ import {
     CreateIndividualBooking,
     CreateCompanyBooking,
     QueryBookings,
+    QueryBookingsPendingClassification,
     ClassifyBookingByOperator,
     RejectBookingByOperator,
     EventBusOperatorNotifier,
@@ -35,8 +36,10 @@ export interface CreateBookingsModuleOptions {
     env?: NodeJS.ProcessEnv;
     preRegisteredGoods: PreRegisteredGoodsProvider;
     repository?: BookingRepository;
-    /** Bus para notificar al operador (F4.1 → F19) y publicar bookings.created / bookings.rejected. */
+    /** Publica bookings.created / bookings.rejected (local + Rabbit cuando aplique). */
     eventPublisher?: EventPublisher;
+    /** Notifica al operador en F4.1; debe usar solo el bus local in-process. */
+    operatorNotifier?: OperatorNotifier;
     /** Valida que las categorías asignadas por el operador existan (inyectado desde catalog). */
     isValidCategoryId?: (categoryId: string) => Promise<boolean>;
 }
@@ -45,6 +48,7 @@ export interface BookingsModule {
     createIndividualBooking: CreateIndividualBooking;
     createCompanyBooking: CreateCompanyBooking;
     queryBookings: QueryBookings;
+    queryPendingClassification: QueryBookingsPendingClassification;
     classifyBookingByOperator: ClassifyBookingByOperator;
     rejectBookingByOperator: RejectBookingByOperator;
     operatorNotifier: OperatorNotifier;
@@ -78,13 +82,16 @@ export async function createBookingsModule(
 
     const repository = options.repository ?? new InMemoryBookingRepository();
     const eventPublisher = options.eventPublisher ?? { publish: async () => {} };
-    const operatorNotifier: OperatorNotifier = options.eventPublisher
-        ? new EventBusOperatorNotifier(options.eventPublisher)
-        : new InMemoryOperatorNotifier();
+    const operatorNotifier: OperatorNotifier =
+        options.operatorNotifier ??
+        (options.eventPublisher
+            ? new EventBusOperatorNotifier(options.eventPublisher)
+            : new InMemoryOperatorNotifier());
 
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
     const queryBookings = new QueryBookings({ repository });
+    const queryPendingClassification = new QueryBookingsPendingClassification({ repository });
 
     const createIndividualBooking = new CreateIndividualBooking({
         clock,
@@ -123,6 +130,7 @@ export async function createBookingsModule(
         createIndividualBooking,
         createCompanyBooking,
         queryBookings,
+        queryPendingClassification,
         classifyBookingByOperator,
         rejectBookingByOperator,
         operatorNotifier,

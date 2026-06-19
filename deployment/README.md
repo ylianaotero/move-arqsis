@@ -29,7 +29,7 @@ Para regenerar el seed tras cambiar el CSV: `npm run generate:categories-seed`.
 
 - `core` (módulos de negocio `bookings` y `catalog`, carpetas dentro de `modules/core/`) se compone en `@move/core` (`createCoreModule()`) y **sirve su propio HTTP** (`modules/core/src/server.ts`). No depende de `api`.
 - `transfers` se levanta solo de la misma forma (`modules/transfers/src/server.ts`).
-- `api` es el **único punto de entrada externo** de MOVE: un gateway HTTP que **consume a los demás servicios por red** (reenvía `/bookings`, `/catalog` y `/operator` a `core`, `/transfers` a `transfers`). No importa ningún servicio en tiempo de compilación.
+- `api` es el **único punto de entrada externo** de MOVE: un gateway HTTP que **consume a los demás servicios por red** (reenvía `/bookings` y `/catalog` a `core`, `/transfers` a `transfers`). No importa ningún servicio en tiempo de compilación.
 
 Los repositorios usan **Postgres** cuando `DATABASE_URL` está definida (`coreModule` / `transfersModule`); si no, **InMemory** (tests locales sin Docker).
 
@@ -83,6 +83,6 @@ npm run migrate:build && npm run migrate
 
 ## Comunicación entre servicios
 
-El `EventBus` in-process en `core` atiende al operador (F19) y notificaciones locales. Los eventos de dominio se publican también en **RabbitMQ** (`move.domain.events`, routing key = topic) cuando `RABBITMQ_URL` está definida; `transfers` consume `bookings.created` y crea el traslado sin leer tablas de `core`.
+El `EventBus` in-process en `core` notifica al operador en F4.1 (`bookings.requires_classification`, solo bus local) y maneja rechazos locales. Los eventos de dominio cruzan contenedores por **RabbitMQ** (`move.domain.events`, routing key = topic) cuando `RABBITMQ_URL` está definida; `transfers` consume `bookings.created`. La cola F19 se consulta con `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` (Postgres, no memoria).
 
 Ningún servicio debería leer las tablas internas de otro: propiedad de schema por servicio desplegable (`core` vs `transfers`; ver ADR 002 y ADR 005).
