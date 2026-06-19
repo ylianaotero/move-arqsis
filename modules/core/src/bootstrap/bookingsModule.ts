@@ -35,7 +35,13 @@ export interface CreateBookingsModuleOptions {
     env?: NodeJS.ProcessEnv;
     preRegisteredGoods: PreRegisteredGoodsProvider;
     repository?: BookingRepository;
-    /** Bus para notificar al operador (F4.1 → F19) y publicar bookings.created / bookings.rejected. */
+    /** Publica bookings.created hacia otros contenedores (RabbitMQ cuando aplica). */
+    crossContainerEventPublisher?: EventPublisher;
+    /** Publica bookings.rejected al bus local in-process (correo al cliente). */
+    localEventPublisher?: EventPublisher;
+    /** Notifica al operador en F4.1; debe usar solo el bus local. */
+    operatorNotifier?: OperatorNotifier;
+    /** @deprecated Use crossContainerEventPublisher + localEventPublisher. */
     eventPublisher?: EventPublisher;
     /** Valida que las categorías asignadas por el operador existan (inyectado desde catalog). */
     isValidCategoryId?: (categoryId: string) => Promise<boolean>;
@@ -77,10 +83,18 @@ export async function createBookingsModule(
               });
 
     const repository = options.repository ?? new InMemoryBookingRepository();
-    const eventPublisher = options.eventPublisher ?? { publish: async () => {} };
-    const operatorNotifier: OperatorNotifier = options.eventPublisher
-        ? new EventBusOperatorNotifier(options.eventPublisher)
-        : new InMemoryOperatorNotifier();
+    const noopPublisher: EventPublisher = { publish: async () => {} };
+    const crossContainerEventPublisher =
+        options.crossContainerEventPublisher ?? options.eventPublisher ?? noopPublisher;
+    const localEventPublisher =
+        options.localEventPublisher ?? options.eventPublisher ?? noopPublisher;
+    const operatorNotifier: OperatorNotifier =
+        options.operatorNotifier ??
+        (options.localEventPublisher
+            ? new EventBusOperatorNotifier(options.localEventPublisher)
+            : options.eventPublisher
+              ? new EventBusOperatorNotifier(options.eventPublisher)
+              : new InMemoryOperatorNotifier());
 
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
@@ -92,7 +106,7 @@ export async function createBookingsModule(
         classifier: individualClassifier,
         repository,
         operatorNotifier,
-        eventPublisher,
+        eventPublisher: crossContainerEventPublisher,
     });
 
     const createCompanyBooking = new CreateCompanyBooking({
@@ -102,7 +116,7 @@ export async function createBookingsModule(
         classifier: companyClassifier,
         repository,
         operatorNotifier,
-        eventPublisher,
+        eventPublisher: crossContainerEventPublisher,
     });
 
     const classifyBookingByOperator = new ClassifyBookingByOperator({
@@ -111,12 +125,12 @@ export async function createBookingsModule(
             isValidCategoryId:
                 options.isValidCategoryId ?? (async () => true),
         },
-        eventPublisher,
+        eventPublisher: crossContainerEventPublisher,
     });
 
     const rejectBookingByOperator = new RejectBookingByOperator({
         repository,
-        eventPublisher,
+        eventPublisher: localEventPublisher,
     });
 
     return {
