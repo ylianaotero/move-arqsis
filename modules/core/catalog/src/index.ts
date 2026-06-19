@@ -41,3 +41,6 @@ export { InMemoryCompanyPreRegistrationRepository } from './infrastructure/InMem
 export { InMemoryCategoryRepository } from './infrastructure/InMemoryCategoryRepository';
 export { InMemoryCategoryRuleRepository } from './infrastructure/InMemoryCategoryRuleRepository';
 export { InMemoryVehicleRepository } from './infrastructure/InMemoryVehicleRepository';
+export { PostgresCompanyPreRegistrationRepository } from './infrastructure/PostgresCompanyPreRegistrationRepository';
+export { PostgresCategoryRepository } from './infrastructure/PostgresCategoryRepository';
+export { PostgresCategoryRuleRepository } from './infrastructure/PostgresCategoryRuleRepository';

@@ -53,6 +53,34 @@ graph TD
 
 ---
 
+## 1b. Eventos entre servicios (`bookings.created`)
+
+Cuando una reserva queda `READY_FOR_PAYMENT`, `core` publica `bookings.created` en RabbitMQ.
+`transfers` lo consume y abre el traslado sin leer tablas de `core`.
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Core
+    participant Rabbit as RabbitMQ
+    participant Transfers
+
+    Client->>Core: POST /bookings
+    Core->>Core: classify + save READY_FOR_PAYMENT
+    Core->>Rabbit: publish bookings.created
+    Rabbit->>Transfers: move.transfers queue
+    Transfers->>Transfers: RegisterTransferForBooking
+    Client->>Transfers: GET /transfers
+```
+
+Eventos **locales** (no salen del proceso `core`): `bookings.requires_classification` → inbox
+operador; `bookings.rejected` → notificación al cliente.
+
+Las reservas en `REQUIRES_MANUAL_CLASSIFICATION` publican `bookings.created` solo **después**
+de que el operador clasifique (F19).
+
+---
+
 ## 2. Arquitectura hexagonal del módulo `bookings`
 
 El núcleo de negocio (casos de uso + dominio) define **puertos** (interfaces) y no conoce
@@ -80,8 +108,10 @@ graph LR
     subgraph adapters["Adaptadores (infraestructura)"]
         A1["InMemoryBookingRepository"]
         A2["PipelineGoodsClassifier<br/>(usa @move/filters)"]
-        A3["InMemoryOperatorNotifier"]
+        A3["EventBusOperatorNotifier"]
         A4["preRegisteredGoodsProvider<br/>(lee del repo de @move/catalog)"]
+        A5["RabbitMqEventPublisher<br/>(bookings.created)"]
+        A6["InMemoryEventBus<br/>(operador + rechazo)"]
     end
 
     UC1 --> P1 & P2 & P3 & P5
@@ -91,12 +121,18 @@ graph LR
     P2 -.implementa.-> A2
     P3 -.implementa.-> A3
     P4 -.implementa.-> A4
-    P5 -.implementa.-> EB["InMemoryEventBus<br/>(@move/shared)"]
+    P3 -.publica en.-> A6
+    P5 -.bookings.created.-> A5
+    P5 -.bookings.rejected.-> A6
+    A3 -.publica en.-> A6
 ```
 
 > `PreRegisteredGoodsProvider` es la frontera entre módulos: `bookings` lee los bienes
 > preregistrados de `catalog` **a través de un puerto**, sin depender directamente de `catalog`.
 > El adaptador concreto vive en `modules/core/src/bootstrap/preRegisteredGoodsProvider.ts`.
+>
+> `EventPublisher` se cablea en dos vías en `createCoreModule`: Rabbit solo para
+> `bookings.created`; bus local para operador y rechazo.
 
 ---
 

@@ -25,7 +25,7 @@ Definimos los siguientes servicios desplegables (cada uno en su propio contenedo
 4. `payments`: servicio separado con su propio almacenamiento (`BD2`).
 5. `telemetry`: servicio separado con almacenamiento propio (MongoDB), por el alto volumen de GPS.
 
-`transfers` y el servicio `bookings`+`catalog` **comparten una misma base de datos relacional (`BD1`)**. Esto es lo que mantiene la arquitectura como *service based* y no como microservicios: en microservicios cada servicio tendría su propia base (database-per-service); acá la base compartida es una elección deliberada por consistencia y simplicidad operativa para un equipo de tres personas.
+`transfers` y el servicio `bookings`+`catalog` **comparten una misma base de datos relacional (`BD1`)**. El motor elegido es **PostgreSQL** (ver [ADR 005](005-almacenamiento-y-motores.md)). Esto es lo que mantiene la arquitectura como *service based* y no como microservicios puros: en microservicios cada servicio tendría su propia base, mientras que acá la base compartida es una elección deliberada por consistencia y simplicidad operativa para un equipo de tres personas.
 
 Para que la base compartida no se vuelva un acoplamiento descontrolado, fijamos dos reglas:
 

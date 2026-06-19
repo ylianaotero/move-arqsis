@@ -8,6 +8,7 @@ import {
     ManageCompanyPreRegistration,
     ManageVehicles,
     type CategoryRepository,
+    type CategoryRuleRepository,
     type CompanyPreRegistrationRepository,
     type RuleUsageChecker,
     type VehicleRepository,
@@ -21,10 +22,15 @@ import {
 import type { MoveCategory } from '@move/shared/domain';
 
 export interface CreateCatalogModuleOptions {
-    /** Loaded dynamically from the CSV when omitted; CSV categories are seeded as `source: 'csv'`. */
+    /** Loaded dynamically from the CSV when omitted; ignored when `categoryRepository` is injected. */
     categories?: MoveCategory[];
     /** F8 integrity guard: tells whether a category was already used in a booking. */
     ruleUsageChecker: RuleUsageChecker;
+    categoryRepository?: CategoryRepository;
+    categoryRuleRepository?: CategoryRuleRepository;
+    companyPreRegistrationRepository?: CompanyPreRegistrationRepository;
+    /** First free admin category id; required when using Postgres (categories already in DB). */
+    nextAdminCategoryId?: number;
 }
 
 export interface CatalogModule {
@@ -44,14 +50,18 @@ export interface CatalogModule {
  * to keep in sync.
  */
 export function createCatalogModule(options: CreateCatalogModuleOptions): CatalogModule {
-    const seedCategories = options.categories ?? loadMoveCategoriesFromCsv();
+    const usesExternalCategoryRepository = options.categoryRepository !== undefined;
+    const seedCategories = usesExternalCategoryRepository
+        ? []
+        : (options.categories ?? loadMoveCategoriesFromCsv());
     const clock = new SystemClock();
-
-    const companyPreRegistrationRepository = new InMemoryCompanyPreRegistrationRepository();
-    const categoryRepository = new InMemoryCategoryRepository(seedCategories);
-    const categoryRuleRepository = new InMemoryCategoryRuleRepository();
     const vehicleRepository = new InMemoryVehicleRepository();
-
+    const companyPreRegistrationRepository =
+        options.companyPreRegistrationRepository ?? new InMemoryCompanyPreRegistrationRepository();
+    const categoryRepository =
+        options.categoryRepository ?? new InMemoryCategoryRepository(seedCategories);
+    const categoryRuleRepository =
+        options.categoryRuleRepository ?? new InMemoryCategoryRuleRepository();
     const ruleUsageChecker = options.ruleUsageChecker;
 
     const manageCompanyPreRegistration = new ManageCompanyPreRegistration({
@@ -62,7 +72,9 @@ export function createCatalogModule(options: CreateCatalogModuleOptions): Catalo
     });
 
     const manageCategories = new ManageCategories({
-        idGenerator: new SequentialNumericIdGenerator(nextCategoryId(seedCategories)),
+        idGenerator: new SequentialNumericIdGenerator(
+            options.nextAdminCategoryId ?? nextCategoryId(seedCategories)
+        ),
         categoryRepository,
         categoryRuleRepository,
         ruleUsageChecker,

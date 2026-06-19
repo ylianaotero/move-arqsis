@@ -7,3 +7,8 @@ export { SystemClock } from './SystemClock';
 export { UuidGenerator } from './UuidGenerator';
 export { SequentialNumericIdGenerator } from './SequentialNumericIdGenerator';
 export { InMemoryEventBus } from './InMemoryEventBus';
+export { CompositeEventPublisher } from './CompositeEventPublisher';
+export { RabbitMqEventPublisher, deserializeDomainEvent } from './RabbitMqEventPublisher';
+export { RabbitMqEventSubscriber } from './RabbitMqEventSubscriber';
+export { MOVE_EVENTS_EXCHANGE, resolveRabbitMqUrl } from './rabbitMqConfig';
+export { createPgPool } from './createPgPool';

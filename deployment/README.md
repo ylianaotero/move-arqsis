@@ -7,14 +7,38 @@ Topología de despliegue de la arquitectura *service based* (ver [ADR 002](../do
 | `api`       | Gateway HTTP (punto de entrada externo) | 8080   | `deployment/Dockerfile.api`     |
 | `core`      | `CoreModule` (`bookings` + `catalog`) | 3000   | `deployment/Dockerfile.core`    |
 | `transfers` | `transfers`           | 3100   | `deployment/Dockerfile.transfers` |
+| `postgres`  | PostgreSQL compartida (`core` + `transfers`) | 5432   | imagen oficial `postgres:16-alpine` |
+| `rabbitmq`  | Broker de eventos entre servicios | 5672 / 15672 (UI) | imagen oficial `rabbitmq:3-management-alpine` |
+| `migrate`   | Migraciones SQL (one-shot) | —      | `deployment/Dockerfile.migrate` |
 
-Cada servicio corre en **su propio contenedor/proceso independiente** (aislamiento de fallos/carga, R7/R8):
+Cada servicio de aplicación corre en **su propio contenedor/proceso** (R7/R8). La persistencia relacional usa **PostgreSQL** ([ADR 005](../docs/adrs/005-almacenamiento-y-motores.md)): `core` y `transfers` reciben `DATABASE_URL` y comparten la instancia `postgres` con **schemas separados por servicio desplegable** (`core` para `bookings`+`catalog`, `transfers` — las tablas se crean en el Paso 2 de migraciones).
+
+Al levantar con Docker, el servicio `migrate` corre **una vez**, aplica los `.sql` pendientes en `deployment/migrations/` y termina; `core` y `transfers` arrancan solo después (`depends_on: service_completed_successfully`).
+
+Migraciones SQL (orden lexicográfico):
+
+| Archivo | Contenido |
+| ------- | --------- |
+| `001_schemas.sql` | Schemas `core` y `transfers` |
+| `002_bookings.sql` | `core.bookings`, `core.booking_goods` + índices F7/F8 |
+| `003_catalog.sql` | `core.categories`, `core.category_rules`, `core.pre_registered_goods` |
+| `004_seed_categories.sql` | 248 categorías del CSV de la cátedra |
+| `005_transfers.sql` | `transfers.transfers` |
+
+Para regenerar el seed tras cambiar el CSV: `npm run generate:categories-seed`.
 
 - `core` (módulos de negocio `bookings` y `catalog`, carpetas dentro de `modules/core/`) se compone en `@move/core` (`createCoreModule()`) y **sirve su propio HTTP** (`modules/core/src/server.ts`). No depende de `api`.
 - `transfers` se levanta solo de la misma forma (`modules/transfers/src/server.ts`).
-- `api` es el **único punto de entrada externo** de MOVE: un gateway HTTP que **consume a los demás servicios por red** (reenvía `/bookings` y `/catalog` a `core`, `/transfers` a `transfers`, configurados por `CORE_URL` / `TRANSFERS_URL`). No importa ningún servicio en tiempo de compilación; los llama por URL. `payments` y `telemetry` se sumarán al gateway a medida que se implementen.
+- `api` es el **único punto de entrada externo** de MOVE: un gateway HTTP que **consume a los demás servicios por red** (reenvía `/bookings` y `/catalog` a `core`, `/transfers` a `transfers`). No importa ningún servicio en tiempo de compilación.
 
-`core` y `transfers` comparten una misma base de datos relacional (`BD1`). `payments` y `telemetry` quedan fuera de esta rama.
+Los repositorios usan **Postgres** cuando `DATABASE_URL` está definida (`coreModule` / `transfersModule`); si no, **InMemory** (tests locales sin Docker).
+
+**Tests de integración** — levantan un Postgres efímero en Docker (puerto **5433**, distinto del dev en 5432), corren migraciones y smoke tests contra los repos Postgres. Al terminar bajan el contenedor. Solo hace falta tener Docker corriendo:
+
+```bash
+npm run test:integration
+npm run test   # unitarios (InMemory, sin Docker)
+```
 
 ## Correr en local (sin Docker)
 
@@ -47,11 +71,56 @@ curl "http://localhost:8080/transfers"
 ## Correr con Docker
 
 ```bash
-docker compose -f deployment/docker-compose.yml up --build
+docker compose -f deployment/docker-compose.yml up --build -d
 ```
+
+Postgres queda en `localhost:5432` (`move` / `move` / base `move`). RabbitMQ en `localhost:5672` (UI de gestión en `http://localhost:15672`, usuario/contraseña `move`/`move`).
+
+Para correr migraciones en local (con Postgres levantado):
+
+```bash
+export DATABASE_URL=postgres://move:move@localhost:5432/move
+npm run migrate:build && npm run migrate
+```
+
+### Verificar RabbitMQ (smoke E2E)
+
+Con el stack levantado, una reserva auto-clasificada debe generar un traslado en `transfers` vía el evento `bookings.created`:
+
+```bash
+curl -X POST http://localhost:8080/bookings \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "customerId": "smoke-1",
+    "origin": "Centro",
+    "destination": "Pocitos",
+    "date": "2027-06-01T12:00:00.000Z",
+    "goods": [{ "description": "un monitor" }]
+  }'
+
+curl http://localhost:8080/transfers
+```
+
+Respuesta esperada en `/transfers`: un objeto con `transfers` conteniendo al menos un registro con `status: "REQUESTED"` y el `bookingId` de la reserva creada.
+
+En la UI de Rabbit (`15672`) podés inspeccionar el exchange `move.domain.events` y la cola `move.transfers`.
 
 ## Comunicación entre servicios
 
-La comunicación entre contenedores que necesite asincronía (por ejemplo auditoría o telemetría) se hará por **eventos**. El `EventBus` vive en `@move/shared` como puerto reutilizable, pero hoy no se usa para conectar `bookings` con `catalog`: ambos están dentro de `core` y se comunican in-process por puertos/adaptadores.
+**HTTP síncrono:** el gateway `api` reenvía requests del cliente a `core` o `transfers`.
 
-El `broker` y la base `BD1` están comentados en `docker-compose.yml` como paso siguiente. Ningún servicio debería leer las tablas internas de otro: cuando un dato cruce límites de servicio, tiene que hacerlo por evento o por un contrato explícito (propiedad de tablas por servicio, ADR 002).
+**Eventos asíncronos (cross-container):** solo `bookings.created` cruza RabbitMQ cuando `RABBITMQ_URL` está definida:
+
+| Elemento | Valor |
+| -------- | ----- |
+| Exchange | `move.domain.events` (topic, durable) |
+| Routing key | `bookings.created` (= topic del evento) |
+| Cola consumidor | `move.transfers` (servicio `transfers`) |
+
+`core` publica con `RabbitMqEventPublisher`; `transfers` consume con `RabbitMqEventSubscriber` y ejecuta `RegisterTransferForBooking` (idempotente por `bookingId`).
+
+**Eventos locales (solo in-process en `core`):** `bookings.requires_classification` (operador F19) y `bookings.rejected` (correo al cliente) usan `InMemoryEventBus` y **no** salen por Rabbit — así un fallo del broker no bloquea F4.1 ni F19 (R7).
+
+Las reservas en `REQUIRES_MANUAL_CLASSIFICATION` **no** emiten `bookings.created` hasta que el operador clasifique (F19).
+
+Ningún servicio debería leer las tablas internas de otro: propiedad de schema por servicio desplegable (`core` vs `transfers`; ver ADR 002 y ADR 005).

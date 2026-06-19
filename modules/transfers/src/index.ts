@@ -8,6 +8,7 @@ export { QueryTransfers } from './application/QueryTransfers';
 export type { QueryTransfersDeps } from './application/QueryTransfers';
 
 export { InMemoryTransferRepository } from './infrastructure/InMemoryTransferRepository';
+export { PostgresTransferRepository } from './infrastructure/PostgresTransferRepository';
 
 export { createTransfersModule } from './bootstrap/transfersModule';
 export type { TransfersModule, CreateTransfersModuleOptions } from './bootstrap/transfersModule';
