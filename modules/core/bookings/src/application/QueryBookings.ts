@@ -1,7 +1,15 @@
+import { decodeBookingCursor } from './bookingCursor';
 import { BookingNotFoundError, BookingValidationError } from '../domain/errors';
 import type { Booking } from '../domain/Booking';
 
-import type { BookingQueryFilter, BookingRepository } from './ports/BookingRepository';
+import type {
+    BookingQueryFilter,
+    BookingQueryPage,
+    BookingRepository,
+} from './ports/BookingRepository';
+
+export const DEFAULT_BOOKING_QUERY_LIMIT = 50;
+export const MAX_BOOKING_QUERY_LIMIT = 100;
 
 export interface QueryBookingsDeps {
     repository: BookingRepository;
@@ -11,12 +19,10 @@ export interface QueryBookingsDeps {
 export class QueryBookings {
     constructor(private readonly deps: QueryBookingsDeps) {}
 
-    async list(filter: BookingQueryFilter): Promise<Booking[]> {
-        this.validateFilter(filter);
-        return this.deps.repository.query({
-            ...filter,
-            customerId: filter.customerId.trim(),
-        });
+    async list(filter: Omit<BookingQueryFilter, 'limit'> & { limit?: number }): Promise<BookingQueryPage> {
+        const normalizedFilter = this.normalizeFilter(filter);
+        this.validateFilter(normalizedFilter);
+        return this.deps.repository.query(normalizedFilter);
     }
 
     async getById(bookingId: string): Promise<Booking> {
@@ -30,11 +36,34 @@ export class QueryBookings {
         return booking;
     }
 
+    private normalizeFilter(
+        filter: Omit<BookingQueryFilter, 'limit'> & { limit?: number }
+    ): BookingQueryFilter {
+        return {
+            ...filter,
+            customerId: filter.customerId.trim(),
+            limit: filter.limit ?? DEFAULT_BOOKING_QUERY_LIMIT,
+        };
+    }
+
     private validateFilter(filter: BookingQueryFilter): void {
         const errors: string[] = [];
 
         if (!filter.customerId?.trim()) {
             errors.push('customerId is required.');
+        }
+
+        if (!Number.isInteger(filter.limit) || filter.limit < 1 || filter.limit > MAX_BOOKING_QUERY_LIMIT) {
+            errors.push(`limit must be an integer between 1 and ${MAX_BOOKING_QUERY_LIMIT}.`);
+        }
+
+        if (filter.cursor !== undefined) {
+            try {
+                decodeBookingCursor(filter.cursor);
+            } catch (error) {
+                const message = error instanceof Error ? error.message : 'cursor is invalid.';
+                errors.push(message);
+            }
         }
 
         this.collectDateRangeError(errors, filter.dateFrom, filter.dateTo, 'dateFrom', 'dateTo');

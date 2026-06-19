@@ -24,6 +24,7 @@ Migraciones SQL (orden lexicográfico):
 | `003_catalog.sql` | `core.categories`, `core.category_rules`, `core.pre_registered_goods` |
 | `004_seed_categories.sql` | 248 categorías del CSV de la cátedra |
 | `005_transfers.sql` | `transfers.transfers` |
+| `006_bookings_status_index.sql` | Índice F19 `(status, created_at DESC)` en `core.bookings` |
 
 Para regenerar el seed tras cambiar el CSV: `npm run generate:categories-seed`.
 
@@ -124,3 +125,61 @@ En la UI de Rabbit (`15672`) podés inspeccionar el exchange `move.domain.events
 Las reservas en `REQUIRES_MANUAL_CLASSIFICATION` **no** emiten `bookings.created` hasta que el operador clasifique (F19).
 
 Ningún servicio debería leer las tablas internas de otro: propiedad de schema por servicio desplegable (`core` vs `transfers`; ver ADR 002 y ADR 005).
+
+## Seed de volumen (pruebas R2)
+
+Script para cargar reservas sintéticas en Postgres y medir listados F7/F19 con datos representativos (`EXPLAIN ANALYZE`, k6). Los ids usan el prefijo `loadtest` por defecto; no mezcla con datos de smoke manual salvo que cambies el prefijo.
+
+Requisitos: Postgres levantado (Docker dev en `5432` o `DATABASE_URL` apuntando a tu instancia con migraciones aplicadas).
+
+```bash
+# Prueba rápida (~10k reservas)
+DATABASE_URL=postgres://move:move@localhost:5432/move \
+  npm run seed:volume -- --bookings 10000 --customers 500
+
+# Volumen serio para R2 (~50k, default)
+DATABASE_URL=postgres://move:move@localhost:5432/move npm run seed:volume
+
+# Ver parámetros sin escribir
+npm run seed:volume -- --dry-run
+
+# Borrar solo datos de carga
+DATABASE_URL=postgres://move:move@localhost:5432/move \
+  npm run seed:volume -- --clean --bookings 1
+```
+
+Opciones: `--bookings`, `--customers`, `--goods-min`, `--goods-max`, `--f19-percent`, `--batch`, `--prefix`.
+
+Ids útiles tras el seed:
+
+| Uso | Valor |
+| --- | ----- |
+| Cliente con muchas reservas (F7 listado) | `loadtest-customer-heavy` |
+| Ejemplo de reserva por id | `loadtest-booking-00000000` |
+| Cola F19 | `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` |
+
+Ejemplo `EXPLAIN ANALYZE` tras el seed:
+
+```bash
+docker exec deployment-postgres-1 psql -U move -d move -c "
+SET search_path TO core;
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id FROM bookings
+WHERE customer_id = 'loadtest-customer-heavy'
+ORDER BY created_at DESC
+LIMIT 50;
+"
+```
+
+Cola F19 (debe usar `Index Scan` en `idx_bookings_status_created_at`, no `Seq Scan`):
+
+```bash
+docker exec deployment-postgres-1 psql -U move -d move -c "
+SET search_path TO core;
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id FROM bookings
+WHERE status = 'REQUIRES_MANUAL_CLASSIFICATION'
+ORDER BY created_at DESC
+LIMIT 50;
+"
+```

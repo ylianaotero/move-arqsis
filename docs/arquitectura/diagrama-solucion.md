@@ -7,6 +7,74 @@ Decisiones de fondo en [`docs/adrs/`](../adrs).
 
 ---
 
+## 0. Diagrama de componentes (despliegue)
+
+Vista al estilo del diagrama de componentes de la cátedra: **actor → API → módulos → datos**.
+Refleja lo **implementado hoy** (Docker Compose) y lo **planificado** (auth, payments, telemetry).
+
+```mermaid
+flowchart TB
+    actor(("Actor"))
+
+    subgraph apiBox["API"]
+        direction TB
+        apiGw["Gateway HTTP<br/>(reverse proxy)"]
+        apiAuth["&lt;Capa de auth&gt;"]
+        apiGw --- apiAuth
+    end
+
+    actor --> apiGw
+    apiAuth -.-> bdUsers[("BD Usuarios")]
+
+    subgraph coreBox["core · un contenedor / proceso"]
+        direction LR
+        modBookings["bookings<br/>F4–F7 · F19"]
+        modCatalog["catalog<br/>F3 · F8–F10"]
+        modBookings <-->|"in-process"| modCatalog
+    end
+
+    modTransfers["transfers<br/>F12–F17"]
+    modPayments["payments<br/>F6 · fase 2"]
+    modTelemetry["telemetry<br/>F14–F16 · fase 2"]
+
+    apiGw -->|"HTTP /bookings · /catalog"| coreBox
+    apiGw -->|"HTTP /transfers"| modTransfers
+    apiGw -.->|"HTTP · fase 2"| modPayments
+    apiGw -.->|"HTTP · fase 2"| modTelemetry
+
+    modBookings -->|"schema core"| bd1[("PostgreSQL · BD1")]
+    modCatalog -.->|"schema core"| bd1
+    modTransfers -->|"schema transfers"| bd1
+
+    modBookings -.->|"bookings.created"| rabbit[("RabbitMQ")]
+    rabbit -.-> modTransfers
+
+    modPayments -.-> bd2[("BD2 · fase 2")]
+    modTelemetry -.-> mongo[("MongoDB · fase 2")]
+```
+
+### Leyenda
+
+| Símbolo | Significado |
+| -------- | ----------- |
+| Flecha **continua** | Comunicación síncrona implementada (HTTP o persistencia propia) |
+| Flecha **punteada** | Planificado, evento asíncrono o acceso acotado al mismo motor |
+| **core** | Servicio desplegable que agrupa los módulos `bookings` y `catalog` (ADR 002) |
+| **BD1** | Una instancia PostgreSQL; esquemas separados `core` y `transfers` (propiedad por servicio) |
+| **RabbitMQ** | Solo eventos cross-container (`bookings.created`); operador y rechazos quedan en bus local de `core` |
+
+### Diferencias respecto al diagrama viejo
+
+| Antes | Ahora |
+| ----- | ----- |
+| `bookings` y `catalog` como cajas independientes desplegables | Agrupados en **core** (misma JVM/proceso); la API sigue exponiendo `/bookings` y `/catalog` |
+| Sin broker | **RabbitMQ** entre `core` y `transfers` para `bookings.created` |
+| BD1 genérica | **PostgreSQL** con schemas `core` / `transfers` |
+| `payments` / `telemetry` en el mismo plano | Siguen en el diagrama; marcados como **fase 2** (aún no desplegados) |
+| Capa de auth + BD Usuarios | Previstos en **API**; no implementados aún (línea punteada) |
+
+---
+
 ## 1. Vista de servicios y módulos internos
 
 El repo es un monorepo. Cada servicio desplegable corre en **su propio contenedor/proceso** y sirve

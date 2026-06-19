@@ -1708,9 +1708,189 @@
               ]
             }
           ]
+        },
+        {
+          "name": "Vehículos (F10)",
+          "item": [
+            {
+              "name": "POST crear vehículo",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "pm.test('returns generated id', () => pm.expect(body.id).to.be.a('string').and.not.empty);",
+                      "pm.collectionVariables.set('vehicleId', body.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"licensePlate\": \"SAB1234\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-device-001\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/catalog/vehicles",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "vehicles"
+                  ]
+                },
+                "description": "F10: alta de vehículo. Guarda el id en `vehicleId`."
+              },
+              "response": []
+            },
+            {
+              "name": "GET listar vehículos",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('devuelve un array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/catalog/vehicles",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "vehicles"
+                  ]
+                },
+                "description": "F10: lista todos los vehículos registrados."
+              },
+              "response": []
+            },
+            {
+              "name": "GET obtener vehículo",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/catalog/vehicles/{{vehicleId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "vehicles",
+                    "{{vehicleId}}"
+                  ]
+                },
+                "description": "F10: detalle de un vehículo por id."
+              },
+              "response": []
+            },
+            {
+              "name": "PUT actualizar vehículo",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"licensePlate\": \"SAB1234\",\n  \"type\": \"van\",\n  \"capacity\": 1500,\n  \"available\": false,\n  \"gpsDeviceId\": \"gps-device-001\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"true\"\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/catalog/vehicles/{{vehicleId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "vehicles",
+                    "{{vehicleId}}"
+                  ]
+                },
+                "description": "F10: actualiza un vehículo existente."
+              },
+              "response": []
+            },
+            {
+              "name": "DELETE vehículo",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 204', () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/catalog/vehicles/{{vehicleId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "vehicles",
+                    "{{vehicleId}}"
+                  ]
+                },
+                "description": "F10: elimina un vehículo."
+              },
+              "response": []
+            }
+          ]
         }
       ],
-      "description": "Módulo catalog. Datos maestros de la empresa (preregistro de bienes, F3) y futuros endpoints del catálogo."
+      "description": "Módulo catalog. Datos maestros de la empresa (preregistro de bienes F3, categorías F8, vehículos F10)."
     },
     {
       "name": "Bookings",
@@ -2596,7 +2776,14 @@
                 "type": "text/javascript",
                 "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
-                      "pm.test('devuelve un array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                      "const body = pm.response.json();",
+                      "pm.test('devuelve pagina con items y nextCursor', () => {",
+                      "  pm.expect(body).to.have.property('items').that.is.an('array');",
+                      "  pm.expect(body).to.have.property('nextCursor');",
+                      "});",
+                      "if (body.nextCursor) {",
+                      "  pm.collectionVariables.set('bookingListCursor', body.nextCursor);",
+                      "}"
                 ]
               }
             }
@@ -2605,7 +2792,7 @@
             "method": "GET",
             "header": [],
             "url": {
-                  "raw": "{{baseUrl}}/bookings?customerId=cust-1&status=READY_FOR_PAYMENT&dateFrom=2026-01-01T00:00:00.000Z&dateTo=2026-12-31T23:59:59.000Z&createdFrom=2026-01-01T00:00:00.000Z&createdTo=2026-12-31T23:59:59.000Z",
+                  "raw": "{{baseUrl}}/bookings?customerId={{customerId}}&limit=50&status=READY_FOR_PAYMENT&dateFrom=2026-01-01T00:00:00.000Z&dateTo=2026-12-31T23:59:59.000Z&createdFrom=2026-01-01T00:00:00.000Z&createdTo=2026-12-31T23:59:59.000Z",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -2615,13 +2802,24 @@
                   "query": [
                     {
                       "key": "customerId",
-                      "value": "cust-1",
+                      "value": "{{customerId}}",
                       "description": "Requerido: solo devuelve las reservas de ese cliente."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Opcional. Tamaño de página (1–100). Default: 50."
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "Opcional. Token opaco de la página anterior (campo nextCursor). Omitir en la primera página.",
+                      "disabled": true
                     },
                     {
                       "key": "status",
                       "value": "READY_FOR_PAYMENT",
-                      "description": "Opcional. Uno de PENDING_CLASSIFICATION | REQUIRES_MANUAL_CLASSIFICATION | READY_FOR_PAYMENT."
+                      "description": "Opcional. Uno de PENDING_CLASSIFICATION | REQUIRES_MANUAL_CLASSIFICATION | READY_FOR_PAYMENT | REJECTED."
                     },
                     {
                       "key": "dateFrom",
@@ -2645,7 +2843,61 @@
                     }
                   ]
                 },
-                "description": "F7: consulta las reservas de un cliente. customerId es requerido; status y los dos rangos de fechas (traslado y creación) son opcionales y combinables."
+                "description": "F7: primera página del listado paginado de un cliente.\n\n**Respuesta (200):**\n```json\n{\n  \"items\": [ { \"id\", \"customerId\", \"status\", \"goods\", ... } ],\n  \"nextCursor\": \"eyJ...\" | null\n}\n```\n\n- `items`: hasta `limit` reservas, ordenadas por `createdAt` desc (desempate por `id`).\n- `nextCursor`: si no es `null`, hay más resultados; pasarlo en `cursor` para la siguiente página.\n\nEl cursor es opaco (base64url de `createdAt|id`); no hace falta decodificarlo en el cliente."
+              },
+              "response": []
+            },
+            {
+              "name": "GET /bookings página siguiente (F7, cursor)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('devuelve pagina con items y nextCursor', () => {",
+                      "  pm.expect(body).to.have.property('items').that.is.an('array');",
+                      "  pm.expect(body).to.have.property('nextCursor');",
+                      "});",
+                      "if (body.nextCursor) {",
+                      "  pm.collectionVariables.set('bookingListCursor', body.nextCursor);",
+                      "}"
+                ]
+              }
+            }
+              ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+                  "raw": "{{baseUrl}}/bookings?customerId={{customerId}}&limit=50&cursor={{bookingListCursor}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                    "bookings"
+                  ],
+                  "query": [
+                    {
+                      "key": "customerId",
+                      "value": "{{customerId}}",
+                      "description": "Requerido: mismo cliente que en la página anterior."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Mismo límite que en la primera página."
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "{{bookingListCursor}}",
+                      "description": "Valor de nextCursor devuelto por la página anterior. La colección lo guarda automáticamente al ejecutar GET /bookings consultar."
+                    }
+                  ]
+                },
+                "description": "F7: página siguiente del listado. Ejecutar después de **GET /bookings consultar** (o de otra página) cuando `nextCursor` no sea null.\n\nMantener los mismos filtros (`status`, rangos de fecha) que en la primera consulta si los usaste."
               },
               "response": []
             },
@@ -2756,6 +3008,14 @@
     {
       "key": "bookingId",
       "value": "reemplazar-con-id-de-reserva"
+    },
+    {
+      "key": "bookingListCursor",
+      "value": ""
+    },
+    {
+      "key": "vehicleId",
+      "value": "reemplazar-con-id-de-vehiculo"
     }
   ]
 }

@@ -65,9 +65,10 @@ describe.skipIf(!databaseUrl)('PostgresBookingRepository', () => {
         const result = await repository.query({
             customerId,
             status: BookingStatus.PendingClassification,
+            limit: 50,
         });
 
-        expect(result.map((booking) => booking.id)).toEqual([`integration-pending-${suffix}`]);
+        expect(result.items.map((booking) => booking.id)).toEqual([`integration-pending-${suffix}`]);
     });
 
     it('reports whether a category is used by a booking good', async () => {

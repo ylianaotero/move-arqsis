@@ -331,8 +331,9 @@ describe('createCoreApp', () => {
         const body = await response.json();
 
         expect(response.status).toBe(200);
-        expect(body).toHaveLength(1);
-        expect(body[0]).toMatchObject({
+        expect(body.items).toHaveLength(1);
+        expect(body.nextCursor).toBeNull();
+        expect(body.items[0]).toMatchObject({
             id: mine.id,
             customerId: 'cust-7',
             status: 'READY_FOR_PAYMENT',

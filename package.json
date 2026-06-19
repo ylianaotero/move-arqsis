@@ -15,6 +15,7 @@
     "migrate:build": "tsc -p deployment/tsconfig.json",
     "migrate": "node deployment/dist/migrate.js",
     "generate:categories-seed": "npm run build -w @move/shared && node deployment/scripts/generate-categories-seed.mjs",
+    "seed:volume": "node deployment/scripts/seed-volume.mjs",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present",
     "test:integration": "npm run migrate:build && node deployment/scripts/run-integration-tests.mjs",

@@ -2,7 +2,7 @@ import {
     BookingStatus,
     BookingValidationError,
     type Booking,
-    type BookingQueryFilter,
+    type QueryBookings,
     type CompanyBookingGoodInput,
 } from '@move/bookings';
 import { Router, type Request, type Response } from 'express';
@@ -34,10 +34,11 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
         .route('/')
         .get(
             asyncHandler(async (req: Request, res: Response) => {
-                const bookingsForCustomer = await bookings.queryBookings.list(parseBookingQuery(req.query));
-                res.status(200).json(
-                    bookingsForCustomer.map((booking) => serializeBooking(booking, resolveCategoryName))
-                );
+                const page = await bookings.queryBookings.list(parseBookingQuery(req.query));
+                res.status(200).json({
+                    items: page.items.map((booking) => serializeBooking(booking, resolveCategoryName)),
+                    nextCursor: page.nextCursor,
+                });
             })
         )
         .post(
@@ -77,7 +78,7 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
     return router;
 }
 
-function parseBookingQuery(query: Request['query']): BookingQueryFilter {
+function parseBookingQuery(query: Request['query']): Parameters<QueryBookings['list']>[0] {
     return {
         customerId: requireQueryString(query.customerId, 'customerId'),
         status: parseOptionalStatus(query.status),
@@ -85,6 +86,8 @@ function parseBookingQuery(query: Request['query']): BookingQueryFilter {
         dateTo: parseOptionalQueryDate(query.dateTo, 'dateTo'),
         createdFrom: parseOptionalQueryDate(query.createdFrom, 'createdFrom'),
         createdTo: parseOptionalQueryDate(query.createdTo, 'createdTo'),
+        limit: parseOptionalQueryLimit(query.limit),
+        cursor: parseOptionalQueryCursor(query.cursor),
     };
 }
 
@@ -198,6 +201,26 @@ function parseOptionalQueryDate(value: unknown, fieldName: string): Date | undef
         throw new BookingValidationError([`${fieldName} must be an ISO date string.`]);
     }
     return new Date(value);
+}
+
+function parseOptionalQueryLimit(value: unknown): number | undefined {
+    if (value === undefined) {
+        return undefined;
+    }
+    if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+        throw new BookingValidationError(['limit must be a positive integer.']);
+    }
+    return Number.parseInt(value, 10);
+}
+
+function parseOptionalQueryCursor(value: unknown): string | undefined {
+    if (value === undefined) {
+        return undefined;
+    }
+    if (typeof value !== 'string' || !value.trim()) {
+        throw new BookingValidationError(['cursor must be a non-empty string when provided.']);
+    }
+    return value.trim();
 }
 
 function requireQueryString(value: unknown, fieldName: string): string {

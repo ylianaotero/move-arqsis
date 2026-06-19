@@ -3,6 +3,7 @@ export {
     type PreRegisteredGood,
 } from './domain/CompanyPreRegistration';
 export { CatalogValidationError, CatalogNotFoundError, CatalogConflictError } from './domain/errors';
+export type { Vehicle } from './domain/Vehicle';
 
 export type { CompanyPreRegistrationRepository } from './application/contracts/CompanyPreRegistrationRepository';
 export type { CategoryRepository } from './application/contracts/CategoryRepository';

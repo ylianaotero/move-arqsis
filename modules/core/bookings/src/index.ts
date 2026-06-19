@@ -14,7 +14,7 @@ export {
 
 export type { GoodsClassifier, GoodsClassification } from './application/ports/GoodsClassifier';
 export type { OperatorNotifier } from './application/ports/OperatorNotifier';
-export type { BookingQueryFilter, BookingRepository } from './application/ports/BookingRepository';
+export type { BookingQueryFilter, BookingQueryPage, BookingRepository } from './application/ports/BookingRepository';
 export type {
     PreRegisteredGoodsProvider,
     PreRegisteredCompanyGood,
@@ -35,7 +35,11 @@ export type {
     PreRegisteredCompanyBookingGoodInput,
     TypedCompanyBookingGoodInput,
 } from './application/CreateCompanyBooking';
-export { QueryBookings } from './application/QueryBookings';
+export {
+    DEFAULT_BOOKING_QUERY_LIMIT,
+    MAX_BOOKING_QUERY_LIMIT,
+    QueryBookings,
+} from './application/QueryBookings';
 export type { QueryBookingsDeps } from './application/QueryBookings';
 
 export { ClassifyBookingByOperator } from './application/ClassifyBookingByOperator';

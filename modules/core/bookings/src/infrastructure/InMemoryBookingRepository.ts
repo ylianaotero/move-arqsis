@@ -1,4 +1,10 @@
-import type { BookingQueryFilter, BookingRepository } from '../application/ports/BookingRepository';
+import type { BookingQueryFilter, BookingQueryPage, BookingRepository } from '../application/ports/BookingRepository';
+import {
+    compareBookingsByCreatedAtDesc,
+    decodeBookingCursor,
+    isBeforeBookingCursor,
+    paginateBookings,
+} from '../application/bookingCursor';
 import type { Booking } from '../domain/Booking';
 
 // In-memory implementation of the booking repository, for tests and initial development.
@@ -13,13 +19,16 @@ export class InMemoryBookingRepository implements BookingRepository {
         return this.bookings.get(id) ?? null;
     }
 
-    async query(filter: BookingQueryFilter): Promise<Booking[]> {
+    async query(filter: BookingQueryFilter): Promise<BookingQueryPage> {
+        const cursor = filter.cursor === undefined ? undefined : decodeBookingCursor(filter.cursor);
         const bookings = Array.from(this.bookings.values());
 
-        const bookingsFiltered = bookings.filter((booking) => this.matchesFilter(booking, filter));
-        const bookingsSorted = bookingsFiltered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+        const bookingsFiltered = bookings
+            .filter((booking) => this.matchesFilter(booking, filter))
+            .filter((booking) => cursor === undefined || isBeforeBookingCursor(booking, cursor))
+            .sort(compareBookingsByCreatedAtDesc);
 
-        return bookingsSorted;
+        return paginateBookings(bookingsFiltered.slice(0, filter.limit + 1), filter.limit);
     }
 
     async hasBookingUsingCategory(categoryId: string): Promise<boolean> {

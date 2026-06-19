@@ -1,5 +1,6 @@
 import { CatalogValidationError, type PreRegisteredGood } from '@move/catalog';
-import type { CategoryRule, MoveCategory, Vehicle } from '@move/shared/domain';
+import type { CategoryRule, MoveCategory } from '@move/shared/domain';
+import type { Vehicle } from '@move/catalog';
 import { Router, type Request, type Response } from 'express';
 
 import type { CatalogModule } from '../../bootstrap/catalogModule';
