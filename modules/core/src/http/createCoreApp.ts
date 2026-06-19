@@ -2,6 +2,7 @@ import express, { type Express, type Request, type Response } from 'express';
 
 import type { BookingsModule } from '../bootstrap/bookingsModule';
 import type { CatalogModule } from '../bootstrap/catalogModule';
+import type { AssignedResourcesProjection } from '../bootstrap/assignedResourcesProjection';
 import type { InMemoryOperatorInbox } from '@move/bookings';
 import { errorHandler } from './middleware/errorHandler';
 import { createRouter } from './router';
@@ -12,6 +13,7 @@ export interface CoreAppDeps {
     bookings: BookingsModule;
     catalog: CatalogModule;
     operatorInbox?: InMemoryOperatorInbox;
+    assignedResourcesProjection: AssignedResourcesProjection;
 }
 
 export function createCoreApp(deps: CoreAppDeps): Express {

@@ -1,12 +1,20 @@
+import type { EventPublisher, EventSubscriber } from '@move/shared/application';
+import { BOOKING_CREATED, type BookingCreatedPayload } from '@move/shared/domain';
+import {
+    createPgPool,
+    RabbitMqEventPublisher,
+    resolveRabbitMqUrl,
+    SystemClock,
+    UuidGenerator,
+} from '@move/shared/infrastructure';
+
+import { AssignVehicleAndDriver } from '../application/AssignVehicleAndDriver';
 import { ManageVehicles } from '../application/ManageVehicles';
-import type { VehicleRepository } from '../application/ports/VehicleRepository';
 import { QueryTransfers } from '../application/QueryTransfers';
 import { RegisterTransferForBooking } from '../application/RegisterTransferForBooking';
-import type { EventSubscriber } from '@move/shared/application';
-import { BOOKING_CREATED, type BookingCreatedPayload } from '@move/shared/domain';
-import { createPgPool, SystemClock, UuidGenerator } from '@move/shared/infrastructure';
-
+import { StartTransfer } from '../application/StartTransfer';
 import type { TransferRepository } from '../application/ports/TransferRepository';
+import type { VehicleRepository } from '../application/ports/VehicleRepository';
 import { InMemoryTransferRepository } from '../infrastructure/InMemoryTransferRepository';
 import { InMemoryVehicleRepository } from '../infrastructure/InMemoryVehicleRepository';
 import { PostgresTransferRepository } from '../infrastructure/PostgresTransferRepository';
@@ -15,12 +23,16 @@ import { PostgresVehicleRepository } from '../infrastructure/PostgresVehicleRepo
 export interface TransfersModule {
     queryTransfers: QueryTransfers;
     registerTransferForBooking: RegisterTransferForBooking;
+    assignVehicleAndDriver: AssignVehicleAndDriver;
+    startTransfer: StartTransfer;
     manageVehicles: ManageVehicles;
     vehicleRepository: VehicleRepository;
+    transferRepository: TransferRepository;
 }
 
 export interface CreateTransfersModuleOptions {
     eventSubscriber?: EventSubscriber;
+    eventPublisher?: EventPublisher;
     /** When set (or via `DATABASE_URL` env), wires the Postgres transfer repository. */
     databaseUrl?: string;
     transferRepository?: TransferRepository;
@@ -38,6 +50,11 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
 
+    const rabbitMqUrl = resolveRabbitMqUrl();
+    const crossContainerEventPublisher =
+        options.eventPublisher ??
+        (rabbitMqUrl ? new RabbitMqEventPublisher(rabbitMqUrl) : { publish: async () => {} });
+
     const registerTransferForBooking = new RegisterTransferForBooking({
         repository,
         idGenerator,
@@ -49,12 +66,30 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
         idGenerator,
         vehicleRepository,
     });
+    const assignVehicleAndDriver = new AssignVehicleAndDriver({
+        transferRepository: repository,
+        vehicleRepository,
+        eventPublisher: crossContainerEventPublisher,
+        clock,
+    });
+    const startTransfer = new StartTransfer({
+        transferRepository: repository,
+        clock,
+    });
 
     options.eventSubscriber?.subscribe<BookingCreatedPayload>(BOOKING_CREATED, async (event) => {
         await registerTransferForBooking.fromBooking(event.payload);
     });
 
-    return { queryTransfers, registerTransferForBooking, manageVehicles, vehicleRepository };
+    return {
+        queryTransfers,
+        registerTransferForBooking,
+        assignVehicleAndDriver,
+        startTransfer,
+        manageVehicles,
+        vehicleRepository,
+        transferRepository: repository,
+    };
 }
 
 function createTransferRepository(options: CreateTransfersModuleOptions): TransferRepository {

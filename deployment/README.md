@@ -109,16 +109,6 @@ En la UI de Rabbit (`15672`) podés inspeccionar el exchange `move.domain.events
 
 **HTTP síncrono:** el gateway `api` reenvía requests del cliente a `core` o `transfers`.
 
-**Eventos asíncronos (cross-container):** solo `bookings.created` cruza RabbitMQ cuando `RABBITMQ_URL` está definida:
-
-| Elemento | Valor |
-| -------- | ----- |
-| Exchange | `move.domain.events` (topic, durable) |
-| Routing key | `bookings.created` (= topic del evento) |
-| Cola consumidor | `move.transfers` (servicio `transfers`) |
-
-`core` publica con `RabbitMqEventPublisher`; `transfers` consume con `RabbitMqEventSubscriber` y ejecuta `RegisterTransferForBooking` (idempotente por `bookingId`).
-
 **Eventos locales (solo in-process en `core`):** `bookings.requires_classification` (operador F19) y `bookings.rejected` (correo al cliente) usan `InMemoryEventBus` y **no** salen por Rabbit — así un fallo del broker no bloquea F4.1 ni F19 (R7).
 
 Las reservas en `REQUIRES_MANUAL_CLASSIFICATION` **no** emiten `bookings.created` hasta que el operador clasifique (F19).

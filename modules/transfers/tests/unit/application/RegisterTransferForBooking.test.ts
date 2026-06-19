@@ -11,7 +11,7 @@ function buildUseCase() {
     const useCase = new RegisterTransferForBooking({
         repository,
         idGenerator: { next: () => `transfer-${++counter}` },
-        clock: { now: () => new Date('2026-01-01T00:00:00.000Z') },
+        clock: { now: () => new Date('2026-01-01T00:00:00Z') },
     });
     return { repository, useCase };
 }
@@ -21,10 +21,14 @@ const payload: BookingCreatedPayload = {
     customerId: 'customer-1',
     companyId: null,
     categoryIds: ['1'],
+    date: '2026-06-15T14:00:00.000Z',
+    origin: 'Centro',
+    destination: 'Pocitos',
+    goods: [{ description: 'monitor', size: 50, categoryId: '1' }],
 };
 
 describe('RegisterTransferForBooking', () => {
-    it('opens a requested transfer for the booking', async () => {
+    it('opens a requested transfer for the booking with snapshot', async () => {
         const { repository, useCase } = buildUseCase();
 
         const transfer = await useCase.fromBooking(payload);
@@ -32,6 +36,9 @@ describe('RegisterTransferForBooking', () => {
         expect(transfer.bookingId).toBe('booking-1');
         expect(transfer.customerId).toBe('customer-1');
         expect(transfer.status).toBe(TransferStatus.Requested);
+        expect(transfer.scheduledAt.toISOString()).toBe(payload.date);
+        expect(transfer.origin).toBe('Centro');
+        expect(transfer.goods).toEqual(payload.goods);
         expect(await repository.list()).toHaveLength(1);
     });
 

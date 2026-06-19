@@ -5,6 +5,7 @@ import type { MoveCategory } from '@move/shared/domain';
 
 import { InMemoryBookingRepository } from '@move/bookings';
 
+import { AssignedResourcesProjection } from '../../src/bootstrap/assignedResourcesProjection';
 import { createCoreApp } from '../../src/http/createCoreApp';
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
 import { createCatalogModule } from '../../src/bootstrap/catalogModule';
@@ -38,7 +39,13 @@ beforeEach(async () => {
             catalogModule.companyPreRegistrationRepository
         ),
     });
-    server = createServer(createCoreApp({ bookings: bookingsModule, catalog: catalogModule }));
+    server = createServer(
+        createCoreApp({
+            bookings: bookingsModule,
+            catalog: catalogModule,
+            assignedResourcesProjection: new AssignedResourcesProjection(),
+        })
+    );
     await new Promise<void>((resolve) => {
         server.listen(0, '127.0.0.1', resolve);
     });

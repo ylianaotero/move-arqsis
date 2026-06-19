@@ -11,6 +11,16 @@ export function toBookingCreatedPayload(booking: Booking): BookingCreatedPayload
         categoryIds: booking.goods
             .map((good) => good.categoryId)
             .filter((categoryId): categoryId is string => categoryId !== null),
+        date: booking.date.toISOString(),
+        origin: booking.origin,
+        destination: booking.destination,
+        goods: booking.goods
+            .filter((good): good is typeof good & { categoryId: string } => good.categoryId !== null)
+            .map((good) => ({
+                description: good.description,
+                size: good.size,
+                categoryId: good.categoryId,
+            })),
     };
 }
 

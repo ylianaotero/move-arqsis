@@ -3,7 +3,7 @@
 Vista general de la arquitectura actual del sistema. Los diagramas están en
 [Mermaid](https://mermaid.js.org/) (se renderizan en GitHub y en el preview de Markdown de VS Code).
 
-Decisiones de fondo en [`docs/adrs/`](../adrs).
+Decisiones de fondo en `[docs/adrs/](../adrs)`.
 
 ---
 
@@ -51,6 +51,8 @@ graph TD
     TRANSFERS --> SH
 ```
 
+
+
 ---
 
 ## 1b. Eventos entre servicios (`bookings.created`)
@@ -70,8 +72,14 @@ sequenceDiagram
     Core->>Rabbit: publish bookings.created
     Rabbit->>Transfers: move.transfers queue
     Transfers->>Transfers: RegisterTransferForBooking
-    Client->>Transfers: GET /transfers
+    Client->>Transfers: PATCH /transfers/:id (F12)
+    Transfers->>Rabbit: publish transfers.assigned
+    Rabbit->>Core: move.core queue
+    Client->>Transfers: PATCH /transfers/:id (F13)
+    Client->>Core: GET /bookings/:id
 ```
+
+
 
 Eventos **locales** (no salen del proceso `core`): `bookings.requires_classification` → inbox
 operador; `bookings.rejected` → notificación al cliente.
@@ -127,6 +135,8 @@ graph LR
     A3 -.publica en.-> A6
 ```
 
+
+
 > `PreRegisteredGoodsProvider` es la frontera entre módulos: `bookings` lee los bienes
 > preregistrados de `catalog` **a través de un puerto**, sin depender directamente de `catalog`.
 > El adaptador concreto vive en `modules/core/src/bootstrap/preRegisteredGoodsProvider.ts`.
@@ -170,6 +180,8 @@ graph TD
     end
 ```
 
+
+
 El `catalogModule` se crea primero; su `companyPreRegistrationRepository` alimenta al `PreRegisteredGoodsProvider`
 que recibe `bookingsModule`, de modo que ambos módulos comparten la misma fuente de bienes
 preregistrados. Para el guard de F8, `core` crea un repositorio de reservas compartido y arma un
@@ -188,11 +200,11 @@ intercambiable (`keyword` | `semantic` | `llm`), elegida **por caso de uso** por
 latencia/precisión difiere (R1/R10):
 
 - **Reserva de cliente particular (F4.1)** → `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY`
-  (default `semantic`): clasifica por descripción con presupuesto holgado (R1: 5–10 s), prioriza
-  precisión.
+(default `semantic`): clasifica por descripción con presupuesto holgado (R1: 5–10 s), prioriza
+precisión.
 - **Reserva de cliente empresa (F4.2)** → `MOVE_COMPANY_CLASSIFICATION_STRATEGY`
-  (default `keyword`): normalmente la categoría viene del preregistro; cuando clasifica texto el
-  presupuesto es estricto (R1: < 600 ms / 700–1000 ms), prioriza latencia.
+(default `keyword`): normalmente la categoría viene del preregistro; cuando clasifica texto el
+presupuesto es estricto (R1: < 600 ms / 700–1000 ms), prioriza latencia.
 
 `createBookingsModule` construye un clasificador por caso de uso (reutilizando el mismo si ambas
 estrategias coinciden) e inyecta el correspondiente en `CreateIndividualBooking` y
@@ -210,6 +222,8 @@ graph LR
     S --> SEM["SemanticSearchStrategy<br/>(embeddings · Transformers)"]
     S --> LLM["LocalLlmClassificationStrategy<br/>(Ollama)"]
 ```
+
+
 
 La estrategia `keyword` es la opción por defecto; `semantic` y `llm` quedan disponibles para
 experimentar sin tocar el núcleo (R10).
@@ -243,6 +257,8 @@ sequenceDiagram
     UC-->>C: 201 Booking
 ```
 
+
+
 La reserva de empresa (**F4.2**) sigue el mismo flujo, con un paso previo: los bienes con
 `goodId` se resuelven desde el catálogo (ya traen categoría y **saltan** la clasificación);
 los bienes "tipeados" (solo descripción) pasan por el mismo pipeline. Si alguno no se puede
@@ -256,38 +272,45 @@ El enunciado define varias reglas para F8 que viven en los casos de uso de `cata
 (`ManageCategories` / `ManageCategoryRules`), no en la capa HTTP:
 
 - Las categorías del CSV (`source: 'csv'`) son **read-only**: no se pueden editar ni eliminar.
-  El administrador puede crear nuevas categorías (`source: 'admin'`) en cualquier momento.
+El administrador puede crear nuevas categorías (`source: 'admin'`) en cualquier momento.
 - Se pueden definir reglas para **un máximo de 5 categorías** a la vez
-  (`MAX_CATEGORIES_WITH_RULES`). Llegado el límite, se puede seguir **editando** las 5 reglas
-  existentes, pero no crear una sexta (devuelve `400`).
+(`MAX_CATEGORIES_WITH_RULES`). Llegado el límite, se puede seguir **editando** las 5 reglas
+existentes, pero no crear una sexta (devuelve `400`).
 - Las reglas son **editables en runtime** sin tocar código (es el objetivo de F8).
 - **No se permite eliminar** una categoría ni su regla si la categoría ya fue usada en una
-  reserva (devuelve `409`). La verificación la hace `catalog` consultando directamente a `bookings`
-  (`hasBookingUsingCategory`) mediante un `RuleUsageChecker` que le cablea `core`, sin proyección
-  duplicada (ver [ADR 002](../adrs/002-service-based-architecture.md)).
+reserva (devuelve `409`). La verificación la hace `catalog` consultando directamente a `bookings`
+(`hasBookingUsingCategory`) mediante un `RuleUsageChecker` que le cablea `core`, sin proyección
+duplicada (ver [ADR 002](../adrs/002-service-based-architecture.md)).
 
 ---
 
 ## 7. Endpoints expuestos hoy
 
-| Método | Ruta | Descripción | Requisito |
-|--------|------|-------------|-----------|
-| GET | `/health` | Healthcheck | — |
-| GET | `/catalog/categories` | Lista categorías MOVE (`id`, `nameEs`, `nameEn`, `description`, `source`). Con `?includeRules=true` incluye `rule` | F8 |
-| POST | `/catalog/categories` | Crea una categoría cargada por administrador (`source: admin`) | F8 |
-| GET | `/catalog/categories/:categoryId` | Obtiene una categoría. Con `?includeRules=true` incluye `rule` | F8 |
-| PUT | `/catalog/categories/:categoryId` | Actualiza una categoría admin (las CSV son read-only) | F8 |
-| DELETE | `/catalog/categories/:categoryId` | Elimina una categoría admin; se rechaza si ya fue usada en reservas | F8 |
-| GET | `/catalog/categories/:categoryId/rules` | Obtiene la regla asociada a una categoría | F8 |
-| PUT | `/catalog/categories/:categoryId/rules` | Crea o actualiza la regla asociada a una categoría | F8 |
-| DELETE | `/catalog/categories/:categoryId/rules` | Elimina la regla; se rechaza si la categoría ya fue usada en reservas | F8 |
-| GET | `/catalog/companies/:companyId/goods` | Lista bienes preregistrados | F3 |
-| POST | `/catalog/companies/:companyId/goods` | Preregistra un bien | F3 |
-| GET | `/catalog/companies/:companyId/goods/:goodId` | Detalle de un bien | F3 |
-| PUT | `/catalog/companies/:companyId/goods/:goodId` | Actualiza un bien | F3 |
-| DELETE | `/catalog/companies/:companyId/goods/:goodId` | Elimina un bien | F3 |
-| POST | `/bookings` | Crea una reserva. Si el body trae `companyId` → reserva de empresa (F4.2); si no → reserva individual (F4.1) | F4.1 / F4.2 |
-| GET | `/bookings` | Lista las reservas de un cliente. Filtros: `customerId` (requerido), `status`, rango de traslado `dateFrom`/`dateTo` y rango de creación `createdFrom`/`createdTo` | F7 |
-| GET | `/bookings/:bookingId` | Detalle completo de una reserva (incluye `cost`, `assignedResources`, `flight` como `null` hasta implementar F5/transfers) | F7 |
 
-Colección Postman lista para probar: [`docs/postman/MOVE API.postman_collection.json`](../postman).
+| Método   | Ruta                                          | Descripción                                                                                                                                                        | Requisito   |
+| -------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| GET      | `/health`                                     | Healthcheck                                                                                                                                                        | —           |
+| GET      | `/catalog/categories`                         | Lista categorías MOVE (`id`, `nameEs`, `nameEn`, `description`, `source`). Con `?includeRules=true` incluye `rule`                                                 | F8          |
+| POST     | `/catalog/categories`                         | Crea una categoría cargada por administrador (`source: admin`)                                                                                                     | F8          |
+| GET      | `/catalog/categories/:categoryId`             | Obtiene una categoría. Con `?includeRules=true` incluye `rule`                                                                                                     | F8          |
+| PUT      | `/catalog/categories/:categoryId`             | Actualiza una categoría admin (las CSV son read-only)                                                                                                              | F8          |
+| DELETE   | `/catalog/categories/:categoryId`             | Elimina una categoría admin; se rechaza si ya fue usada en reservas                                                                                                | F8          |
+| GET      | `/catalog/categories/:categoryId/rules`       | Obtiene la regla asociada a una categoría                                                                                                                          | F8          |
+| PUT      | `/catalog/categories/:categoryId/rules`       | Crea o actualiza la regla asociada a una categoría                                                                                                                 | F8          |
+| DELETE   | `/catalog/categories/:categoryId/rules`       | Elimina la regla; se rechaza si la categoría ya fue usada en reservas                                                                                              | F8          |
+| GET      | `/catalog/companies/:companyId/goods`         | Lista bienes preregistrados                                                                                                                                        | F3          |
+| POST     | `/catalog/companies/:companyId/goods`         | Preregistra un bien                                                                                                                                                | F3          |
+| GET      | `/catalog/companies/:companyId/goods/:goodId` | Detalle de un bien                                                                                                                                                 | F3          |
+| PUT      | `/catalog/companies/:companyId/goods/:goodId` | Actualiza un bien                                                                                                                                                  | F3          |
+| DELETE   | `/catalog/companies/:companyId/goods/:goodId` | Elimina un bien                                                                                                                                                    | F3          |
+| POST     | `/bookings`                                   | Crea una reserva. Si el body trae `companyId` → reserva de empresa (F4.2); si no → reserva individual (F4.1)                                                       | F4.1 / F4.2 |
+| GET      | `/bookings`                                   | Lista las reservas de un cliente. Filtros: `customerId` (requerido), `status`, rango de traslado `dateFrom`/`dateTo` y rango de creación `createdFrom`/`createdTo` | F7          |
+| GET      | `/bookings/:bookingId`                        | Detalle completo de una reserva (`assignedResources` se proyecta desde `transfers.assigned`)                                                                       | F7          |
+| GET      | `/transfers`                                  | Lista traslados                                                                                                                                                    | —           |
+| GET      | `/transfers/:transferId`                      | Detalle de un traslado                                                                                                                                             | F12 / F18   |
+| PATCH    | `/transfers/:transferId`                      | Asignar vehículo y conductor (`{ vehicleId, driverId }`) al traslado que cumple la reserva                                                                         | F12         |
+| PATCH    | `/transfers/:transferId`                      | Iniciar traslado (`{ status: "in_progress", driverId }`); valida que el conductor coincida con la asignación                                                       | F13         |
+| GET/POST | `/transfers/vehicles`                         | CRUD vehículos (F10)                                                                                                                                               | F10         |
+
+
+Colección Postman lista para probar: `[docs/postman/MOVE API.postman_collection.json](../postman)`.

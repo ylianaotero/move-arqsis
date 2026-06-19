@@ -9,6 +9,7 @@ import {
     type TransfersModule,
 } from '../bootstrap/transfersModule';
 import { errorHandler } from './middleware/errorHandler';
+import { createTransfersRouter } from './transfersRouter';
 import { createVehiclesRouter } from './vehiclesRouter';
 
 const MAX_BODY_SIZE = '1mb';
@@ -22,12 +23,8 @@ export function createTransfersApp(module: TransfersModule): Express {
         res.status(200).json({ status: 'ok', service: 'transfers' });
     });
 
-    app.get('/transfers', async (_req: Request, res: Response) => {
-        const transfers = await module.queryTransfers.list();
-        res.status(200).json({ transfers });
-    });
-
     app.use('/transfers/vehicles', createVehiclesRouter(module));
+    app.use('/transfers', createTransfersRouter(module));
 
     app.use((_req: Request, res: Response) => {
         res.status(404).json({ error: 'Not found' });

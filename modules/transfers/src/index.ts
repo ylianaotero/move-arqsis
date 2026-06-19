@@ -1,5 +1,5 @@
-export { TransferStatus } from './domain/Transfer';
-export type { Transfer } from './domain/Transfer';
+export { TransferStatus, totalGoodsLoad } from './domain/Transfer';
+export type { Transfer, TransferGoodSnapshot } from './domain/Transfer';
 export type { Vehicle } from './domain/Vehicle';
 export {
     TransfersValidationError,
@@ -11,6 +11,13 @@ export type { TransferRepository } from './application/ports/TransferRepository'
 export type { VehicleRepository } from './application/ports/VehicleRepository';
 export { RegisterTransferForBooking } from './application/RegisterTransferForBooking';
 export type { RegisterTransferForBookingDeps } from './application/RegisterTransferForBooking';
+export { AssignVehicleAndDriver } from './application/AssignVehicleAndDriver';
+export type {
+    AssignVehicleAndDriverDeps,
+    AssignVehicleAndDriverInput,
+} from './application/AssignVehicleAndDriver';
+export { StartTransfer } from './application/StartTransfer';
+export type { StartTransferDeps, StartTransferInput } from './application/StartTransfer';
 export { QueryTransfers } from './application/QueryTransfers';
 export type { QueryTransfersDeps } from './application/QueryTransfers';
 export { ManageVehicles } from './application/ManageVehicles';

@@ -3,10 +3,11 @@ import { createServer, type Server } from 'http';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTransfersApp } from '../../src/http/createTransfersServer';
-import { createTransfersModule } from '../../src/bootstrap/transfersModule';
+import { createTransfersModule, type TransfersModule } from '../../src/bootstrap/transfersModule';
 
 let server: Server;
 let baseUrl: string;
+let transfersModule: TransfersModule;
 
 function validVehicleBody(overrides: Record<string, unknown> = {}): object {
     return {
@@ -21,8 +22,8 @@ function validVehicleBody(overrides: Record<string, unknown> = {}): object {
 }
 
 beforeEach(async () => {
-    const module = createTransfersModule();
-    server = createServer(createTransfersApp(module));
+    transfersModule = createTransfersModule();
+    server = createServer(createTransfersApp(transfersModule));
     await new Promise<void>((resolve) => {
         server.listen(0, '127.0.0.1', resolve);
     });
@@ -167,5 +168,226 @@ describe('createTransfersApp vehicles (F10)', () => {
 
         expect(response.status).toBe(405);
         expect(response.headers.get('allow')).toBe('GET, POST');
+    });
+});
+
+describe('createTransfersApp assignment (F12)', () => {
+    async function seedTransfer(
+        bookingId: string,
+        goods: Array<{ description: string; size?: number; categoryId: string }> = [
+            { description: 'monitor', size: 50, categoryId: '56' },
+        ]
+    ) {
+        return transfersModule.registerTransferForBooking.fromBooking({
+            bookingId,
+            customerId: 'customer-1',
+            companyId: null,
+            categoryIds: ['56'],
+            date: '2026-06-15T14:00:00.000Z',
+            origin: 'Centro',
+            destination: 'Pocitos',
+            goods,
+        });
+    }
+
+    it('gets a transfer by id', async () => {
+        const transfer = await seedTransfer('booking-get-1');
+
+        const response = await fetch(`${baseUrl}/transfers/${transfer.id}`);
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body).toMatchObject({
+            id: transfer.id,
+            bookingId: 'booking-get-1',
+            status: 'requested',
+        });
+    });
+
+    it('assigns vehicle and driver via PATCH /transfers/:transferId', async () => {
+        const transfer = await seedTransfer('booking-f12-1');
+        const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(validVehicleBody({ capacity: 500 })),
+        });
+        const vehicle = await vehicleResponse.json();
+
+        const assignResponse = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vehicleId: vehicle.id, driverId: 'driver-laura' }),
+        });
+        const assigned = await assignResponse.json();
+
+        expect(assignResponse.status).toBe(200);
+        expect(assigned).toMatchObject({
+            id: transfer.id,
+            bookingId: 'booking-f12-1',
+            status: 'assigned',
+            vehicleId: vehicle.id,
+            driverId: 'driver-laura',
+        });
+    });
+
+    it('returns 409 when the vehicle is already assigned at the same time', async () => {
+        const transferA = await seedTransfer('booking-a', [
+            { description: 'box', size: 10, categoryId: '56' },
+        ]);
+        const transferB = await seedTransfer('booking-b', [
+            { description: 'box', size: 10, categoryId: '56' },
+        ]);
+
+        const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(validVehicleBody({ capacity: 500 })),
+        });
+        const vehicle = await vehicleResponse.json();
+
+        const firstAssign = await fetch(`${baseUrl}/transfers/${transferA.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vehicleId: vehicle.id, driverId: 'driver-1' }),
+        });
+        expect(firstAssign.status).toBe(200);
+
+        const conflict = await fetch(`${baseUrl}/transfers/${transferB.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vehicleId: vehicle.id, driverId: 'driver-2' }),
+        });
+
+        expect(conflict.status).toBe(409);
+    });
+
+    it('returns 400 when vehicle capacity is insufficient', async () => {
+        const transfer = await seedTransfer('booking-capacity', [
+            { description: 'heavy', size: 500, categoryId: '56' },
+        ]);
+
+        const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(validVehicleBody({ capacity: 100 })),
+        });
+        const vehicle = await vehicleResponse.json();
+
+        const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vehicleId: vehicle.id, driverId: 'driver-1' }),
+        });
+
+        expect(response.status).toBe(400);
+    });
+
+    it('returns 404 when transfer does not exist', async () => {
+        const response = await fetch(`${baseUrl}/transfers/missing-transfer-id`);
+
+        expect(response.status).toBe(404);
+    });
+});
+
+describe('createTransfersApp start transfer (F13)', () => {
+    async function seedAndAssign(bookingId: string, driverId = 'driver-laura') {
+        const transfer = await transfersModule.registerTransferForBooking.fromBooking({
+            bookingId,
+            customerId: 'customer-1',
+            companyId: null,
+            categoryIds: ['56'],
+            date: '2026-06-15T14:00:00.000Z',
+            origin: 'Centro',
+            destination: 'Pocitos',
+            goods: [{ description: 'monitor', size: 50, categoryId: '56' }],
+        });
+
+        const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(validVehicleBody({ capacity: 500 })),
+        });
+        const vehicle = await vehicleResponse.json();
+
+        await fetch(`${baseUrl}/transfers/${transfer.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vehicleId: vehicle.id, driverId }),
+        });
+
+        return { transfer, vehicle, driverId };
+    }
+
+    it('starts an assigned transfer via PATCH with status in_progress', async () => {
+        const { transfer, driverId } = await seedAndAssign('booking-f13-1');
+
+        const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'in_progress', driverId }),
+        });
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body).toMatchObject({
+            id: transfer.id,
+            status: 'in_progress',
+            driverId,
+        });
+        expect(body.startedAt).toBeTruthy();
+    });
+
+    it('returns 409 when driver does not match assignment', async () => {
+        const { transfer } = await seedAndAssign('booking-f13-driver');
+
+        const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'in_progress', driverId: 'other-driver' }),
+        });
+
+        expect(response.status).toBe(409);
+    });
+
+    it('returns 409 when transfer is not assigned yet', async () => {
+        const transfer = await transfersModule.registerTransferForBooking.fromBooking({
+            bookingId: 'booking-f13-not-assigned',
+            customerId: 'customer-1',
+            companyId: null,
+            categoryIds: ['56'],
+            date: '2026-06-15T14:00:00.000Z',
+            origin: 'Centro',
+            destination: 'Pocitos',
+            goods: [{ description: 'box', size: 10, categoryId: '56' }],
+        });
+
+        const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'in_progress', driverId: 'driver-laura' }),
+        });
+
+        expect(response.status).toBe(409);
+    });
+
+    it('is idempotent when already in progress for the same driver', async () => {
+        const { transfer, driverId } = await seedAndAssign('booking-f13-idempotent');
+
+        const first = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'in_progress', driverId }),
+        });
+        const started = await first.json();
+
+        const second = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'in_progress', driverId }),
+        });
+        const again = await second.json();
+
+        expect(second.status).toBe(200);
+        expect(again.startedAt).toBe(started.startedAt);
     });
 });

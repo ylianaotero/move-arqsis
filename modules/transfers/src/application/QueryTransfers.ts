@@ -11,4 +11,8 @@ export class QueryTransfers {
     async list(): Promise<Transfer[]> {
         return this.deps.repository.list();
     }
+
+    async getById(transferId: string): Promise<Transfer | null> {
+        return this.deps.repository.findById(transferId.trim());
+    }
 }
