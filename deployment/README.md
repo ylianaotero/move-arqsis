@@ -25,6 +25,7 @@ Migraciones SQL (orden lexicográfico):
 | `004_seed_categories.sql` | 248 categorías del CSV de la cátedra |
 | `005_transfers.sql` | `transfers.transfers` |
 | `006_bookings_status_index.sql` | Índice F19 `(status, created_at DESC)` en `core.bookings` |
+| `007_bookings_created_at_index.sql` | Índice listado global `(created_at DESC, id DESC)` |
 
 Para regenerar el seed tras cambiar el CSV: `npm run generate:categories-seed`.
 

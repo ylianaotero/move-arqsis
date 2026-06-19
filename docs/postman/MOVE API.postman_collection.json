@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "25822767-a5cd-4dca-8b8f-e736f91f71b6",
     "name": "MOVE API",
-    "description": "Colección maestra de la API de MOVE. Las carpetas se organizan por módulo/recurso (igual que los routers: /catalog, /bookings, y a futuro /transfers, /payments, /telemetry). A medida que se agreguen endpoints, sumarlos dentro de la carpeta del módulo correspondiente. Levantar con `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=keyword npm run core:dev` desde la raíz del monorepo.",
+    "description": "Colección maestra de la API de MOVE. Las carpetas se organizan por módulo/recurso (igual que los routers: /catalog, /bookings, /transfers).\n\n**URLs:** `baseUrl` apunta a **core** directo (`http://localhost:3000` con `npm run core:dev`). Con Docker Compose usar `gatewayUrl` (`http://localhost:8080`) — el gateway reenvía `/bookings`, `/catalog`, `/transfers`.\n\n**Listados F7 (cliente):** `GET /bookings?customerId=...&pageSize=50` → `{ items, page, pageSize, totalItems, totalPages }`.\n\n**Listados operador (sin customerId):** `GET /bookings?pageSize=50` → todas las reservas paginadas (más recientes primero). F19: añadir `status=REQUIRES_MANUAL_CLASSIFICATION` (FIFO, paginado).\n\nLevantar core: `npm run core:dev` (opcional `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=keyword`). Seed R2: `npm run seed:volume`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "33095968",
     "_collection_link": "https://go.postman.co/collection/33095968-25822767-a5cd-4dca-8b8f-e736f91f71b6?source=collection_link"
@@ -2109,6 +2109,49 @@
           "name": "Operador (F19)",
       "item": [
         {
+              "name": "GET todas las reservas (operador, paginado)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('paginated operator page', () => {",
+                      "  pm.expect(body.items).to.be.an('array');",
+                      "  pm.expect(body).to.have.property('page');",
+                      "  pm.expect(body).to.have.property('pageSize');",
+                      "  pm.expect(body).to.have.property('totalItems');",
+                      "  pm.expect(body).to.have.property('totalPages');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/bookings?pageSize=50",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bookings"
+                  ],
+                  "query": [
+                    {
+                      "key": "pageSize",
+                      "value": "50"
+                    }
+                  ]
+                },
+                "description": "Vista global del operador: **todas** las reservas, sin `customerId` ni `status`. Orden: más recientes primero. Respuesta `{ items, page, pageSize, totalItems, totalPages }`."
+              },
+              "response": []
+            },
+        {
               "name": "GET reservas pendientes de clasificación (operador)",
               "event": [
                 {
@@ -2117,9 +2160,18 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
-                      "const pending = pm.response.json();",
-                      "pm.test('pending queue has booking', () => pm.expect(pending.length).to.be.at.least(1));",
-                      "pm.test('booking in queue', () => pm.expect(pending[0].id).to.eql(pm.collectionVariables.get('bookingId')));"
+                      "const body = pm.response.json();",
+                      "pm.test('paginated F19 page', () => {",
+                      "  pm.expect(body.items).to.be.an('array');",
+                      "  pm.expect(body).to.have.property('page');",
+                      "  pm.expect(body).to.have.property('totalPages');",
+                      "});",
+                      "const bookingId = pm.collectionVariables.get('bookingId');",
+                      "if (bookingId && bookingId !== 'reemplazar-con-id-de-reserva') {",
+                      "  pm.test('created booking appears in queue', () => {",
+                      "    pm.expect(body.items.some(b => b.id === bookingId)).to.be.true;",
+                      "  });",
+                      "}"
                     ]
                   }
                 }
@@ -2138,11 +2190,18 @@
                   "query": [
                     {
                       "key": "status",
-                      "value": "REQUIRES_MANUAL_CLASSIFICATION"
+                      "value": "REQUIRES_MANUAL_CLASSIFICATION",
+                      "description": "Requerido para F19. Debe ser exactamente REQUIRES_MANUAL_CLASSIFICATION."
+                    },
+                    {
+                      "key": "customerId",
+                      "value": "",
+                      "description": "No enviar en F19. Si se incluye, el request se trata como listado F7 del cliente.",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "F19: cola durable de reservas pendientes de clasificación manual (consulta DB por status)."
+                "description": "F19: cola durable paginada (FIFO, `createdAt` asc).\n\n**No enviar `customerId`** — solo `status=REQUIRES_MANUAL_CLASSIFICATION` (+ opcional `page`, `pageSize`).\n\n**Respuesta (200):** `{ items, page, pageSize, totalItems, totalPages }`."
               },
               "response": []
             },
@@ -2228,7 +2287,14 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
-                      "pm.test('queue empty', () => pm.expect(pm.response.json()).to.eql([]));"
+                      "const body = pm.response.json();",
+                      "pm.test('paginated page', () => pm.expect(body.items).to.be.an('array'));",
+                      "const bookingId = pm.collectionVariables.get('bookingId');",
+                      "if (bookingId && bookingId !== 'reemplazar-con-id-de-reserva') {",
+                      "  pm.test('classified/rejected booking left queue', () => {",
+                      "    pm.expect(body.items.some(b => b.id === bookingId)).to.be.false;",
+                      "  });",
+                      "}"
                     ]
                   }
                 }
@@ -2251,12 +2317,12 @@
                     }
                   ]
                 },
-                "description": "Verifica que la reserva salió de la cola después de clasificar o rechazar."
+                "description": "Verifica que la reserva clasificada o rechazada ya no está en la cola F19. No exige cola vacía global (p. ej. si corrés seed de volumen)."
               },
               "response": []
             }
           ],
-          "description": "F19 — Clasificación de reservas no reconocidas. Flujo: POST reserva particular requiere operador → GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION → POST classify o POST reject → cola vacía."
+          "description": "F19 — Clasificación de reservas no reconocidas.\n\nFlujo: POST reserva particular (requiere operador) → **GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION** (sin customerId) → POST classify o POST reject.\n\nRutas: classify/reject bajo `/bookings/:id/...` (no `/operator`)."
         },
         {
           "name": "Cliente Empresa (F4.2)",
@@ -2776,6 +2842,47 @@
               ]
             },
             {
+              "name": "GET /bookings sin customerId requiere rol operador (F7 vs operador)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('operator global page', () => {",
+                      "  pm.expect(body.items).to.be.an('array');",
+                      "  pm.expect(body).to.have.property('page');",
+                      "  pm.expect(body).to.have.property('totalPages');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/bookings?pageSize=50",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bookings"
+                  ],
+                  "query": [
+                    {
+                      "key": "pageSize",
+                      "value": "50"
+                    }
+                  ]
+                },
+                "description": "Sin `customerId`: listado **operador** global paginado. F7 del cliente exige `customerId`."
+              },
+              "response": []
+            },
+            {
               "name": "GET /bookings consultar reservas del cliente (F7)",
           "event": [
             {
@@ -2785,12 +2892,15 @@
                 "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
-                      "pm.test('devuelve pagina con items y nextCursor', () => {",
+                      "pm.test('devuelve pagina con metadatos', () => {",
                       "  pm.expect(body).to.have.property('items').that.is.an('array');",
-                      "  pm.expect(body).to.have.property('nextCursor');",
+                      "  pm.expect(body).to.have.property('page');",
+                      "  pm.expect(body).to.have.property('pageSize');",
+                      "  pm.expect(body).to.have.property('totalItems');",
+                      "  pm.expect(body).to.have.property('totalPages');",
                       "});",
-                      "if (body.nextCursor) {",
-                      "  pm.collectionVariables.set('bookingListCursor', body.nextCursor);",
+                      "if (body.page < body.totalPages) {",
+                      "  pm.collectionVariables.set('bookingListPage', String(body.page + 1));",
                       "}"
                 ]
               }
@@ -2800,7 +2910,7 @@
             "method": "GET",
             "header": [],
             "url": {
-                  "raw": "{{baseUrl}}/bookings?customerId={{customerId}}&limit=50&status=READY_FOR_PAYMENT&dateFrom=2026-01-01T00:00:00.000Z&dateTo=2026-12-31T23:59:59.000Z&createdFrom=2026-01-01T00:00:00.000Z&createdTo=2026-12-31T23:59:59.000Z",
+                  "raw": "{{baseUrl}}/bookings?customerId={{customerId}}&pageSize=50&status=READY_FOR_PAYMENT&dateFrom=2026-01-01T00:00:00.000Z&dateTo=2026-12-31T23:59:59.000Z&createdFrom=2026-01-01T00:00:00.000Z&createdTo=2026-12-31T23:59:59.000Z",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -2814,20 +2924,20 @@
                       "description": "Requerido: solo devuelve las reservas de ese cliente."
                     },
                     {
-                      "key": "limit",
+                      "key": "pageSize",
                       "value": "50",
                       "description": "Opcional. Tamaño de página (1–100). Default: 50."
                     },
                     {
-                      "key": "cursor",
-                      "value": "",
-                      "description": "Opcional. Token opaco de la página anterior (campo nextCursor). Omitir en la primera página.",
+                      "key": "page",
+                      "value": "1",
+                      "description": "Opcional. Número de página (1-based). Default: 1.",
                       "disabled": true
                     },
                     {
                       "key": "status",
                       "value": "READY_FOR_PAYMENT",
-                      "description": "Opcional. Uno de PENDING_CLASSIFICATION | REQUIRES_MANUAL_CLASSIFICATION | READY_FOR_PAYMENT | REJECTED."
+                      "description": "Opcional. Filtra reservas **del customerId indicado**. Para cola operador F19 usar GET sin customerId y solo status=REQUIRES_MANUAL_CLASSIFICATION."
                     },
                     {
                       "key": "dateFrom",
@@ -2851,12 +2961,12 @@
                     }
                   ]
                 },
-                "description": "F7: primera página del listado paginado de un cliente.\n\n**Respuesta (200):**\n```json\n{\n  \"items\": [ { \"id\", \"customerId\", \"status\", \"goods\", ... } ],\n  \"nextCursor\": \"eyJ...\" | null\n}\n```\n\n- `items`: hasta `limit` reservas, ordenadas por `createdAt` desc (desempate por `id`).\n- `nextCursor`: si no es `null`, hay más resultados; pasarlo en `cursor` para la siguiente página.\n\nEl cursor es opaco (base64url de `createdAt|id`); no hace falta decodificarlo en el cliente."
+                "description": "F7: primera página del listado paginado de un cliente.\n\n**Respuesta (200):**\n```json\n{\n  \"items\": [ { \"id\", \"customerId\", \"status\", \"goods\", ... } ],\n  \"page\": 1,\n  \"pageSize\": 50,\n  \"totalItems\": 120,\n  \"totalPages\": 3\n}\n```\n\n- `items`: hasta `pageSize` reservas, ordenadas por `createdAt` desc (desempate por `id`).\n- Para la siguiente página, incrementar `page` manteniendo los mismos filtros."
               },
               "response": []
             },
             {
-              "name": "GET /bookings página siguiente (F7, cursor)",
+              "name": "GET /bookings página siguiente (F7, page=2)",
           "event": [
             {
               "listen": "test",
@@ -2865,12 +2975,15 @@
                 "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
-                      "pm.test('devuelve pagina con items y nextCursor', () => {",
+                      "pm.test('devuelve pagina con metadatos', () => {",
                       "  pm.expect(body).to.have.property('items').that.is.an('array');",
-                      "  pm.expect(body).to.have.property('nextCursor');",
+                      "  pm.expect(body).to.have.property('page');",
+                      "  pm.expect(body).to.have.property('pageSize');",
+                      "  pm.expect(body).to.have.property('totalItems');",
+                      "  pm.expect(body).to.have.property('totalPages');",
                       "});",
-                      "if (body.nextCursor) {",
-                      "  pm.collectionVariables.set('bookingListCursor', body.nextCursor);",
+                      "if (body.page < body.totalPages) {",
+                      "  pm.collectionVariables.set('bookingListPage', String(body.page + 1));",
                       "}"
                 ]
               }
@@ -2880,7 +2993,7 @@
             "method": "GET",
             "header": [],
             "url": {
-                  "raw": "{{baseUrl}}/bookings?customerId={{customerId}}&limit=50&cursor={{bookingListCursor}}",
+                  "raw": "{{baseUrl}}/bookings?customerId={{customerId}}&pageSize=50&page={{bookingListPage}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -2894,18 +3007,18 @@
                       "description": "Requerido: mismo cliente que en la página anterior."
                     },
                     {
-                      "key": "limit",
+                      "key": "pageSize",
                       "value": "50",
-                      "description": "Mismo límite que en la primera página."
+                      "description": "Mismo pageSize que en la primera página."
                     },
                     {
-                      "key": "cursor",
-                      "value": "{{bookingListCursor}}",
-                      "description": "Valor de nextCursor devuelto por la página anterior. La colección lo guarda automáticamente al ejecutar GET /bookings consultar."
+                      "key": "page",
+                      "value": "{{bookingListPage}}",
+                      "description": "Número de página. La colección guarda page+1 al ejecutar GET /bookings consultar cuando hay más páginas."
                     }
                   ]
                 },
-                "description": "F7: página siguiente del listado. Ejecutar después de **GET /bookings consultar** (o de otra página) cuando `nextCursor` no sea null.\n\nMantener los mismos filtros (`status`, rangos de fecha) que en la primera consulta si los usaste."
+                "description": "F7: página siguiente del listado. Ejecutar después de **GET /bookings consultar** cuando `page < totalPages`.\n\nMantener los mismos filtros (`status`, rangos de fecha) que en la primera consulta si los usaste."
               },
               "response": []
             },
@@ -2970,6 +3083,129 @@
               "response": []
             }
           ]
+        },
+        {
+          "name": "Pruebas R2 (seed loadtest)",
+          "item": [
+            {
+              "name": "GET listado paginado cliente pesado (F7)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('paginated page', () => {",
+                      "  pm.expect(body.items).to.be.an('array');",
+                      "  pm.expect(body.items.length).to.be.at.most(50);",
+                      "  pm.expect(body).to.have.property('page');",
+                      "  pm.expect(body).to.have.property('totalItems');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/bookings?customerId={{loadtestCustomerId}}&pageSize=50",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bookings"
+                  ],
+                  "query": [
+                    {
+                      "key": "customerId",
+                      "value": "{{loadtestCustomerId}}"
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "50"
+                    }
+                  ]
+                },
+                "description": "Requiere `npm run seed:volume`. Cliente con ~4600 reservas — prueba R2 listado <500 ms (p95 en k6)."
+              },
+              "response": []
+            },
+            {
+              "name": "GET detalle reserva loadtest (F7 consulta)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('booking id', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('loadtestBookingId')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/bookings/{{loadtestBookingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bookings",
+                    "{{loadtestBookingId}}"
+                  ]
+                },
+                "description": "Consulta por id tras seed de volumen. Prueba R2 consulta <300 ms."
+              },
+              "response": []
+            },
+            {
+              "name": "GET cola F19 tras seed (operador)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('paginated F19 from seed', () => {",
+                      "  pm.expect(body.items).to.be.an('array');",
+                      "  pm.expect(body.items.length).to.be.at.least(1);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bookings"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "REQUIRES_MANUAL_CLASSIFICATION"
+                    }
+                  ]
+                },
+                "description": "Tras seed (~3% en F19). **Sin customerId.** Respuesta `{ items, page, pageSize, totalItems, totalPages }`."
+              },
+              "response": []
+            }
+          ],
+          "description": "Requests para medir R2 con datos sintéticos. Ejecutar `DATABASE_URL=... npm run seed:volume` antes."
         }
       ],
       "description": "Módulo bookings. Crear reservas (F4.1 cliente particular, F4.2 cliente empresa), clasificación manual por operador (F19) y consultar reservas (F7)."
@@ -2992,6 +3228,10 @@
     {
       "key": "baseUrl",
       "value": "http://localhost:3000"
+    },
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8080"
     },
     {
       "key": "companyId",
@@ -3018,8 +3258,16 @@
       "value": "reemplazar-con-id-de-reserva"
     },
     {
-      "key": "bookingListCursor",
-      "value": ""
+      "key": "bookingListPage",
+      "value": "2"
+    },
+    {
+      "key": "loadtestCustomerId",
+      "value": "loadtest-customer-heavy"
+    },
+    {
+      "key": "loadtestBookingId",
+      "value": "loadtest-booking-00000000"
     },
     {
       "key": "vehicleId",

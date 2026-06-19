@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { BookingRepository } from '../../src/application/ports/BookingRepository';
-import { DEFAULT_BOOKING_QUERY_LIMIT } from '../../src/application/QueryBookings';
-import { encodeBookingCursor } from '../../src/application/bookingCursor';
+import { DEFAULT_PAGE_SIZE } from '@move/shared/application';
 import { BookingStatus, type Booking } from '../../src/domain/Booking';
 
 export function sampleBooking(overrides: Partial<Booking> = {}): Booking {
@@ -59,7 +58,12 @@ export function describeBookingRepositoryContract(
         });
 
         describe('query', () => {
-            const baseFilter = { customerId: 'cust-1', limit: DEFAULT_BOOKING_QUERY_LIMIT };
+            const baseFilter = {
+                customerId: 'cust-1',
+                page: 1,
+                pageSize: DEFAULT_PAGE_SIZE,
+                sortDirection: 'desc' as const,
+            };
 
             it('returns only the bookings of the given customer', async () => {
                 await repository.save(sampleBooking({ id: 'a', customerId: 'cust-1' }));
@@ -164,7 +168,7 @@ export function describeBookingRepositoryContract(
                 expect(result.items.map((b) => b.id)).toEqual(['newest', 'middle', 'oldest']);
             });
 
-            it('limits the page size and exposes a next cursor when more results exist', async () => {
+            it('paginates with page and pageSize', async () => {
                 await repository.save(
                     sampleBooking({ id: 'b-3', createdAt: new Date('2026-01-01T12:00:00Z') })
                 );
@@ -175,24 +179,19 @@ export function describeBookingRepositoryContract(
                     sampleBooking({ id: 'b-1', createdAt: new Date('2026-03-01T12:00:00Z') })
                 );
 
-                const firstPage = await repository.query({ ...baseFilter, limit: 2 });
+                const firstPage = await repository.query({ ...baseFilter, page: 1, pageSize: 2 });
 
                 expect(firstPage.items.map((booking) => booking.id)).toEqual(['b-1', 'b-2']);
-                expect(firstPage.nextCursor).toBe(
-                    encodeBookingCursor({
-                        id: 'b-2',
-                        createdAt: new Date('2026-02-01T12:00:00Z'),
-                    })
-                );
+                expect(firstPage.page).toBe(1);
+                expect(firstPage.pageSize).toBe(2);
+                expect(firstPage.totalItems).toBe(3);
+                expect(firstPage.totalPages).toBe(2);
 
-                const secondPage = await repository.query({
-                    ...baseFilter,
-                    limit: 2,
-                    cursor: firstPage.nextCursor ?? undefined,
-                });
+                const secondPage = await repository.query({ ...baseFilter, page: 2, pageSize: 2 });
 
                 expect(secondPage.items.map((booking) => booking.id)).toEqual(['b-3']);
-                expect(secondPage.nextCursor).toBeNull();
+                expect(secondPage.page).toBe(2);
+                expect(secondPage.totalItems).toBe(3);
             });
 
             it('uses id as a tiebreaker when createdAt matches', async () => {
@@ -200,15 +199,29 @@ export function describeBookingRepositoryContract(
                 await repository.save(sampleBooking({ id: 'b-a', createdAt }));
                 await repository.save(sampleBooking({ id: 'b-z', createdAt }));
 
-                const result = await repository.query({ ...baseFilter, limit: 1 });
+                const result = await repository.query({ ...baseFilter, page: 1, pageSize: 1 });
 
                 expect(result.items.map((booking) => booking.id)).toEqual(['b-z']);
-                expect(result.nextCursor).toBe(encodeBookingCursor({ id: 'b-z', createdAt }));
+                expect(result.totalItems).toBe(2);
             });
-        });
+            it('returns all bookings when customerId is omitted', async () => {
+                await repository.save(
+                    sampleBooking({ id: 'oldest', createdAt: new Date('2026-01-01T12:00:00Z') })
+                );
+                await repository.save(
+                    sampleBooking({ id: 'newest', createdAt: new Date('2026-03-01T12:00:00Z') })
+                );
 
-        describe('findByStatus', () => {
-            it('returns all bookings in the given status ordered by createdAt ascending', async () => {
+                const result = await repository.query({
+                    page: 1,
+                    pageSize: DEFAULT_PAGE_SIZE,
+                    sortDirection: 'desc',
+                });
+
+                expect(result.items.map((b) => b.id)).toEqual(['newest', 'oldest']);
+            });
+
+            it('filters by status ordered by createdAt ascending (F19 FIFO)', async () => {
                 await repository.save(
                     sampleBooking({
                         id: 'older',
@@ -227,11 +240,14 @@ export function describeBookingRepositoryContract(
                     sampleBooking({ id: 'ready', status: BookingStatus.ReadyForPayment })
                 );
 
-                const result = await repository.findByStatus(
-                    BookingStatus.RequiresManualClassification
-                );
+                const result = await repository.query({
+                    status: BookingStatus.RequiresManualClassification,
+                    page: 1,
+                    pageSize: DEFAULT_PAGE_SIZE,
+                    sortDirection: 'asc',
+                });
 
-                expect(result.map((b) => b.id)).toEqual(['older', 'newer']);
+                expect(result.items.map((b) => b.id)).toEqual(['older', 'newer']);
             });
         });
 

@@ -1,7 +1,7 @@
 import type pg from 'pg';
 
 import type { BookingQueryFilter, BookingQueryPage, BookingRepository } from '../application/ports/BookingRepository';
-import { decodeBookingCursor, encodeBookingCursor } from '../application/bookingCursor';
+import { buildQueryPage, pageOffset } from '@move/shared/application';
 import { BookingStatus, type Booking } from '../domain/Booking';
 import type { Good } from '../domain/Good';
 
@@ -116,79 +116,56 @@ export class PostgresBookingRepository implements BookingRepository {
     }
 
     async query(filter: BookingQueryFilter): Promise<BookingQueryPage> {
-        const cursor = filter.cursor === undefined ? undefined : decodeBookingCursor(filter.cursor);
-
-        const bookingResult = await this.pool.query<BookingRow>(
-            `
-            SELECT id, customer_id, company_id, origin, destination,
-                   date, inferred_category_id, status, created_at
-            FROM bookings
-            WHERE customer_id = $1
+        const isAsc = filter.sortDirection === 'asc';
+        const whereSql = `
+            WHERE ($1::text IS NULL OR customer_id = $1)
               AND ($2::text IS NULL OR status = $2)
               AND ($3::timestamptz IS NULL OR date >= $3)
               AND ($4::timestamptz IS NULL OR date <= $4)
               AND ($5::timestamptz IS NULL OR created_at >= $5)
               AND ($6::timestamptz IS NULL OR created_at <= $6)
-              AND (
-                $7::timestamptz IS NULL
-                OR (created_at, id) < ($7::timestamptz, $8::text)
-              )
-            ORDER BY created_at DESC, id DESC
-            LIMIT $9
-            `,
-            [
-                filter.customerId,
-                filter.status ?? null,
-                filter.dateFrom ?? null,
-                filter.dateTo ?? null,
-                filter.createdFrom ?? null,
-                filter.createdTo ?? null,
-                cursor?.createdAt ?? null,
-                cursor?.id ?? null,
-                filter.limit + 1,
-            ]
+        `;
+        const params = [
+            filter.customerId ?? null,
+            filter.status ?? null,
+            filter.dateFrom ?? null,
+            filter.dateTo ?? null,
+            filter.createdFrom ?? null,
+            filter.createdTo ?? null,
+        ];
+
+        const countResult = await this.pool.query<{ count: string }>(
+            `SELECT COUNT(*)::text AS count FROM bookings ${whereSql}`,
+            params
         );
+        const totalItems = Number.parseInt(countResult.rows[0]?.count ?? '0', 10);
+        const offset = pageOffset(filter.page, filter.pageSize);
 
-        if (bookingResult.rows.length === 0) {
-            return { items: [], nextCursor: null };
-        }
-
-        const hasMore = bookingResult.rows.length > filter.limit;
-        const pageRows = hasMore ? bookingResult.rows.slice(0, filter.limit) : bookingResult.rows;
-        const bookingIds = pageRows.map((row) => row.id);
-        const goodsByBookingId = await this.loadGoodsForBookings(bookingIds);
-
-        const items = pageRows.map((row) => mapBookingRow(row, goodsByBookingId.get(row.id) ?? []));
-        const lastItem = items.at(-1);
-
-        return {
-            items,
-            nextCursor: hasMore && lastItem !== undefined ? encodeBookingCursor(lastItem) : null,
-        };
-    }
-
-    async findByStatus(status: BookingStatus): Promise<Booking[]> {
         const bookingResult = await this.pool.query<BookingRow>(
             `
             SELECT id, customer_id, company_id, origin, destination,
                    date, inferred_category_id, status, created_at
             FROM bookings
-            WHERE status = $1
-            ORDER BY created_at ASC
+            ${whereSql}
+            ORDER BY created_at ${isAsc ? 'ASC' : 'DESC'}, id ${isAsc ? 'ASC' : 'DESC'}
+            OFFSET $7
+            LIMIT $8
             `,
-            [status]
+            [...params, offset, filter.pageSize]
         );
 
-        if (bookingResult.rows.length === 0) {
+        const items = await this.mapRowsToBookings(bookingResult.rows);
+        return buildQueryPage(items, filter.page, filter.pageSize, totalItems);
+    }
+
+    private async mapRowsToBookings(rows: BookingRow[]): Promise<Booking[]> {
+        if (rows.length === 0) {
             return [];
         }
 
-        const bookingIds = bookingResult.rows.map((row) => row.id);
+        const bookingIds = rows.map((row) => row.id);
         const goodsByBookingId = await this.loadGoodsForBookings(bookingIds);
-
-        return bookingResult.rows.map((row) =>
-            mapBookingRow(row, goodsByBookingId.get(row.id) ?? [])
-        );
+        return rows.map((row) => mapBookingRow(row, goodsByBookingId.get(row.id) ?? []));
     }
 
     async hasBookingUsingCategory(categoryId: string): Promise<boolean> {

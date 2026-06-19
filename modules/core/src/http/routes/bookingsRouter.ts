@@ -24,9 +24,9 @@ type CategoryNameResolver = (categoryId: string | null) => string | null;
  * The customer role is discriminated by the optional `companyId`: when absent the booking belongs to
  * an individual customer (F4.1); when present it belongs to a company customer (F4.2).
  *
- * F19 (operador): `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` lista la cola durable;
- * `POST /bookings/:id/classify` y `POST /bookings/:id/reject` completan el flujo manual.
- * Las restricciones por rol se aplicarán en el gateway cuando exista autenticación.
+ * F19: `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` sin customerId (paginado FIFO).
+ * Listado global: `GET /bookings?pageSize=50` sin customerId (paginado, más recientes primero).
+ * Con `customerId` → listado F7 del cliente. Quién puede llamar cada variante lo define el gateway (módulo api).
  */
 export function createBookingsRouter(bookings: BookingsModule): Router {
     const router = Router();
@@ -38,22 +38,13 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
         .route('/')
         .get(
             asyncHandler(async (req: Request, res: Response) => {
-                const status = parseOptionalStatus(req.query.status);
-                if (
-                    status === BookingStatus.RequiresManualClassification &&
-                    !hasQueryCustomerId(req.query.customerId)
-                ) {
-                    const pending = await bookings.queryPendingClassification.list();
-                    res.status(200).json(
-                        pending.map((booking) => serializeBooking(booking, resolveCategoryName))
-                    );
-                    return;
-                }
-
-                const page = await bookings.queryBookings.list(parseBookingQuery(req.query));
+                const page = await bookings.queryBookings.list(parseBookingListQuery(req.query));
                 res.status(200).json({
                     items: page.items.map((booking) => serializeBooking(booking, resolveCategoryName)),
-                    nextCursor: page.nextCursor,
+                    page: page.page,
+                    pageSize: page.pageSize,
+                    totalItems: page.totalItems,
+                    totalPages: page.totalPages,
                 });
             })
         )
@@ -125,20 +116,21 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
     return router;
 }
 
-function hasQueryCustomerId(value: unknown): boolean {
-    return typeof value === 'string' && value.trim().length > 0;
-}
+function parseBookingListQuery(query: Request['query']): Parameters<QueryBookings['list']>[0] {
+    const customerId =
+        typeof query.customerId === 'string' && query.customerId.trim().length > 0
+            ? query.customerId.trim()
+            : undefined;
 
-function parseBookingQuery(query: Request['query']): Parameters<QueryBookings['list']>[0] {
     return {
-        customerId: requireQueryString(query.customerId, 'customerId'),
+        customerId,
         status: parseOptionalStatus(query.status),
         dateFrom: parseOptionalQueryDate(query.dateFrom, 'dateFrom'),
         dateTo: parseOptionalQueryDate(query.dateTo, 'dateTo'),
         createdFrom: parseOptionalQueryDate(query.createdFrom, 'createdFrom'),
         createdTo: parseOptionalQueryDate(query.createdTo, 'createdTo'),
-        limit: parseOptionalQueryLimit(query.limit),
-        cursor: parseOptionalQueryCursor(query.cursor),
+        page: parseOptionalQueryPage(query.page),
+        pageSize: parseOptionalQueryPageSize(query.pageSize),
     };
 }
 
@@ -270,31 +262,24 @@ function parseOptionalQueryDate(value: unknown, fieldName: string): Date | undef
     return new Date(value);
 }
 
-function parseOptionalQueryLimit(value: unknown): number | undefined {
+function parseOptionalQueryPage(value: unknown): number | undefined {
     if (value === undefined) {
         return undefined;
     }
     if (typeof value !== 'string' || !/^\d+$/.test(value)) {
-        throw new BookingValidationError(['limit must be a positive integer.']);
+        throw new BookingValidationError(['page must be a positive integer.']);
     }
     return Number.parseInt(value, 10);
 }
 
-function parseOptionalQueryCursor(value: unknown): string | undefined {
+function parseOptionalQueryPageSize(value: unknown): number | undefined {
     if (value === undefined) {
         return undefined;
     }
-    if (typeof value !== 'string' || !value.trim()) {
-        throw new BookingValidationError(['cursor must be a non-empty string when provided.']);
+    if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+        throw new BookingValidationError(['pageSize must be a positive integer.']);
     }
-    return value.trim();
-}
-
-function requireQueryString(value: unknown, fieldName: string): string {
-    if (typeof value !== 'string' || !value.trim()) {
-        throw new BookingValidationError([`${fieldName} is required.`]);
-    }
-    return value.trim();
+    return Number.parseInt(value, 10);
 }
 
 function parseOptionalStatus(value: unknown): BookingStatus | undefined {

@@ -35,14 +35,8 @@ export type {
     PreRegisteredCompanyBookingGoodInput,
     TypedCompanyBookingGoodInput,
 } from './application/CreateCompanyBooking';
-export {
-    DEFAULT_BOOKING_QUERY_LIMIT,
-    MAX_BOOKING_QUERY_LIMIT,
-    QueryBookings,
-} from './application/QueryBookings';
+export { QueryBookings } from './application/QueryBookings';
 export type { QueryBookingsDeps } from './application/QueryBookings';
-export { QueryBookingsPendingClassification } from './application/QueryBookingsPendingClassification';
-export type { QueryBookingsPendingClassificationDeps } from './application/QueryBookingsPendingClassification';
 
 export { ClassifyBookingByOperator } from './application/ClassifyBookingByOperator';
 export type {

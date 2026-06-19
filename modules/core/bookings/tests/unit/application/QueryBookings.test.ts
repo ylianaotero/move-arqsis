@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { QueryBookings, MAX_BOOKING_QUERY_LIMIT } from '../../../src/application/QueryBookings';
-import { encodeBookingCursor } from '../../../src/application/bookingCursor';
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@move/shared/application';
+
+import { QueryBookings } from '../../../src/application/QueryBookings';
 import { BookingNotFoundError, BookingValidationError } from '../../../src/domain/errors';
 import { BookingStatus, type Booking } from '../../../src/domain/Booking';
 import { InMemoryBookingRepository } from '../../../src/infrastructure/InMemoryBookingRepository';
@@ -61,10 +62,43 @@ describe('QueryBookings.list', () => {
         expect(result.items.map((b) => b.id)).toEqual(['a']);
     });
 
-    it('rejects a missing customerId', async () => {
-        await expect(useCase.list({ customerId: '   ' })).rejects.toBeInstanceOf(
-            BookingValidationError
+    it('lists across customers when customerId is omitted', async () => {
+        await repository.save(booking({ id: 'a', customerId: 'cust-1' }));
+        await repository.save(booking({ id: 'b', customerId: 'cust-2' }));
+
+        const result = await useCase.list({});
+
+        expect(result.items.map((b) => b.id).sort()).toEqual(['a', 'b']);
+    });
+
+    it('defaults to FIFO asc for F19 pending status', async () => {
+        await repository.save(
+            booking({
+                id: 'older',
+                status: BookingStatus.RequiresManualClassification,
+                createdAt: new Date('2026-01-01T12:00:00Z'),
+            })
         );
+        await repository.save(
+            booking({
+                id: 'newer',
+                status: BookingStatus.RequiresManualClassification,
+                createdAt: new Date('2026-03-01T12:00:00Z'),
+            })
+        );
+
+        const result = await useCase.list({ status: BookingStatus.RequiresManualClassification });
+
+        expect(result.items.map((b) => b.id)).toEqual(['older', 'newer']);
+    });
+
+    it('treats blank customerId as omitted', async () => {
+        await repository.save(booking({ id: 'a', customerId: 'cust-1' }));
+        await repository.save(booking({ id: 'b', customerId: 'cust-2' }));
+
+        const result = await useCase.list({ customerId: '   ' });
+
+        expect(result.items.map((b) => b.id).sort()).toEqual(['a', 'b']);
     });
 
     it('rejects an inverted transport-date range', async () => {
@@ -87,7 +121,7 @@ describe('QueryBookings.list', () => {
         ).rejects.toBeInstanceOf(BookingValidationError);
     });
 
-    it('defaults limit to 50', async () => {
+    it('defaults pageSize to 50', async () => {
         for (let index = 0; index < 51; index++) {
             await repository.save(
                 booking({
@@ -100,42 +134,42 @@ describe('QueryBookings.list', () => {
         const result = await useCase.list({ customerId: 'cust-1' });
 
         expect(result.items).toHaveLength(50);
-        expect(result.nextCursor).not.toBeNull();
+        expect(result.page).toBe(1);
+        expect(result.pageSize).toBe(50);
+        expect(result.totalItems).toBe(51);
+        expect(result.totalPages).toBe(2);
     });
 
-    it('rejects limits outside the allowed range', async () => {
-        await expect(useCase.list({ customerId: 'cust-1', limit: 0 })).rejects.toBeInstanceOf(
+    it('rejects pageSize outside the allowed range', async () => {
+        await expect(useCase.list({ customerId: 'cust-1', pageSize: 0 })).rejects.toBeInstanceOf(
             BookingValidationError
         );
         await expect(
-            useCase.list({ customerId: 'cust-1', limit: MAX_BOOKING_QUERY_LIMIT + 1 })
+            useCase.list({ customerId: 'cust-1', pageSize: MAX_PAGE_SIZE + 1 })
         ).rejects.toBeInstanceOf(BookingValidationError);
     });
 
-    it('rejects an invalid cursor', async () => {
-        await expect(
-            useCase.list({ customerId: 'cust-1', cursor: 'not-a-valid-cursor' })
-        ).rejects.toBeInstanceOf(BookingValidationError);
+    it('rejects an invalid page number', async () => {
+        await expect(useCase.list({ customerId: 'cust-1', page: 0 })).rejects.toBeInstanceOf(
+            BookingValidationError
+        );
     });
 
-    it('returns the next page when a cursor is provided', async () => {
+    it('returns the requested page', async () => {
         const older = new Date('2026-01-01T12:00:00Z');
         const newer = new Date('2026-02-01T12:00:00Z');
         await repository.save(booking({ id: 'older', createdAt: older }));
         await repository.save(booking({ id: 'newer', createdAt: newer }));
 
-        const firstPage = await useCase.list({ customerId: 'cust-1', limit: 1 });
+        const firstPage = await useCase.list({ customerId: 'cust-1', page: 1, pageSize: 1 });
         expect(firstPage.items.map((item) => item.id)).toEqual(['newer']);
-        expect(firstPage.nextCursor).toBe(encodeBookingCursor({ id: 'newer', createdAt: newer }));
+        expect(firstPage.page).toBe(1);
+        expect(firstPage.totalItems).toBe(2);
 
-        const secondPage = await useCase.list({
-            customerId: 'cust-1',
-            limit: 1,
-            cursor: firstPage.nextCursor ?? undefined,
-        });
+        const secondPage = await useCase.list({ customerId: 'cust-1', page: 2, pageSize: 1 });
 
         expect(secondPage.items.map((item) => item.id)).toEqual(['older']);
-        expect(secondPage.nextCursor).toBeNull();
+        expect(secondPage.page).toBe(2);
     });
 });
 

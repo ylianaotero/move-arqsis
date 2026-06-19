@@ -355,7 +355,7 @@ El enunciado define varias reglas para F8 que viven en los casos de uso de `cata
 | PUT | `/catalog/companies/:companyId/goods/:goodId` | Actualiza un bien | F3 |
 | DELETE | `/catalog/companies/:companyId/goods/:goodId` | Elimina un bien | F3 |
 | POST | `/bookings` | Crea una reserva. Si el body trae `companyId` → reserva de empresa (F4.2); si no → reserva individual (F4.1) | F4.1 / F4.2 |
-| GET | `/bookings` | **Cliente (F7):** `customerId` requerido; filtros opcionales `status`, `dateFrom`/`dateTo`, `createdFrom`/`createdTo`. **Operador (F19):** `status=REQUIRES_MANUAL_CLASSIFICATION` sin `customerId` — cola durable desde DB | F7 / F19 |
+| GET | `/bookings` | Listado paginado (`page`, `pageSize`; respuesta `{ items, page, pageSize, totalItems, totalPages }`). Con `customerId` → reservas de ese cliente (F7). Sin `customerId` → cross-customer; p. ej. `status=REQUIRES_MANUAL_CLASSIFICATION` para cola F19 (FIFO). Auth/roles en gateway | F7 / F19 |
 | GET | `/bookings/:bookingId` | Detalle completo de una reserva (incluye `cost`, `assignedResources`, `flight` como `null` hasta implementar F5/transfers) | F7 |
 | POST | `/bookings/:bookingId/classify` | Operador asigna categorías MOVE a bienes no reconocidos | F19 |
 | POST | `/bookings/:bookingId/reject` | Operador rechaza la reserva; publica `bookings.rejected` | F19 |

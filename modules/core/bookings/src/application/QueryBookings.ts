@@ -1,6 +1,6 @@
-import { decodeBookingCursor } from './bookingCursor';
+import { collectPageValidationErrors, DEFAULT_PAGE_SIZE } from '@move/shared/application';
 import { BookingNotFoundError, BookingValidationError } from '../domain/errors';
-import type { Booking } from '../domain/Booking';
+import { BookingStatus, type Booking } from '../domain/Booking';
 
 import type {
     BookingQueryFilter,
@@ -8,18 +8,20 @@ import type {
     BookingRepository,
 } from './ports/BookingRepository';
 
-export const DEFAULT_BOOKING_QUERY_LIMIT = 50;
-export const MAX_BOOKING_QUERY_LIMIT = 100;
-
 export interface QueryBookingsDeps {
     repository: BookingRepository;
 }
 
-// F7: customer-facing booking lookup, with filters scoped to a customer.
 export class QueryBookings {
     constructor(private readonly deps: QueryBookingsDeps) {}
 
-    async list(filter: Omit<BookingQueryFilter, 'limit'> & { limit?: number }): Promise<BookingQueryPage> {
+    async list(
+        filter: Omit<BookingQueryFilter, 'page' | 'pageSize' | 'sortDirection'> & {
+            page?: number;
+            pageSize?: number;
+            sortDirection?: 'asc' | 'desc';
+        }
+    ): Promise<BookingQueryPage> {
         const normalizedFilter = this.normalizeFilter(filter);
         this.validateFilter(normalizedFilter);
         return this.deps.repository.query(normalizedFilter);
@@ -37,34 +39,29 @@ export class QueryBookings {
     }
 
     private normalizeFilter(
-        filter: Omit<BookingQueryFilter, 'limit'> & { limit?: number }
+        filter: Omit<BookingQueryFilter, 'page' | 'pageSize' | 'sortDirection'> & {
+            page?: number;
+            pageSize?: number;
+            sortDirection?: 'asc' | 'desc';
+        }
     ): BookingQueryFilter {
+        const customerId = filter.customerId?.trim();
+
         return {
             ...filter,
-            customerId: filter.customerId.trim(),
-            limit: filter.limit ?? DEFAULT_BOOKING_QUERY_LIMIT,
+            customerId: customerId === '' ? undefined : customerId,
+            page: filter.page ?? 1,
+            pageSize: filter.pageSize ?? DEFAULT_PAGE_SIZE,
+            sortDirection:
+                filter.sortDirection ??
+                (filter.status === BookingStatus.RequiresManualClassification ? 'asc' : 'desc'),
         };
     }
 
     private validateFilter(filter: BookingQueryFilter): void {
         const errors: string[] = [];
 
-        if (!filter.customerId?.trim()) {
-            errors.push('customerId is required.');
-        }
-
-        if (!Number.isInteger(filter.limit) || filter.limit < 1 || filter.limit > MAX_BOOKING_QUERY_LIMIT) {
-            errors.push(`limit must be an integer between 1 and ${MAX_BOOKING_QUERY_LIMIT}.`);
-        }
-
-        if (filter.cursor !== undefined) {
-            try {
-                decodeBookingCursor(filter.cursor);
-            } catch (error) {
-                const message = error instanceof Error ? error.message : 'cursor is invalid.';
-                errors.push(message);
-            }
-        }
+        errors.push(...collectPageValidationErrors(filter.page, filter.pageSize));
 
         this.collectDateRangeError(errors, filter.dateFrom, filter.dateTo, 'dateFrom', 'dateTo');
         this.collectDateRangeError(

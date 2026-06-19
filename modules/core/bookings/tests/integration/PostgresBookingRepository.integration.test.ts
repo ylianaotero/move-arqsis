@@ -65,7 +65,9 @@ describe.skipIf(!databaseUrl)('PostgresBookingRepository', () => {
         const result = await repository.query({
             customerId,
             status: BookingStatus.PendingClassification,
-            limit: 50,
+            page: 1,
+            pageSize: 50,
+            sortDirection: 'desc',
         });
 
         expect(result.items.map((booking) => booking.id)).toEqual([`integration-pending-${suffix}`]);
