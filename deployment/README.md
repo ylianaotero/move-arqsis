@@ -71,18 +71,56 @@ curl "http://localhost:8080/transfers"
 ## Correr con Docker
 
 ```bash
-docker compose -f deployment/docker-compose.yml up --build
+docker compose -f deployment/docker-compose.yml up --build -d
 ```
 
-Postgres queda en `localhost:5432` (`move` / `move` / base `move`). Para correr migraciones en local (con Postgres levantado):
+Postgres queda en `localhost:5432` (`move` / `move` / base `move`). RabbitMQ en `localhost:5672` (UI de gestión en `http://localhost:15672`, usuario/contraseña `move`/`move`).
+
+Para correr migraciones en local (con Postgres levantado):
 
 ```bash
 export DATABASE_URL=postgres://move:move@localhost:5432/move
 npm run migrate:build && npm run migrate
 ```
 
+### Verificar RabbitMQ (smoke E2E)
+
+Con el stack levantado, una reserva auto-clasificada debe generar un traslado en `transfers` vía el evento `bookings.created`:
+
+```bash
+curl -X POST http://localhost:8080/bookings \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "customerId": "smoke-1",
+    "origin": "Centro",
+    "destination": "Pocitos",
+    "date": "2027-06-01T12:00:00.000Z",
+    "goods": [{ "description": "un monitor" }]
+  }'
+
+curl http://localhost:8080/transfers
+```
+
+Respuesta esperada en `/transfers`: un objeto con `transfers` conteniendo al menos un registro con `status: "REQUESTED"` y el `bookingId` de la reserva creada.
+
+En la UI de Rabbit (`15672`) podés inspeccionar el exchange `move.domain.events` y la cola `move.transfers`.
+
 ## Comunicación entre servicios
 
-El `EventBus` in-process en `core` notifica al operador en F4.1 (`bookings.requires_classification`, solo bus local) y maneja rechazos locales. Los eventos de dominio cruzan contenedores por **RabbitMQ** (`move.domain.events`, routing key = topic) cuando `RABBITMQ_URL` está definida; `transfers` consume `bookings.created`. La cola F19 se consulta con `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` (Postgres, no memoria).
+**HTTP síncrono:** el gateway `api` reenvía requests del cliente a `core` o `transfers`.
+
+**Eventos asíncronos (cross-container):** solo `bookings.created` cruza RabbitMQ cuando `RABBITMQ_URL` está definida:
+
+| Elemento | Valor |
+| -------- | ----- |
+| Exchange | `move.domain.events` (topic, durable) |
+| Routing key | `bookings.created` (= topic del evento) |
+| Cola consumidor | `move.transfers` (servicio `transfers`) |
+
+`core` publica con `RabbitMqEventPublisher`; `transfers` consume con `RabbitMqEventSubscriber` y ejecuta `RegisterTransferForBooking` (idempotente por `bookingId`).
+
+**Eventos locales (solo in-process en `core`):** `bookings.requires_classification` (notificación al operador en F4.1) y `bookings.rejected` (correo al cliente) usan `InMemoryEventBus` y **no** salen por Rabbit — así un fallo del broker no bloquea F4.1 ni F19 (R7).
+
+La cola F19 se consulta con `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` (Postgres, no memoria). Las reservas en ese estado **no** emiten `bookings.created` hasta que el operador clasifique.
 
 Ningún servicio debería leer las tablas internas de otro: propiedad de schema por servicio desplegable (`core` vs `transfers`; ver ADR 002 y ADR 005).
