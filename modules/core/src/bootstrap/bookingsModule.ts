@@ -8,6 +8,7 @@ import {
     InMemoryOperatorNotifier,
     InMemoryBookingRepository,
     type BookingRepository,
+    type GoodsClassifier,
     type PreRegisteredGoodsProvider,
     type OperatorNotifier,
 } from '@move/bookings';
@@ -51,6 +52,7 @@ export interface BookingsModule {
     rejectBookingByOperator: RejectBookingByOperator;
     operatorNotifier: OperatorNotifier;
     repository: BookingRepository;
+    goodsClassifier: GoodsClassifier;
     individualStrategyId: ClassificationStrategyId;
     categories: MoveCategory[];
     categoriesCount: number;
@@ -121,6 +123,7 @@ export async function createBookingsModule(
         rejectBookingByOperator,
         operatorNotifier,
         repository,
+        goodsClassifier: individualClassifier,
         individualStrategyId,
         categories,
         categoriesCount: categories.length,

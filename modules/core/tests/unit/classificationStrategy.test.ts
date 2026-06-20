@@ -11,8 +11,10 @@ import {
     DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID,
     INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR,
     parseStrategyId,
+    refreshClassificationStrategy,
     resolveIndividualClassificationStrategyId,
 } from '../../src/bootstrap/classificationStrategy';
+import { createGoodsClassifier } from '../../src/bootstrap/goodsClassifier';
 import { createStubEmbeddingProvider, createStubLlmProvider } from '../doubles/stubProviders';
 
 const CATEGORIES: MoveCategory[] = [
@@ -77,5 +79,66 @@ describe('buildClassificationStrategy', () => {
         });
         expect(strategy).toBeInstanceOf(LocalLlmClassificationStrategy);
         expect(strategy.id).toBe('local-llm');
+    });
+});
+
+describe('refreshClassificationStrategy', () => {
+    it('actualiza la estrategia keyword con categorías nuevas', async () => {
+        const classifier = await createGoodsClassifier(CATEGORIES, { strategyId: 'keyword' });
+
+        expect((await classifier.classify('violines')).categoryId).toBeNull();
+
+        await classifier.refreshCategories([
+            ...CATEGORIES,
+            {
+                id: '999',
+                nameEn: 'Musical instruments',
+                nameEs: 'Instrumentos musicales',
+                description: 'violines y guitarras',
+            },
+        ]);
+
+        expect((await classifier.classify('violines')).categoryId).toBe('999');
+    });
+
+    it('actualiza la estrategia llm con categorías nuevas', async () => {
+        const strategy = await buildClassificationStrategy('llm', CATEGORIES, {
+            llmProvider: createStubLlmProvider('999'),
+        });
+
+        await refreshClassificationStrategy(strategy, [
+            ...CATEGORIES,
+            {
+                id: '999',
+                nameEn: 'Musical instruments',
+                nameEs: 'Instrumentos musicales',
+                description: 'violines',
+            },
+        ]);
+
+        const result = await strategy.classify({
+            description: 'violines',
+            normalizedText: 'violines',
+            tokens: ['violines'],
+        });
+        expect(result.categoryId).toBe('999');
+    });
+
+    it('actualiza la estrategia semantic con categorías nuevas', async () => {
+        const strategy = await buildClassificationStrategy('semantic', CATEGORIES, {
+            embeddingProvider: createStubEmbeddingProvider(),
+        });
+
+        await expect(
+            refreshClassificationStrategy(strategy, [
+                ...CATEGORIES,
+                {
+                    id: '999',
+                    nameEn: 'Musical instruments',
+                    nameEs: 'Instrumentos musicales',
+                    description: 'violines',
+                },
+            ])
+        ).resolves.toBeUndefined();
     });
 });

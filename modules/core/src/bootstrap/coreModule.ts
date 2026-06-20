@@ -63,9 +63,15 @@ export async function createCoreModule(
 
     registerCustomerRejectionHandler(localEventBus, customerNotifier);
 
+    let refreshClassifierCategories: () => Promise<void> = async () => {};
+
     const catalogModule =
         options.catalogModule ??
-        (await createDefaultCatalogModule(bookingRepository, corePool));
+        (await createDefaultCatalogModule(
+            bookingRepository,
+            corePool,
+            () => refreshClassifierCategories()
+        ));
 
     const bookingsModule = options.bookingsModule
         ? await options.bookingsModule(catalogModule)
@@ -79,6 +85,15 @@ export async function createCoreModule(
                   catalogModule.catalogReader.categoryExists(categoryId),
           });
 
+    if (!options.bookingsModule) {
+        refreshClassifierCategories = async () => {
+            await bookingsModule.goodsClassifier.refreshCategories(
+                await catalogModule.catalogReader.listCategories()
+            );
+        };
+        await refreshClassifierCategories();
+    }
+
     return {
         bookings: bookingsModule,
         catalog: catalogModule,
@@ -89,12 +104,13 @@ export async function createCoreModule(
 
 async function createDefaultCatalogModule(
     bookingRepository: BookingRepository,
-    corePool?: ReturnType<typeof createPgPool>
+    corePool?: ReturnType<typeof createPgPool>,
+    onCategoriesChanged?: () => Promise<void>
 ): Promise<CatalogModule> {
     const ruleUsageChecker = createBookingRuleUsageChecker(bookingRepository);
 
     if (!corePool) {
-        return createCatalogModule({ ruleUsageChecker });
+        return createCatalogModule({ ruleUsageChecker, onCategoriesChanged });
     }
 
     const pgCategoryRepository = new PostgresCategoryRepository(corePool);
@@ -110,6 +126,7 @@ async function createDefaultCatalogModule(
         nextAdminCategoryId: nextAdminCategoryId(existingCategories),
         cacheStore,
         cacheTtlSeconds: resolveRedisCacheTtlSeconds(),
+        onCategoriesChanged,
     });
 }
 

@@ -71,12 +71,7 @@ export async function buildClassificationStrategy(
 ): Promise<ClassificationStrategy> {
     switch (id) {
         case 'keyword':
-            return new KeywordHeuristicStrategy(
-                categories.map((category) => ({
-                    categoryId: category.id,
-                    keywords: deriveKeywords(category),
-                }))
-            );
+            return new KeywordHeuristicStrategy(keywordRulesFromCategories(categories));
         case 'semantic':
             return SemanticSearchStrategy.create(
                 categories.map((category) => ({
@@ -93,5 +88,42 @@ export async function buildClassificationStrategy(
                 })),
                 providers.llmProvider ?? new OllamaLlmProvider()
             );
+    }
+}
+
+function keywordRulesFromCategories(categories: MoveCategory[]) {
+    return categories.map((category) => ({
+        categoryId: category.id,
+        keywords: deriveKeywords(category),
+    }));
+}
+
+/** Refreshes the MOVE category list inside the active strategy (rules, embeddings or LLM catalog). */
+export async function refreshClassificationStrategy(
+    strategy: ClassificationStrategy,
+    categories: MoveCategory[]
+): Promise<void> {
+    if (strategy instanceof KeywordHeuristicStrategy) {
+        strategy.refreshRules(keywordRulesFromCategories(categories));
+        return;
+    }
+
+    if (strategy instanceof SemanticSearchStrategy) {
+        await strategy.refreshCategories(
+            categories.map((category) => ({
+                categoryId: category.id,
+                representativeText: categoryRepresentativeText(category),
+            }))
+        );
+        return;
+    }
+
+    if (strategy instanceof LocalLlmClassificationStrategy) {
+        strategy.refreshCategories(
+            categories.map((category) => ({
+                categoryId: category.id,
+                label: categoryRepresentativeText(category),
+            }))
+        );
     }
 }

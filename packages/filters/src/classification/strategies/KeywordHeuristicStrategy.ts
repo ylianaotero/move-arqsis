@@ -19,10 +19,14 @@ export class KeywordHeuristicStrategy implements ClassificationStrategy {
     readonly id: string;
 
     constructor(
-        private readonly rules: KeywordRule[],
+        private rules: KeywordRule[],
         id = 'keyword-heuristic'
     ) {
         this.id = id;
+    }
+
+    refreshRules(rules: KeywordRule[]): void {
+        this.rules = rules;
     }
 
     classify(data: TextProcessingData): ClassificationResult {

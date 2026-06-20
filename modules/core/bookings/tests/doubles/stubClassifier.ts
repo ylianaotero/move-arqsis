@@ -13,6 +13,7 @@ export function createStubClassifier(
             categoryId: categoryByDescription[description] ?? null,
             strategyId,
         }),
+        refreshCategories: async () => {},
     };
 }
 
@@ -22,5 +23,6 @@ export function createFailingClassifier(): GoodsClassifier {
         classify: async (): Promise<GoodsClassification> => {
             throw new Error('classifier unavailable');
         },
+        refreshCategories: async () => {},
     };
 }
