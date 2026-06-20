@@ -1,22 +1,30 @@
+import { collectPageValidationErrors, DEFAULT_PAGE_SIZE } from '@move/shared/application';
 import { BookingNotFoundError, BookingValidationError } from '../domain/errors';
-import type { Booking } from '../domain/Booking';
+import { BookingStatus, type Booking } from '../domain/Booking';
 
-import type { BookingQueryFilter, BookingRepository } from './ports/BookingRepository';
+import type {
+    BookingQueryFilter,
+    BookingQueryPage,
+    BookingRepository,
+} from './ports/BookingRepository';
 
 export interface QueryBookingsDeps {
     repository: BookingRepository;
 }
 
-// F7: customer-facing booking lookup, with filters scoped to a customer.
 export class QueryBookings {
     constructor(private readonly deps: QueryBookingsDeps) {}
 
-    async list(filter: BookingQueryFilter): Promise<Booking[]> {
-        this.validateFilter(filter);
-        return this.deps.repository.query({
-            ...filter,
-            customerId: filter.customerId.trim(),
-        });
+    async list(
+        filter: Omit<BookingQueryFilter, 'page' | 'pageSize' | 'sortDirection'> & {
+            page?: number;
+            pageSize?: number;
+            sortDirection?: 'asc' | 'desc';
+        }
+    ): Promise<BookingQueryPage> {
+        const normalizedFilter = this.normalizeFilter(filter);
+        this.validateFilter(normalizedFilter);
+        return this.deps.repository.query(normalizedFilter);
     }
 
     async getById(bookingId: string): Promise<Booking> {
@@ -30,12 +38,30 @@ export class QueryBookings {
         return booking;
     }
 
+    private normalizeFilter(
+        filter: Omit<BookingQueryFilter, 'page' | 'pageSize' | 'sortDirection'> & {
+            page?: number;
+            pageSize?: number;
+            sortDirection?: 'asc' | 'desc';
+        }
+    ): BookingQueryFilter {
+        const customerId = filter.customerId?.trim();
+
+        return {
+            ...filter,
+            customerId: customerId === '' ? undefined : customerId,
+            page: filter.page ?? 1,
+            pageSize: filter.pageSize ?? DEFAULT_PAGE_SIZE,
+            sortDirection:
+                filter.sortDirection ??
+                (filter.status === BookingStatus.RequiresManualClassification ? 'asc' : 'desc'),
+        };
+    }
+
     private validateFilter(filter: BookingQueryFilter): void {
         const errors: string[] = [];
 
-        if (!filter.customerId?.trim()) {
-            errors.push('customerId is required.');
-        }
+        errors.push(...collectPageValidationErrors(filter.page, filter.pageSize));
 
         this.collectDateRangeError(errors, filter.dateFrom, filter.dateTo, 'dateFrom', 'dateTo');
         this.collectDateRangeError(

@@ -1,16 +1,16 @@
 import type { PreRegisteredGoodsProvider } from '@move/bookings';
-import type { CompanyPreRegistrationRepository } from '@move/catalog';
+import type { CachedCatalogReader } from '@move/catalog';
 
 /**
- * Adapter that lets the bookings module (F4.2) read the company's pre-registered goods owned by the
- * catalog module (F3), without bookings depending on catalog directly.
+ * Adapter that lets the bookings module (F4.2) read pre-registered goods via
+ * {@link CachedCatalogReader} (Redis → Postgres), without bookings depending on catalog repos.
  */
 export function createPreRegisteredGoodsProvider(
-    repository: CompanyPreRegistrationRepository
+    catalogReader: CachedCatalogReader
 ): PreRegisteredGoodsProvider {
     return {
         async findById(companyId: string, goodId: string) {
-            const good = await repository.findGood(companyId, goodId);
+            const good = await catalogReader.findPreRegisteredGood(companyId, goodId);
             if (!good) {
                 return null;
             }

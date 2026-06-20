@@ -4,10 +4,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
     InMemoryCategoryRepository,
     InMemoryCategoryRuleRepository,
+    InMemoryCompanyPreRegistrationRepository,
     ManageCategories,
     type RuleUsageChecker,
 } from '../../src';
 import { CatalogConflictError, CatalogNotFoundError, CatalogValidationError } from '../../src/domain/errors';
+
+import { createTestCatalogReader } from '../doubles/cachedCatalogReader';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
 const CSV_CATEGORY: MoveCategory = {
@@ -38,6 +41,11 @@ beforeEach(() => {
         categoryRepository,
         categoryRuleRepository,
         ruleUsageChecker,
+        catalogReader: createTestCatalogReader({
+            categories: categoryRepository,
+            categoryRules: categoryRuleRepository,
+            preRegistration: new InMemoryCompanyPreRegistrationRepository(),
+        }),
     });
 });
 

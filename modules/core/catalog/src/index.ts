@@ -3,6 +3,7 @@ export {
     type PreRegisteredGood,
 } from './domain/CompanyPreRegistration';
 export { CatalogValidationError, CatalogNotFoundError, CatalogConflictError } from './domain/errors';
+export type { Vehicle } from './domain/Vehicle';
 
 export type { CompanyPreRegistrationRepository } from './application/contracts/CompanyPreRegistrationRepository';
 export type { CategoryRepository } from './application/contracts/CategoryRepository';
@@ -44,3 +45,5 @@ export { InMemoryVehicleRepository } from './infrastructure/InMemoryVehicleRepos
 export { PostgresCompanyPreRegistrationRepository } from './infrastructure/PostgresCompanyPreRegistrationRepository';
 export { PostgresCategoryRepository } from './infrastructure/PostgresCategoryRepository';
 export { PostgresCategoryRuleRepository } from './infrastructure/PostgresCategoryRuleRepository';
+export { CachedCatalogReader } from './infrastructure/CachedCatalogReader';
+export type { CachedCatalogReaderDeps } from './infrastructure/CachedCatalogReader';

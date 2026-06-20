@@ -1,4 +1,4 @@
-import type { Vehicle } from '@move/shared/domain';
+import type { Vehicle } from '../../src/domain/Vehicle';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { InMemoryVehicleRepository } from '../../src';

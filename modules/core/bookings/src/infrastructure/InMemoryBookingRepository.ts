@@ -1,5 +1,12 @@
-import type { BookingQueryFilter, BookingRepository } from '../application/ports/BookingRepository';
-import { BookingStatus, type Booking } from '../domain/Booking';
+import type { BookingQueryFilter, BookingQueryPage, BookingRepository } from '../application/ports/BookingRepository';
+import { toBookingListItem } from '../application/ports/BookingListItem';
+import {
+    buildQueryPage,
+    compareByCreatedAtAsc,
+    compareByCreatedAtDesc,
+    slicePage,
+} from '@move/shared/application';
+import type { Booking } from '../domain/Booking';
 
 // In-memory implementation of the booking repository, for tests and initial development.
 export class InMemoryBookingRepository implements BookingRepository {
@@ -13,19 +20,21 @@ export class InMemoryBookingRepository implements BookingRepository {
         return this.bookings.get(id) ?? null;
     }
 
-    async query(filter: BookingQueryFilter): Promise<Booking[]> {
-        const bookings = Array.from(this.bookings.values());
+    async query(filter: BookingQueryFilter): Promise<BookingQueryPage> {
+        const compare =
+            filter.sortDirection === 'asc' ? compareByCreatedAtAsc : compareByCreatedAtDesc;
 
-        const bookingsFiltered = bookings.filter((booking) => this.matchesFilter(booking, filter));
-        const bookingsSorted = bookingsFiltered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+        const bookingsFiltered = Array.from(this.bookings.values())
+            .filter((booking) => this.matchesFilter(booking, filter))
+            .sort(compare)
+            .map(toBookingListItem);
 
-        return bookingsSorted;
-    }
-
-    async findByStatus(status: BookingStatus): Promise<Booking[]> {
-        return Array.from(this.bookings.values())
-            .filter((booking) => booking.status === status)
-            .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+        return buildQueryPage(
+            slicePage(bookingsFiltered, filter.page, filter.pageSize),
+            filter.page,
+            filter.pageSize,
+            bookingsFiltered.length
+        );
     }
 
     async hasBookingUsingCategory(categoryId: string): Promise<boolean> {
@@ -38,7 +47,8 @@ export class InMemoryBookingRepository implements BookingRepository {
     }
 
     private matchesFilter(booking: Booking, filter: BookingQueryFilter): boolean {
-        const matchesCustomerId = booking.customerId === filter.customerId;
+        const matchesCustomerId =
+            filter.customerId === undefined || booking.customerId === filter.customerId;
         const matchesStatus = filter.status === undefined || booking.status === filter.status;
         const matchesDate = this.isWithinRange(booking.date, filter.dateFrom, filter.dateTo);
         const matchesCreatedAt = this.isWithinRange(booking.createdAt, filter.createdFrom, filter.createdTo);

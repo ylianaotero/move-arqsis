@@ -2,12 +2,14 @@ import type { Clock, IdGenerator } from '@move/shared/application';
 
 import type { CompanyPreRegistration, PreRegisteredGood } from '../domain/CompanyPreRegistration';
 import { CatalogNotFoundError, CatalogValidationError } from '../domain/errors';
+import type { CachedCatalogReader } from '../infrastructure/CachedCatalogReader';
 import type { CompanyPreRegistrationRepository } from './contracts/CompanyPreRegistrationRepository';
 
 export interface ManageCompanyPreRegistrationDeps {
     clock: Clock;
     idGenerator: IdGenerator;
     repository: CompanyPreRegistrationRepository;
+    catalogReader: CachedCatalogReader;
     isValidCategoryId: (categoryId: string) => boolean | Promise<boolean>;
 }
 
@@ -34,13 +36,16 @@ export class ManageCompanyPreRegistration {
 
     list(companyId: string): Promise<CompanyPreRegistration> {
         this.validateCompanyId(companyId);
-        return this.deps.repository.list(companyId.trim());
+        return this.deps.catalogReader.listPreRegistration(companyId.trim());
     }
 
     async getGood(companyId: string, goodId: string): Promise<PreRegisteredGood> {
         this.validateCompanyId(companyId);
         this.validateId(goodId, 'goodId');
-        const good = await this.deps.repository.findGood(companyId.trim(), goodId);
+        const good = await this.deps.catalogReader.findPreRegisteredGood(
+            companyId.trim(),
+            goodId
+        );
         if (!good) {
             throw new CatalogNotFoundError('Pre-registered good does not exist.');
         }
@@ -64,6 +69,7 @@ export class ManageCompanyPreRegistration {
         };
 
         await this.deps.repository.saveGood(good);
+        await this.deps.catalogReader.invalidatePreRegistration(good.companyId, good.id);
         return good;
     }
 
@@ -84,6 +90,7 @@ export class ManageCompanyPreRegistration {
         good.destination = normalizeOptional(input.destination);
         good.updatedAt = this.deps.clock.now();
         await this.deps.repository.saveGood(good);
+        await this.deps.catalogReader.invalidatePreRegistration(good.companyId, good.id);
         return good;
     }
 
@@ -94,6 +101,7 @@ export class ManageCompanyPreRegistration {
         if (!deleted) {
             throw new CatalogNotFoundError('Pre-registered good does not exist.');
         }
+        await this.deps.catalogReader.invalidatePreRegistration(companyId.trim(), goodId);
     }
 
     private async validateGoodInput(input: RegisterGoodInput): Promise<void> {

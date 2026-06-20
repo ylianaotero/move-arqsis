@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { BookingRepository } from '../../src/application/ports/BookingRepository';
+import { DEFAULT_PAGE_SIZE } from '@move/shared/application';
 import { BookingStatus, type Booking } from '../../src/domain/Booking';
 
 export function sampleBooking(overrides: Partial<Booking> = {}): Booking {
@@ -57,13 +58,20 @@ export function describeBookingRepositoryContract(
         });
 
         describe('query', () => {
+            const baseFilter = {
+                customerId: 'cust-1',
+                page: 1,
+                pageSize: DEFAULT_PAGE_SIZE,
+                sortDirection: 'desc' as const,
+            };
+
             it('returns only the bookings of the given customer', async () => {
                 await repository.save(sampleBooking({ id: 'a', customerId: 'cust-1' }));
                 await repository.save(sampleBooking({ id: 'b', customerId: 'cust-2' }));
 
-                const result = await repository.query({ customerId: 'cust-1' });
+                const result = await repository.query(baseFilter);
 
-                expect(result.map((b) => b.id)).toEqual(['a']);
+                expect(result.items.map((b) => b.id)).toEqual(['a']);
             });
 
             it('filters by status', async () => {
@@ -75,11 +83,11 @@ export function describeBookingRepositoryContract(
                 );
 
                 const result = await repository.query({
-                    customerId: 'cust-1',
+                    ...baseFilter,
                     status: BookingStatus.PendingClassification,
                 });
 
-                expect(result.map((b) => b.id)).toEqual(['pending']);
+                expect(result.items.map((b) => b.id)).toEqual(['pending']);
             });
 
             it('filters by the transport date range (dateFrom/dateTo, inclusive)', async () => {
@@ -94,12 +102,12 @@ export function describeBookingRepositoryContract(
                 );
 
                 const result = await repository.query({
-                    customerId: 'cust-1',
+                    ...baseFilter,
                     dateFrom: new Date('2026-06-01T00:00:00Z'),
                     dateTo: new Date('2026-06-30T23:59:59Z'),
                 });
 
-                expect(result.map((b) => b.id)).toEqual(['inside']);
+                expect(result.items.map((b) => b.id)).toEqual(['inside']);
             });
 
             it('filters by the creation date range (createdFrom/createdTo, inclusive)', async () => {
@@ -111,11 +119,11 @@ export function describeBookingRepositoryContract(
                 );
 
                 const result = await repository.query({
-                    customerId: 'cust-1',
+                    ...baseFilter,
                     createdFrom: new Date('2026-02-01T00:00:00Z'),
                 });
 
-                expect(result.map((b) => b.id)).toEqual(['recent']);
+                expect(result.items.map((b) => b.id)).toEqual(['recent']);
             });
 
             it('combines both date ranges', async () => {
@@ -135,16 +143,16 @@ export function describeBookingRepositoryContract(
                 );
 
                 const result = await repository.query({
-                    customerId: 'cust-1',
+                    ...baseFilter,
                     dateFrom: new Date('2026-06-01T00:00:00Z'),
                     dateTo: new Date('2026-06-30T23:59:59Z'),
                     createdFrom: new Date('2026-02-01T00:00:00Z'),
                 });
 
-                expect(result.map((b) => b.id)).toEqual(['match']);
+                expect(result.items.map((b) => b.id)).toEqual(['match']);
             });
 
-            it('orders results by createdAt descending', async () => {
+            it('orders results by createdAt descending, then id descending', async () => {
                 await repository.save(
                     sampleBooking({ id: 'oldest', createdAt: new Date('2026-01-01T12:00:00Z') })
                 );
@@ -155,14 +163,83 @@ export function describeBookingRepositoryContract(
                     sampleBooking({ id: 'middle', createdAt: new Date('2026-02-01T12:00:00Z') })
                 );
 
-                const result = await repository.query({ customerId: 'cust-1' });
+                const result = await repository.query(baseFilter);
 
-                expect(result.map((b) => b.id)).toEqual(['newest', 'middle', 'oldest']);
+                expect(result.items.map((b) => b.id)).toEqual(['newest', 'middle', 'oldest']);
             });
-        });
 
-        describe('findByStatus', () => {
-            it('returns all bookings in the given status ordered by createdAt ascending', async () => {
+            it('paginates with page and pageSize', async () => {
+                await repository.save(
+                    sampleBooking({ id: 'b-3', createdAt: new Date('2026-01-01T12:00:00Z') })
+                );
+                await repository.save(
+                    sampleBooking({ id: 'b-2', createdAt: new Date('2026-02-01T12:00:00Z') })
+                );
+                await repository.save(
+                    sampleBooking({ id: 'b-1', createdAt: new Date('2026-03-01T12:00:00Z') })
+                );
+
+                const firstPage = await repository.query({ ...baseFilter, page: 1, pageSize: 2 });
+
+                expect(firstPage.items.map((booking) => booking.id)).toEqual(['b-1', 'b-2']);
+                expect(firstPage.page).toBe(1);
+                expect(firstPage.pageSize).toBe(2);
+                expect(firstPage.totalItems).toBe(3);
+                expect(firstPage.totalPages).toBe(2);
+
+                const secondPage = await repository.query({ ...baseFilter, page: 2, pageSize: 2 });
+
+                expect(secondPage.items.map((booking) => booking.id)).toEqual(['b-3']);
+                expect(secondPage.page).toBe(2);
+                expect(secondPage.totalItems).toBe(3);
+            });
+
+            it('uses id as a tiebreaker when createdAt matches', async () => {
+                const createdAt = new Date('2026-02-01T12:00:00Z');
+                await repository.save(sampleBooking({ id: 'b-a', createdAt }));
+                await repository.save(sampleBooking({ id: 'b-z', createdAt }));
+
+                const result = await repository.query({ ...baseFilter, page: 1, pageSize: 1 });
+
+                expect(result.items.map((booking) => booking.id)).toEqual(['b-z']);
+                expect(result.totalItems).toBe(2);
+            });
+            it('returns goodsCount without loading full goods', async () => {
+                await repository.save(
+                    sampleBooking({
+                        id: 'with-goods',
+                        goods: [
+                            { description: 'monitor', categoryId: '56' },
+                            { description: 'perfume', categoryId: '46' },
+                        ],
+                    })
+                );
+
+                const result = await repository.query(baseFilter);
+
+                expect(result.items).toHaveLength(1);
+                expect(result.items[0]).toMatchObject({ id: 'with-goods', goodsCount: 2 });
+                expect(result.items[0]).not.toHaveProperty('goods');
+            });
+
+            it('returns all bookings when customerId is omitted', async () => {
+                await repository.save(
+                    sampleBooking({ id: 'oldest', createdAt: new Date('2026-01-01T12:00:00Z') })
+                );
+                await repository.save(
+                    sampleBooking({ id: 'newest', createdAt: new Date('2026-03-01T12:00:00Z') })
+                );
+
+                const result = await repository.query({
+                    page: 1,
+                    pageSize: DEFAULT_PAGE_SIZE,
+                    sortDirection: 'desc',
+                });
+
+                expect(result.items.map((b) => b.id)).toEqual(['newest', 'oldest']);
+            });
+
+            it('filters by status ordered by createdAt ascending (F19 FIFO)', async () => {
                 await repository.save(
                     sampleBooking({
                         id: 'older',
@@ -181,11 +258,14 @@ export function describeBookingRepositoryContract(
                     sampleBooking({ id: 'ready', status: BookingStatus.ReadyForPayment })
                 );
 
-                const result = await repository.findByStatus(
-                    BookingStatus.RequiresManualClassification
-                );
+                const result = await repository.query({
+                    status: BookingStatus.RequiresManualClassification,
+                    page: 1,
+                    pageSize: DEFAULT_PAGE_SIZE,
+                    sortDirection: 'asc',
+                });
 
-                expect(result.map((b) => b.id)).toEqual(['older', 'newer']);
+                expect(result.items.map((b) => b.id)).toEqual(['older', 'newer']);
             });
         });
 

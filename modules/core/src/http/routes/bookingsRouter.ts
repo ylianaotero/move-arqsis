@@ -2,7 +2,8 @@ import {
     BookingStatus,
     BookingValidationError,
     type Booking,
-    type BookingQueryFilter,
+    type BookingListItem,
+    type QueryBookings,
     type CompanyBookingGoodInput,
 } from '@move/bookings';
 import { Router, type Request, type Response } from 'express';
@@ -24,9 +25,9 @@ type CategoryNameResolver = (categoryId: string | null) => string | null;
  * The customer role is discriminated by the optional `companyId`: when absent the booking belongs to
  * an individual customer (F4.1); when present it belongs to a company customer (F4.2).
  *
- * F19 (operador): `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` lista la cola durable;
- * `POST /bookings/:id/classify` y `POST /bookings/:id/reject` completan el flujo manual.
- * Las restricciones por rol se aplicarán en el gateway cuando exista autenticación.
+ * F19: `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` sin customerId (paginado FIFO).
+ * Listado global: `GET /bookings?pageSize=50` sin customerId (paginado, más recientes primero).
+ * Con `customerId` → listado F7 del cliente. Quién puede llamar cada variante lo define el gateway (módulo api).
  */
 export function createBookingsRouter(bookings: BookingsModule): Router {
     const router = Router();
@@ -38,22 +39,14 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
         .route('/')
         .get(
             asyncHandler(async (req: Request, res: Response) => {
-                const status = parseOptionalStatus(req.query.status);
-                if (
-                    status === BookingStatus.RequiresManualClassification &&
-                    !hasQueryCustomerId(req.query.customerId)
-                ) {
-                    const pending = await bookings.queryPendingClassification.list();
-                    res.status(200).json(
-                        pending.map((booking) => serializeBooking(booking, resolveCategoryName))
-                    );
-                    return;
-                }
-
-                const bookingsForCustomer = await bookings.queryBookings.list(parseBookingQuery(req.query));
-                res.status(200).json(
-                    bookingsForCustomer.map((booking) => serializeBooking(booking, resolveCategoryName))
-                );
+                const page = await bookings.queryBookings.list(parseBookingListQuery(req.query));
+                res.status(200).json({
+                    items: page.items.map((item) => serializeBookingListItem(item, resolveCategoryName)),
+                    page: page.page,
+                    pageSize: page.pageSize,
+                    totalItems: page.totalItems,
+                    totalPages: page.totalPages,
+                });
             })
         )
         .post(
@@ -64,14 +57,14 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
                     const booking = await bookings.createCompanyBooking.execute(
                         parseCreateCompanyBooking(req.body, companyId)
                     );
-                    res.status(201).json(serializeBooking(booking, resolveCategoryName));
+                    res.status(201).json(serializeBookingDetail(booking, resolveCategoryName));
                     return;
                 }
 
                 const booking = await bookings.createIndividualBooking.execute(
                     parseCreateIndividualBooking(req.body)
                 );
-                res.status(201).json(serializeBooking(booking, resolveCategoryName));
+                res.status(201).json(serializeBookingDetail(booking, resolveCategoryName));
             })
         )
         .all((_req: Request, res: Response) => {
@@ -88,7 +81,7 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
                     bookingId: req.params.bookingId,
                     assignments,
                 });
-                res.status(200).json(serializeBooking(booking, resolveCategoryName));
+                res.status(200).json(serializeBookingDetail(booking, resolveCategoryName));
             })
         )
         .all((_req: Request, res: Response) => {
@@ -102,7 +95,7 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
                 const booking = await bookings.rejectBookingByOperator.execute({
                     bookingId: req.params.bookingId,
                 });
-                res.status(200).json(serializeBooking(booking, resolveCategoryName));
+                res.status(200).json(serializeBookingDetail(booking, resolveCategoryName));
             })
         )
         .all((_req: Request, res: Response) => {
@@ -114,7 +107,7 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
         .get(
             asyncHandler(async (req: Request, res: Response) => {
                 const booking = await bookings.queryBookings.getById(req.params.bookingId);
-                res.status(200).json(serializeBooking(booking, resolveCategoryName));
+                res.status(200).json(serializeBookingDetail(booking, resolveCategoryName));
             })
         )
         .all((_req: Request, res: Response) => {
@@ -124,18 +117,21 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
     return router;
 }
 
-function hasQueryCustomerId(value: unknown): boolean {
-    return typeof value === 'string' && value.trim().length > 0;
-}
+function parseBookingListQuery(query: Request['query']): Parameters<QueryBookings['list']>[0] {
+    const customerId =
+        typeof query.customerId === 'string' && query.customerId.trim().length > 0
+            ? query.customerId.trim()
+            : undefined;
 
-function parseBookingQuery(query: Request['query']): BookingQueryFilter {
     return {
-        customerId: requireQueryString(query.customerId, 'customerId'),
+        customerId,
         status: parseOptionalStatus(query.status),
         dateFrom: parseOptionalQueryDate(query.dateFrom, 'dateFrom'),
         dateTo: parseOptionalQueryDate(query.dateTo, 'dateTo'),
         createdFrom: parseOptionalQueryDate(query.createdFrom, 'createdFrom'),
         createdTo: parseOptionalQueryDate(query.createdTo, 'createdTo'),
+        page: parseOptionalQueryPage(query.page),
+        pageSize: parseOptionalQueryPageSize(query.pageSize),
     };
 }
 
@@ -267,11 +263,24 @@ function parseOptionalQueryDate(value: unknown, fieldName: string): Date | undef
     return new Date(value);
 }
 
-function requireQueryString(value: unknown, fieldName: string): string {
-    if (typeof value !== 'string' || !value.trim()) {
-        throw new BookingValidationError([`${fieldName} is required.`]);
+function parseOptionalQueryPage(value: unknown): number | undefined {
+    if (value === undefined) {
+        return undefined;
     }
-    return value.trim();
+    if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+        throw new BookingValidationError(['page must be a positive integer.']);
+    }
+    return Number.parseInt(value, 10);
+}
+
+function parseOptionalQueryPageSize(value: unknown): number | undefined {
+    if (value === undefined) {
+        return undefined;
+    }
+    if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+        throw new BookingValidationError(['pageSize must be a positive integer.']);
+    }
+    return Number.parseInt(value, 10);
 }
 
 function parseOptionalStatus(value: unknown): BookingStatus | undefined {
@@ -328,7 +337,26 @@ function requireNonNegativeInteger(value: unknown, fieldName: string): number {
     return value;
 }
 
-function serializeBooking(booking: Booking, resolveCategoryName: CategoryNameResolver): object {
+function serializeBookingListItem(
+    item: BookingListItem,
+    resolveCategoryName: CategoryNameResolver
+): object {
+    return {
+        id: item.id,
+        customerId: item.customerId,
+        companyId: item.companyId,
+        origin: item.origin,
+        destination: item.destination,
+        date: item.date.toISOString(),
+        inferredCategoryId: item.inferredCategoryId,
+        inferredCategoryName: resolveCategoryName(item.inferredCategoryId),
+        goodsCount: item.goodsCount,
+        status: item.status,
+        createdAt: item.createdAt.toISOString(),
+    };
+}
+
+function serializeBookingDetail(booking: Booking, resolveCategoryName: CategoryNameResolver): object {
     return {
         id: booking.id,
         customerId: booking.customerId,

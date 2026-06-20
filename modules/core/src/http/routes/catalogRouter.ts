@@ -1,5 +1,6 @@
 import { CatalogValidationError, type PreRegisteredGood } from '@move/catalog';
-import type { CategoryRule, MoveCategory, Vehicle } from '@move/shared/domain';
+import type { CategoryRule, MoveCategory } from '@move/shared/domain';
+import type { Vehicle } from '@move/catalog';
 import { Router, type Request, type Response } from 'express';
 
 import type { CatalogModule } from '../../bootstrap/catalogModule';
@@ -44,7 +45,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
     const router = Router();
 
     const loadCategoryNames = async (): Promise<Map<string, string>> => {
-        const categories = await catalog.categoryRepository.list();
+        const categories = await catalog.catalogReader.listCategories();
         return new Map(categories.map((category) => [category.id, category.nameEs]));
     };
 

@@ -7,12 +7,14 @@ import {
     ManageCategoryRules,
     ManageCompanyPreRegistration,
     ManageVehicles,
+    CachedCatalogReader,
     type CategoryRepository,
     type CategoryRuleRepository,
     type CompanyPreRegistrationRepository,
     type RuleUsageChecker,
     type VehicleRepository,
 } from '@move/catalog';
+import type { CacheStore } from '@move/shared/application';
 import {
     loadMoveCategoriesFromCsv,
     SequentialNumericIdGenerator,
@@ -31,6 +33,9 @@ export interface CreateCatalogModuleOptions {
     companyPreRegistrationRepository?: CompanyPreRegistrationRepository;
     /** First free admin category id; required when using Postgres (categories already in DB). */
     nextAdminCategoryId?: number;
+    /** Redis u otro backend; si no se pasa, las lecturas van directo a Postgres/InMemory. */
+    cacheStore?: CacheStore;
+    cacheTtlSeconds?: number;
 }
 
 export interface CatalogModule {
@@ -40,7 +45,9 @@ export interface CatalogModule {
     manageVehicles: ManageVehicles;
     companyPreRegistrationRepository: CompanyPreRegistrationRepository;
     categoryRepository: CategoryRepository;
+    categoryRuleRepository: CategoryRuleRepository;
     vehicleRepository: VehicleRepository;
+    catalogReader: CachedCatalogReader;
 }
 
 /**
@@ -62,13 +69,21 @@ export function createCatalogModule(options: CreateCatalogModuleOptions): Catalo
         options.categoryRepository ?? new InMemoryCategoryRepository(seedCategories);
     const categoryRuleRepository =
         options.categoryRuleRepository ?? new InMemoryCategoryRuleRepository();
-    const ruleUsageChecker = options.ruleUsageChecker;
+
+    const catalogReader = new CachedCatalogReader({
+        categories: categoryRepository,
+        categoryRules: categoryRuleRepository,
+        preRegistration: companyPreRegistrationRepository,
+        cache: options.cacheStore,
+        ttlSeconds: options.cacheTtlSeconds,
+    });
 
     const manageCompanyPreRegistration = new ManageCompanyPreRegistration({
         clock,
         idGenerator: new UuidGenerator(),
         repository: companyPreRegistrationRepository,
-        isValidCategoryId: (categoryId) => categoryRepository.exists(categoryId),
+        catalogReader,
+        isValidCategoryId: (categoryId) => catalogReader.categoryExists(categoryId),
     });
 
     const manageCategories = new ManageCategories({
@@ -77,14 +92,16 @@ export function createCatalogModule(options: CreateCatalogModuleOptions): Catalo
         ),
         categoryRepository,
         categoryRuleRepository,
-        ruleUsageChecker,
+        ruleUsageChecker: options.ruleUsageChecker,
+        catalogReader,
     });
 
     const manageCategoryRules = new ManageCategoryRules({
         clock,
         categoryRepository,
         categoryRuleRepository,
-        ruleUsageChecker,
+        ruleUsageChecker: options.ruleUsageChecker,
+        catalogReader,
     });
 
     const manageVehicles = new ManageVehicles({
@@ -100,7 +117,9 @@ export function createCatalogModule(options: CreateCatalogModuleOptions): Catalo
         manageVehicles,
         companyPreRegistrationRepository,
         categoryRepository,
+        categoryRuleRepository,
         vehicleRepository,
+        catalogReader,
     };
 }
 

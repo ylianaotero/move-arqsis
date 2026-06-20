@@ -1,5 +1,5 @@
 import type { Clock, IdGenerator } from '@move/shared/application';
-import type { Vehicle } from '@move/shared/domain';
+import type { Vehicle } from '../domain/Vehicle';
 
 import { CatalogConflictError, CatalogNotFoundError, CatalogValidationError } from '../domain/errors';
 import type { VehicleRepository } from './contracts/VehicleRepository';

@@ -46,9 +46,7 @@ beforeEach(async () => {
         individualStrategyId: 'keyword',
         companyStrategyId: 'keyword',
         repository: bookingRepository,
-        preRegisteredGoods: createPreRegisteredGoodsProvider(
-            catalogModule.companyPreRegistrationRepository
-        ),
+        preRegisteredGoods: createPreRegisteredGoodsProvider(catalogModule.catalogReader),
     });
     server = createServer(createCoreApp({ bookings: bookingsModule, catalog: catalogModule }));
     await new Promise<void>((resolve) => {
@@ -331,24 +329,56 @@ describe('createCoreApp', () => {
         const body = await response.json();
 
         expect(response.status).toBe(200);
-        expect(body).toHaveLength(1);
-        expect(body[0]).toMatchObject({
+        expect(body.items).toHaveLength(1);
+        expect(body.page).toBe(1);
+        expect(body.totalItems).toBe(1);
+        expect(body.items[0]).toMatchObject({
             id: mine.id,
             customerId: 'cust-7',
             status: 'READY_FOR_PAYMENT',
-            cost: null,
-            assignedResources: null,
-            flight: null,
+            goodsCount: 1,
+        });
+        expect(body.items[0]).not.toHaveProperty('goods');
+    });
+
+    it('lists all bookings without customerId (paginated)', async () => {
+        await fetch(`${baseUrl}/bookings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                customerId: 'cust-op-global-1',
+                origin: 'Centro',
+                destination: 'Pocitos',
+                date: futureIsoDate(),
+                goods: [{ description: 'un monitor' }],
+            }),
+        });
+        await fetch(`${baseUrl}/bookings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                customerId: 'cust-op-global-2',
+                origin: 'Centro',
+                destination: 'Aeropuerto',
+                date: futureIsoDate(),
+                goods: [{ description: 'otro monitor' }],
+            }),
+        });
+
+        const response = await fetch(`${baseUrl}/bookings?pageSize=50`);
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body.items).toHaveLength(2);
+        expect(body).toMatchObject({
+            page: 1,
+            pageSize: 50,
+            totalItems: 2,
+            totalPages: 1,
         });
     });
 
-    it('returns 400 when listing bookings without customerId unless querying operator pending queue (F7/F19)', async () => {
-        const response = await fetch(`${baseUrl}/bookings`);
-
-        expect(response.status).toBe(400);
-    });
-
-    it('lists bookings pending manual classification for the operator (F19)', async () => {
+    it('lists bookings pending manual classification without customerId (F19)', async () => {
         const created = await (
             await fetch(`${baseUrl}/bookings`, {
                 method: 'POST',
@@ -371,8 +401,8 @@ describe('createCoreApp', () => {
         const pending = await listResponse.json();
 
         expect(listResponse.status).toBe(200);
-        expect(pending).toHaveLength(1);
-        expect(pending[0]).toMatchObject({
+        expect(pending.items).toHaveLength(1);
+        expect(pending.items[0]).toMatchObject({
             id: created.id,
             status: 'REQUIRES_MANUAL_CLASSIFICATION',
         });
@@ -403,10 +433,12 @@ describe('createCoreApp', () => {
         expect(classifyResponse.status).toBe(200);
         expect(classified.status).toBe('READY_FOR_PAYMENT');
 
-        const emptyQueue = await (
+        const queueAfterClassify = await (
             await fetch(`${baseUrl}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION`)
         ).json();
-        expect(emptyQueue).toEqual([]);
+        expect(queueAfterClassify.items.some((booking: { id: string }) => booking.id === created.id)).toBe(
+            false
+        );
 
         const rejectCandidate = await (
             await fetch(`${baseUrl}/bookings`, {
@@ -457,6 +489,14 @@ describe('createCoreApp', () => {
             assignedResources: null,
             flight: null,
         });
+        expect(body.goods).toEqual([
+            expect.objectContaining({
+                description: 'dos monitores',
+                categoryId: '56',
+                categoryName: 'Monitores de Computadora',
+            }),
+        ]);
+        expect(body).not.toHaveProperty('goodsCount');
     });
 
     it('returns 404 for a non-existent booking id (F7)', async () => {

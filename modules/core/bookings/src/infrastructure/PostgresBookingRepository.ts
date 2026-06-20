@@ -1,10 +1,12 @@
 import type pg from 'pg';
 
-import type { BookingQueryFilter, BookingRepository } from '../application/ports/BookingRepository';
+import type { BookingQueryFilter, BookingQueryPage, BookingRepository } from '../application/ports/BookingRepository';
+import type { BookingListItem } from '../application/ports/BookingListItem';
+import { buildQueryPage, pageOffset } from '@move/shared/application';
 import { BookingStatus, type Booking } from '../domain/Booking';
 import type { Good } from '../domain/Good';
 
-interface BookingRow {
+interface BookingDetailRow {
     id: string;
     customer_id: string;
     company_id: string | null;
@@ -14,6 +16,19 @@ interface BookingRow {
     inferred_category_id: string | null;
     status: string;
     created_at: Date;
+}
+
+interface BookingListRow {
+    id: string;
+    customer_id: string;
+    company_id: string | null;
+    origin: string;
+    destination: string;
+    date: Date;
+    inferred_category_id: string | null;
+    status: string;
+    created_at: Date;
+    goods_count: number;
 }
 
 interface GoodRow {
@@ -95,7 +110,7 @@ export class PostgresBookingRepository implements BookingRepository {
     }
 
     async findById(id: string): Promise<Booking | null> {
-        const bookingResult = await this.pool.query<BookingRow>(
+        const bookingResult = await this.pool.query<BookingDetailRow>(
             `
             SELECT id, customer_id, company_id, origin, destination,
                    date, inferred_category_id, status, created_at
@@ -114,64 +129,52 @@ export class PostgresBookingRepository implements BookingRepository {
         return mapBookingRow(row, goods);
     }
 
-    async query(filter: BookingQueryFilter): Promise<Booking[]> {
-        const bookingResult = await this.pool.query<BookingRow>(
+    async query(filter: BookingQueryFilter): Promise<BookingQueryPage> {
+        const isAsc = filter.sortDirection === 'asc';
+        const whereSql = `
+            WHERE ($1::text IS NULL OR b.customer_id = $1)
+              AND ($2::text IS NULL OR b.status = $2)
+              AND ($3::timestamptz IS NULL OR b.date >= $3)
+              AND ($4::timestamptz IS NULL OR b.date <= $4)
+              AND ($5::timestamptz IS NULL OR b.created_at >= $5)
+              AND ($6::timestamptz IS NULL OR b.created_at <= $6)
+        `;
+        const params = [
+            filter.customerId ?? null,
+            filter.status ?? null,
+            filter.dateFrom ?? null,
+            filter.dateTo ?? null,
+            filter.createdFrom ?? null,
+            filter.createdTo ?? null,
+        ];
+
+        const countResult = await this.pool.query<{ count: string }>(
+            `SELECT COUNT(*)::text AS count FROM bookings b ${whereSql}`,
+            params
+        );
+        const totalItems = Number.parseInt(countResult.rows[0]?.count ?? '0', 10);
+        const offset = pageOffset(filter.page, filter.pageSize);
+
+        const bookingResult = await this.pool.query<BookingListRow>(
             `
-            SELECT id, customer_id, company_id, origin, destination,
-                   date, inferred_category_id, status, created_at
-            FROM bookings
-            WHERE customer_id = $1
-              AND ($2::text IS NULL OR status = $2)
-              AND ($3::timestamptz IS NULL OR date >= $3)
-              AND ($4::timestamptz IS NULL OR date <= $4)
-              AND ($5::timestamptz IS NULL OR created_at >= $5)
-              AND ($6::timestamptz IS NULL OR created_at <= $6)
-            ORDER BY created_at DESC
+            SELECT b.id, b.customer_id, b.company_id, b.origin, b.destination,
+                   b.date, b.inferred_category_id, b.status, b.created_at,
+                   (
+                       SELECT COUNT(*)::int
+                       FROM booking_goods bg
+                       WHERE bg.booking_id = b.id
+                   ) AS goods_count
+            FROM bookings b
+            ${whereSql}
+            ORDER BY b.created_at ${isAsc ? 'ASC' : 'DESC'}, b.id ${isAsc ? 'ASC' : 'DESC'}
+            OFFSET $7
+            LIMIT $8
             `,
-            [
-                filter.customerId,
-                filter.status ?? null,
-                filter.dateFrom ?? null,
-                filter.dateTo ?? null,
-                filter.createdFrom ?? null,
-                filter.createdTo ?? null,
-            ]
+            [...params, offset, filter.pageSize]
         );
 
-        if (bookingResult.rows.length === 0) {
-            return [];
-        }
-
-        const bookingIds = bookingResult.rows.map((row) => row.id);
-        const goodsByBookingId = await this.loadGoodsForBookings(bookingIds);
-
-        return bookingResult.rows.map((row) =>
-            mapBookingRow(row, goodsByBookingId.get(row.id) ?? [])
-        );
-    }
-
-    async findByStatus(status: BookingStatus): Promise<Booking[]> {
-        const bookingResult = await this.pool.query<BookingRow>(
-            `
-            SELECT id, customer_id, company_id, origin, destination,
-                   date, inferred_category_id, status, created_at
-            FROM bookings
-            WHERE status = $1
-            ORDER BY created_at ASC
-            `,
-            [status]
-        );
-
-        if (bookingResult.rows.length === 0) {
-            return [];
-        }
-
-        const bookingIds = bookingResult.rows.map((row) => row.id);
-        const goodsByBookingId = await this.loadGoodsForBookings(bookingIds);
-
-        return bookingResult.rows.map((row) =>
-            mapBookingRow(row, goodsByBookingId.get(row.id) ?? [])
-        );
+        const items = bookingResult.rows.map(mapBookingListItemRow);
+        return buildQueryPage(items, filter.page, filter.pageSize, totalItems);
     }
 
     async hasBookingUsingCategory(categoryId: string): Promise<boolean> {
@@ -212,7 +215,7 @@ export class PostgresBookingRepository implements BookingRepository {
     }
 }
 
-function mapBookingRow(row: BookingRow, goods: Good[]): Booking {
+function mapBookingRow(row: BookingDetailRow, goods: Good[]): Booking {
     return {
         id: row.id,
         customerId: row.customer_id,
@@ -224,6 +227,21 @@ function mapBookingRow(row: BookingRow, goods: Good[]): Booking {
         goods,
         status: row.status as BookingStatus,
         createdAt: row.created_at,
+    };
+}
+
+function mapBookingListItemRow(row: BookingListRow): BookingListItem {
+    return {
+        id: row.id,
+        customerId: row.customer_id,
+        companyId: row.company_id,
+        origin: row.origin,
+        destination: row.destination,
+        date: row.date,
+        inferredCategoryId: row.inferred_category_id,
+        status: row.status as BookingStatus,
+        createdAt: row.created_at,
+        goodsCount: row.goods_count,
     };
 }
 

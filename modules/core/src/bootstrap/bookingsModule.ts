@@ -2,7 +2,6 @@ import {
     CreateIndividualBooking,
     CreateCompanyBooking,
     QueryBookings,
-    QueryBookingsPendingClassification,
     ClassifyBookingByOperator,
     RejectBookingByOperator,
     EventBusOperatorNotifier,
@@ -50,7 +49,6 @@ export interface BookingsModule {
     createIndividualBooking: CreateIndividualBooking;
     createCompanyBooking: CreateCompanyBooking;
     queryBookings: QueryBookings;
-    queryPendingClassification: QueryBookingsPendingClassification;
     classifyBookingByOperator: ClassifyBookingByOperator;
     rejectBookingByOperator: RejectBookingByOperator;
     operatorNotifier: OperatorNotifier;
@@ -95,7 +93,6 @@ export async function createBookingsModule(
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
     const queryBookings = new QueryBookings({ repository });
-    const queryPendingClassification = new QueryBookingsPendingClassification({ repository });
 
     const createIndividualBooking = new CreateIndividualBooking({
         clock,
@@ -134,7 +131,6 @@ export async function createBookingsModule(
         createIndividualBooking,
         createCompanyBooking,
         queryBookings,
-        queryPendingClassification,
         classifyBookingByOperator,
         rejectBookingByOperator,
         operatorNotifier,
