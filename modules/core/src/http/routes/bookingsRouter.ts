@@ -4,7 +4,6 @@ import {
     type Booking,
     type BookingListItem,
     type QueryBookings,
-    type CompanyBookingGoodInput,
 } from '@move/bookings';
 import { Router, type Request, type Response } from 'express';
 
@@ -157,7 +156,7 @@ function parseCreateCompanyBooking(
 ): {
     customerId: string;
     companyId: string;
-    goods: CompanyBookingGoodInput[];
+    goods: string[];
     date: Date;
     origin: string;
     destination: string;
@@ -173,40 +172,21 @@ function parseCreateCompanyBooking(
     };
 }
 
-function parseCompanyGoods(value: unknown): CompanyBookingGoodInput[] {
+function parseCompanyGoods(value: unknown): string[] {
     if (!Array.isArray(value)) {
         throw new BookingValidationError(['goods must be an array.']);
     }
 
     return value.map((rawGood, index) => {
-        if (!rawGood || typeof rawGood !== 'object' || Array.isArray(rawGood)) {
-            throw new BookingValidationError([`goods[${index}] must be an object.`]);
+        if (typeof rawGood === 'string') {
+            return requireString(rawGood, `goods[${index}]`);
         }
-        const good = rawGood as Record<string, unknown>;
-
-        if (good.goodId !== undefined) {
-            if (
-                good.description !== undefined ||
-                good.value !== undefined ||
-                good.size !== undefined
-            ) {
-                throw new BookingValidationError([
-                    `goods[${index}] must provide either goodId or its own description, not both.`,
-                ]);
-            }
-            return { goodId: requireString(good.goodId, `goods[${index}].goodId`) };
+        if (rawGood && typeof rawGood === 'object' && !Array.isArray(rawGood)) {
+            throw new BookingValidationError([
+                `goods[${index}] must be a preregistered good id (string), not an object.`,
+            ]);
         }
-
-        const parsed: CompanyBookingGoodInput = {
-            description: requireString(good.description, `goods[${index}].description`),
-        };
-        if (good.value !== undefined) {
-            parsed.value = requireNumber(good.value, `goods[${index}].value`);
-        }
-        if (good.size !== undefined) {
-            parsed.size = requireNumber(good.size, `goods[${index}].size`);
-        }
-        return parsed;
+        throw new BookingValidationError([`goods[${index}] must be a non-empty string.`]);
     });
 }
 

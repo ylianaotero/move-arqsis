@@ -18,10 +18,6 @@ export type ClassificationStrategyId = 'keyword' | 'semantic' | 'llm';
 export const INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR = 'MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY';
 export const DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID: ClassificationStrategyId = 'semantic';
 
-/** F4.2 (cliente empresa): normalmente usa preregistro; cuando clasifica, prioriza latencia (R1). */
-export const COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR = 'MOVE_COMPANY_CLASSIFICATION_STRATEGY';
-export const DEFAULT_COMPANY_CLASSIFICATION_STRATEGY_ID: ClassificationStrategyId = 'keyword';
-
 const VALID_STRATEGY_IDS: readonly ClassificationStrategyId[] = ['keyword', 'semantic', 'llm'];
 
 function isValidStrategyId(value: string): value is ClassificationStrategyId {
@@ -58,17 +54,6 @@ export function resolveIndividualClassificationStrategyId(
     return resolveStrategyId(
         INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR,
         DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID,
-        env
-    );
-}
-
-/** Resolves the strategy for company bookings (F4.2) from {@link COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR}. */
-export function resolveCompanyClassificationStrategyId(
-    env: NodeJS.ProcessEnv = process.env
-): ClassificationStrategyId {
-    return resolveStrategyId(
-        COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR,
-        DEFAULT_COMPANY_CLASSIFICATION_STRATEGY_ID,
         env
     );
 }

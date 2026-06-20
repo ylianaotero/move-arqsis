@@ -4,7 +4,7 @@
  * Uses the real composition root in @move/core (createBookingsModule), which loads the MOVE
  * catalog from the CSV and builds a classifier per use case (Pipes & Filters + Strategy from
  * @move/filters). Each use case resolves its own env var
- * (MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY / MOVE_COMPANY_CLASSIFICATION_STRATEGY).
+ * (MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY). F4.2 (empresa) usa solo bienes preregistrados.
  *
  * To keep the example deterministic and offline, a bounded subset of the catalog is injected and
  * the keyword heuristic strategy is forced for individual bookings (no external services).
@@ -15,7 +15,10 @@
  */
 
 import { createBookingsModule } from '../modules/core/src/index';
-import type { PreRegisteredGoodsProvider } from '../modules/core/bookings/src/index';
+import {
+    InMemoryOperatorNotifier,
+    type PreRegisteredGoodsProvider,
+} from '../modules/core/bookings/src/index';
 import { loadMoveCategoriesFromCsv } from '../packages/shared/infrastructure/index';
 
 const catalog = loadMoveCategoriesFromCsv();
@@ -28,10 +31,12 @@ const preRegisteredGoods: PreRegisteredGoodsProvider = {
 };
 
 async function main(): Promise<void> {
-    const { createIndividualBooking, operatorNotifier, individualStrategyId } = await createBookingsModule({
+    const operatorNotifier = new InMemoryOperatorNotifier();
+    const { createIndividualBooking, individualStrategyId } = await createBookingsModule({
         categories: demoCategories,
         individualStrategyId: 'keyword',
         preRegisteredGoods,
+        operatorNotifier,
     });
 
     console.log(`\nMOVE categories loaded from CSV: ${catalog.length}`);

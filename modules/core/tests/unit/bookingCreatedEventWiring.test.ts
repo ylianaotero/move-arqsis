@@ -27,7 +27,6 @@ describe('bookings.created event wiring', () => {
         const bookings = await createBookingsModule({
             categories: CATEGORIES,
             individualStrategyId: 'keyword',
-            companyStrategyId: 'keyword',
             preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
             crossContainerEventPublisher: sharedBus,
             localEventPublisher: sharedBus,
@@ -56,7 +55,6 @@ describe('bookings.created event wiring', () => {
         const bookings = await createBookingsModule({
             categories: CATEGORIES,
             individualStrategyId: 'keyword',
-            companyStrategyId: 'keyword',
             preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
             crossContainerEventPublisher: sharedBus,
             operatorNotifier: { notifyUnclassifiedBooking: async () => {} },

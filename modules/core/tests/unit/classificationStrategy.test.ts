@@ -8,12 +8,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
     buildClassificationStrategy,
-    COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR,
-    DEFAULT_COMPANY_CLASSIFICATION_STRATEGY_ID,
     DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID,
     INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR,
     parseStrategyId,
-    resolveCompanyClassificationStrategyId,
     resolveIndividualClassificationStrategyId,
 } from '../../src/bootstrap/classificationStrategy';
 import { createStubEmbeddingProvider, createStubLlmProvider } from '../doubles/stubProviders';
@@ -23,10 +20,9 @@ const CATEGORIES: MoveCategory[] = [
     { id: '166', nameEn: 'Furniture', nameEs: 'Muebles', description: 'sofás, mesas, camas' },
 ];
 
-describe('default classification strategies per use case', () => {
-    it('individual bookings (F4.1) default to semantic, company bookings (F4.2) to keyword', () => {
+describe('default classification strategy (F4.1)', () => {
+    it('individual bookings default to semantic', () => {
         expect(DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID).toBe('semantic');
-        expect(DEFAULT_COMPANY_CLASSIFICATION_STRATEGY_ID).toBe('keyword');
     });
 });
 
@@ -45,21 +41,6 @@ describe('resolveIndividualClassificationStrategyId', () => {
         expect(() =>
             resolveIndividualClassificationStrategyId({ [INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR]: 'foo' })
         ).toThrow(INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR);
-    });
-});
-
-describe('resolveCompanyClassificationStrategyId', () => {
-    it('usa el default cuando la variable no está definida', () => {
-        expect(resolveCompanyClassificationStrategyId({})).toBe(DEFAULT_COMPANY_CLASSIFICATION_STRATEGY_ID);
-    });
-
-    it('resuelve su propia variable, independiente de la de particular', () => {
-        expect(
-            resolveCompanyClassificationStrategyId({
-                [COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR]: 'semantic',
-                [INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR]: 'keyword',
-            })
-        ).toBe('semantic');
     });
 });
 

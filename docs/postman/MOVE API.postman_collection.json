@@ -2357,7 +2357,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\" }\n  ]\n}"
+                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\"\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2383,7 +2383,7 @@
             ],
             "body": {
               "mode": "raw",
-                      "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\" }\n  ]\n}"
+                      "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\"\n  ]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/bookings",
@@ -2434,17 +2434,16 @@
               ]
             },
             {
-              "name": "POST empresa mezclando preregistrado y tipeado",
+              "name": "POST empresa con bien tipeado sin goodId (400)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
                   "const body = pm.response.json();",
-                  "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
-                  "pm.test('typed good classified as perfume category', () => pm.expect(body.goods[1].categoryName).to.eql('Perfumes y Fragancias'));"
+                  "pm.test('requires string good id', () => pm.expect(body.details).to.include('goods[1] must be a preregistered good id (string), not an object.'));"
                 ]
               }
             }
@@ -2459,7 +2458,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\" },\n    { \"description\": \"un perfume\" }\n  ]\n}"
+                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\",\n    { \"description\": \"un perfume\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2470,7 +2469,7 @@
                     "bookings"
                   ]
                 },
-                "description": "El bien preregistrado no se clasifica; el bien tipeado se clasifica por el pipeline."
+                "description": "F4.2: cada bien debe ser un goodId preregistrado (F3); no se admite descripción libre."
               },
               "response": [
                 {
@@ -2485,7 +2484,7 @@
             ],
             "body": {
               "mode": "raw",
-                      "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\" },\n    { \"description\": \"un perfume\" }\n  ]\n}"
+                      "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\",\n    { \"description\": \"un perfume\" }\n  ]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/bookings",
@@ -2536,16 +2535,16 @@
               ]
             },
             {
-              "name": "POST empresa con bien tipeado no clasificable",
+              "name": "POST empresa solo descripción sin goodId (400)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
                   "const body = pm.response.json();",
-                  "pm.test('requires manual classification', () => pm.expect(body.status).to.eql('REQUIRES_MANUAL_CLASSIFICATION'));"
+                  "pm.test('requires string good id', () => pm.expect(body.details).to.include('goods[0] must be a preregistered good id (string), not an object.'));"
                 ]
               }
             }
@@ -2571,7 +2570,7 @@
                     "bookings"
                   ]
                 },
-                "description": "Si un bien tipeado por la empresa no se puede clasificar, queda para operador."
+                "description": "F4.2 rechaza bienes sin preregistro (rúbrica: se rechaza el ingreso de un bien sin datos preregistrados)."
               },
               "response": [
                 {
@@ -2750,7 +2749,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 400', () => pm.response.to.have.status(400));",
-                      "pm.test('exclusive good shape validation', () => pm.expect(pm.response.json().details).to.include('goods[0] must provide either goodId or its own description, not both.'));"
+                      "pm.test('good id must be string', () => pm.expect(pm.response.json().details).to.include('goods[0] must be a preregistered good id (string), not an object.'));"
                     ]
                   }
                 }
@@ -2776,7 +2775,7 @@
                     "bookings"
                   ]
                 },
-                "description": "Un good no puede mezclar `goodId` con descripción propia."
+                "description": "Un good de empresa solo admite `goodId`; descripción/value/size vienen del F3."
               },
               "response": [
                 {

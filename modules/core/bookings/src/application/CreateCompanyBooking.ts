@@ -1,47 +1,21 @@
-import { createGood, createPreClassifiedGood, type Good } from '../domain/Good';
+import { createPreClassifiedGood, type Good } from '../domain/Good';
 import { BookingValidationError } from '../domain/errors';
 import {
     BookingStatus,
-    allGoodsClassified,
     inferBookingCategoryFromGoods,
     type Booking,
 } from '../domain/Booking';
 import type { Clock, EventPublisher, IdGenerator } from '@move/shared/application';
 
 import type { BookingRepository } from './ports/BookingRepository';
-import type { GoodsClassifier } from './ports/GoodsClassifier';
-import type { OperatorNotifier } from './ports/OperatorNotifier';
 import type { PreRegisteredGoodsProvider } from './ports/PreRegisteredGoodsProvider';
 import { publishBookingCreated } from './publishBookingCreated';
-
-/**
- * A good in a company booking can be provided in two mutually exclusive ways:
- *  - referencing a pre-registered good (F3) via `goodId`: description/category/value/size are loaded
- *    from the catalog and no classification runs;
- *  - typing the good directly in the booking: only its description (plus optional value/size) is
- *    entered and the system classifies it through the same pipeline as an individual booking. The
- *    company never picks the category by hand.
- */
-export type CompanyBookingGoodInput = PreRegisteredCompanyBookingGoodInput | TypedCompanyBookingGoodInput;
-
-export interface PreRegisteredCompanyBookingGoodInput {
-    goodId: string;
-    description?: never;
-    value?: never;
-    size?: never;
-}
-
-export interface TypedCompanyBookingGoodInput {
-    goodId?: never;
-    description: string;
-    value?: number;
-    size?: number;
-}
 
 export interface CreateCompanyBookingInput {
     customerId: string;
     companyId: string;
-    goods: CompanyBookingGoodInput[];
+    /** Preregistered good ids (F3) for this company. */
+    goods: string[];
     date: Date;
     origin: string;
     destination: string;
@@ -51,21 +25,17 @@ export interface CreateCompanyBookingDeps {
     clock: Clock;
     idGenerator: IdGenerator;
     preRegisteredGoods: PreRegisteredGoodsProvider;
-    classifier: GoodsClassifier;
     repository: BookingRepository;
-    operatorNotifier: OperatorNotifier;
     eventPublisher: EventPublisher;
 }
 
 /**
  * Use case F4.2 (Company Customer role - Create booking).
  *
- * A company booking can mix pre-registered goods (F3) and goods typed on the spot. Pre-registered
- * goods already carry their MOVE category, so they skip classification. Typed goods only carry a
- * description and are classified through the same pipeline as an individual booking; if any good
- * cannot be classified, the booking is escalated to the Operator just like F4.1.
+ * Every good must be a preregistered product id (F3). Category, description,
+ * value and size come from the catalog; no text classification runs (that path is F4.1 only).
  *
- * Ownership rule: every referenced pre-registered good must belong to the booking's company.
+ * Ownership rule: every referenced good must belong to the booking's company.
  * TODO: validate that the requesting user belongs to that company (requires authentication).
  */
 export class CreateCompanyBooking {
@@ -76,7 +46,9 @@ export class CreateCompanyBooking {
 
         const companyId = input.companyId.trim();
         const goods = await Promise.all(
-            input.goods.map((item, index) => this.resolveGood(companyId, item, index))
+            input.goods.map((goodId, index) =>
+                this.resolvePreRegisteredGood(companyId, goodId.trim(), index)
+            )
         );
 
         const booking: Booking = {
@@ -86,51 +58,25 @@ export class CreateCompanyBooking {
             origin: input.origin.trim(),
             destination: input.destination.trim(),
             date: input.date,
-            inferredCategoryId: null,
+            inferredCategoryId: inferBookingCategoryFromGoods(goods),
             goods,
-            status: BookingStatus.PendingClassification,
+            status: BookingStatus.ReadyForPayment,
             createdAt: this.deps.clock.now(),
         };
         await this.deps.repository.save(booking);
-
-        for (const good of booking.goods) {
-            if (good.categoryId === null) {
-                good.categoryId = await this.classifyGood(good);
-            }
-        }
-
-        if (allGoodsClassified(booking)) {
-            booking.inferredCategoryId = inferBookingCategoryFromGoods(booking.goods);
-            booking.status = BookingStatus.ReadyForPayment;
-            await this.deps.repository.save(booking);
-            await publishBookingCreated(this.deps.eventPublisher, booking);
-        } else {
-            booking.inferredCategoryId = null;
-            booking.status = BookingStatus.RequiresManualClassification;
-            await this.deps.repository.save(booking);
-            await this.deps.operatorNotifier.notifyUnclassifiedBooking(booking);
-        }
-
+        await publishBookingCreated(this.deps.eventPublisher, booking);
         return booking;
     }
 
-    private async resolveGood(
+    private async resolvePreRegisteredGood(
         companyId: string,
-        item: CompanyBookingGoodInput,
+        goodId: string,
         index: number
     ): Promise<Good> {
-        if (isPreRegisteredGoodInput(item)) {
-            if (hasTypedGoodFields(item)) {
-                throw new BookingValidationError([
-                    `goods[${index}] must provide either goodId or its own description, not both.`,
-                ]);
-            }
-            return this.resolvePreRegisteredGood(companyId, item.goodId.trim());
+        if (!goodId) {
+            throw new BookingValidationError([`goods[${index}] is required.`]);
         }
-        return this.buildTypedGood(item, index);
-    }
 
-    private async resolvePreRegisteredGood(companyId: string, goodId: string): Promise<Good> {
         const preRegistered = await this.deps.preRegisteredGoods.findById(companyId, goodId);
         if (!preRegistered) {
             throw new BookingValidationError([
@@ -148,26 +94,6 @@ export class CreateCompanyBooking {
             value: preRegistered.value ?? undefined,
             size: preRegistered.size ?? undefined,
         });
-    }
-
-    private buildTypedGood(item: TypedCompanyBookingGoodInput, index: number): Good {
-        if (!item.description?.trim()) {
-            throw new BookingValidationError([`goods[${index}].description is required.`]);
-        }
-        return createGood({
-            description: item.description.trim(),
-            value: item.value,
-            size: item.size,
-        });
-    }
-
-    private async classifyGood(good: Good): Promise<string | null> {
-        try {
-            const result = await this.deps.classifier.classify(good.description);
-            return result.categoryId;
-        } catch {
-            return null;
-        }
     }
 
     private validate(input: CreateCompanyBookingInput): void {
@@ -200,19 +126,4 @@ export class CreateCompanyBooking {
             throw new BookingValidationError(errors);
         }
     }
-}
-
-function isPreRegisteredGoodInput(
-    item: CompanyBookingGoodInput
-): item is PreRegisteredCompanyBookingGoodInput {
-    return 'goodId' in item;
-}
-
-function hasTypedGoodFields(item: unknown): boolean {
-    const candidate = item as Record<string, unknown>;
-    return (
-        candidate.description !== undefined ||
-        candidate.value !== undefined ||
-        candidate.size !== undefined
-    );
 }
