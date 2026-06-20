@@ -12,6 +12,7 @@ export { deriveKeywords } from './bootstrap/deriveKeywords';
 export {
     buildClassificationStrategy,
     parseStrategyId,
+    refreshClassificationStrategy,
     resolveIndividualClassificationStrategyId,
     INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR,
     DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID,

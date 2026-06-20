@@ -36,6 +36,8 @@ export interface CreateCatalogModuleOptions {
     /** Redis u otro backend; si no se pasa, las lecturas van directo a Postgres/InMemory. */
     cacheStore?: CacheStore;
     cacheTtlSeconds?: number;
+    /** Invoked after F8 category mutations; wired from the composition root. */
+    onCategoriesChanged?: () => Promise<void>;
 }
 
 export interface CatalogModule {
@@ -94,6 +96,7 @@ export function createCatalogModule(options: CreateCatalogModuleOptions): Catalo
         categoryRuleRepository,
         ruleUsageChecker: options.ruleUsageChecker,
         catalogReader,
+        onCategoriesChanged: options.onCategoriesChanged,
     });
 
     const manageCategoryRules = new ManageCategoryRules({

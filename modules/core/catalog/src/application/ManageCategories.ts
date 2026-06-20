@@ -14,6 +14,8 @@ export interface ManageCategoriesDeps {
     ruleUsageChecker: RuleUsageChecker;
     /** Lecturas cache-aside (Redis → Postgres). Escrituras usan `categoryRepository`. */
     catalogReader: CachedCatalogReader;
+    /** Optional hook invoked after the category catalog mutates (create/update/delete). */
+    onCategoriesChanged?: () => Promise<void>;
 }
 
 export interface CreateCategoryInput {
@@ -57,6 +59,7 @@ export class ManageCategories {
         };
         await this.deps.categoryRepository.save(category);
         await this.deps.catalogReader.invalidateCategories(category.id);
+        await this.deps.onCategoriesChanged?.();
         return category;
     }
 
@@ -70,6 +73,7 @@ export class ManageCategories {
         category.description = input.description?.trim() ?? '';
         await this.deps.categoryRepository.save(category);
         await this.deps.catalogReader.invalidateCategories(category.id);
+        await this.deps.onCategoriesChanged?.();
         return category;
     }
 
@@ -87,6 +91,7 @@ export class ManageCategories {
         await this.deps.categoryRepository.delete(id);
         await this.deps.catalogReader.invalidateCategories(id);
         await this.deps.catalogReader.invalidateCategoryRules(id);
+        await this.deps.onCategoriesChanged?.();
     }
 
     private async findEditableAdminCategory(id: string): Promise<MoveCategory> {
