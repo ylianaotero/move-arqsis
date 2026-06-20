@@ -2,6 +2,7 @@ import type { Clock } from '@move/shared/application';
 import type { CategoryRule } from '@move/shared/domain';
 
 import { CatalogConflictError, CatalogNotFoundError, CatalogValidationError } from '../domain/errors';
+import type { CachedCatalogReader } from '../infrastructure/CachedCatalogReader';
 import type { CategoryRepository } from './contracts/CategoryRepository';
 import type { CategoryRuleRepository } from './contracts/CategoryRuleRepository';
 import type { RuleUsageChecker } from './contracts/RuleUsageChecker';
@@ -11,6 +12,7 @@ export interface ManageCategoryRulesDeps {
     categoryRepository: CategoryRepository;
     categoryRuleRepository: CategoryRuleRepository;
     ruleUsageChecker: RuleUsageChecker;
+    catalogReader: CachedCatalogReader;
 }
 
 export interface UpsertCategoryRuleInput {
@@ -30,12 +32,12 @@ export class ManageCategoryRules {
     constructor(private readonly deps: ManageCategoryRulesDeps) {}
 
     list(): Promise<CategoryRule[]> {
-        return this.deps.categoryRuleRepository.list();
+        return this.deps.catalogReader.listCategoryRules();
     }
 
     async get(categoryId: string): Promise<CategoryRule> {
         this.validateId(categoryId, 'categoryId');
-        const rule = await this.deps.categoryRuleRepository.findByCategoryId(categoryId.trim());
+        const rule = await this.deps.catalogReader.findCategoryRule(categoryId.trim());
         if (!rule) {
             throw new CatalogNotFoundError('Category rule does not exist.');
         }
@@ -67,6 +69,7 @@ export class ManageCategoryRules {
         };
 
         await this.deps.categoryRuleRepository.save(rule);
+        await this.deps.catalogReader.invalidateCategoryRules(categoryId);
         return rule;
     }
 
@@ -79,6 +82,7 @@ export class ManageCategoryRules {
         }
 
         await this.deps.categoryRuleRepository.delete(id);
+        await this.deps.catalogReader.invalidateCategoryRules(id);
     }
 
     private async validateRuleInput(input: UpsertCategoryRuleInput): Promise<void> {
@@ -102,7 +106,7 @@ export class ManageCategoryRules {
             throw new CatalogValidationError(errors);
         }
 
-        if (!(await this.deps.categoryRepository.exists(input.categoryId.trim()))) {
+        if (!(await this.deps.catalogReader.categoryExists(input.categoryId.trim()))) {
             throw new CatalogValidationError(['categoryId does not exist in the MOVE catalog.']);
         }
     }

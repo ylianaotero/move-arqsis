@@ -9,6 +9,7 @@ Topología de despliegue de la arquitectura *service based* (ver [ADR 002](../do
 | `transfers` | `transfers`           | 3100   | `deployment/Dockerfile.transfers` |
 | `postgres`  | PostgreSQL compartida (`core` + `transfers`) | 5432   | imagen oficial `postgres:16-alpine` |
 | `rabbitmq`  | Broker de eventos entre servicios | 5672 / 15672 (UI) | imagen oficial `rabbitmq:3-management-alpine` |
+| `redis`     | Caché de catálogo y preregistros (R2/R1) | 6379 | imagen oficial `redis:7-alpine` |
 | `migrate`   | Migraciones SQL (one-shot) | —      | `deployment/Dockerfile.migrate` |
 
 Cada servicio de aplicación corre en **su propio contenedor/proceso** (R7/R8). La persistencia relacional usa **PostgreSQL** ([ADR 005](../docs/adrs/005-almacenamiento-y-motores.md)): `core` y `transfers` reciben `DATABASE_URL` y comparten la instancia `postgres` con **schemas separados por servicio desplegable** (`core` para `bookings`+`catalog`, `transfers` — las tablas se crean en el Paso 2 de migraciones).
@@ -46,6 +47,25 @@ Cada servicio que usa `BD1` crea su propio pool vía `createPgPool` (`@move/shar
 | `PG_POOL_CONNECTION_TIMEOUT_MS` | `5000` | Timeout al obtener conexión del pool |
 
 En Docker Compose: `core` usa `PG_POOL_MAX=10`, `transfers` usa `5` — así un pico en un servicio no agota todas las conexiones de Postgres para el otro (ADR 002 / ADR 005).
+
+### Caché Redis (catálogo / preregistros)
+
+Cuando `REDIS_URL` está definida, `core` usa `CachedCatalogReader` en lecturas calientes de catálogo (Redis → Postgres). Las escrituras van directo a Postgres; tras mutar, el reader invalida las keys afectadas.
+
+| Dato cacheado | Quién lee | Invalidación |
+| ------------- | --------- | ------------ |
+| Categorías MOVE | `ManageCategories`, validaciones, router | create/update/delete categoría |
+| Reglas F8 | `ManageCategoryRules` | upsert/delete regla |
+| Preregistros por `companyId` | F3 listado, F4.2 `findPreRegisteredGood` | CRUD preregistro |
+
+**No se cachean:** vehículos (F10), listados de reservas, traslados.
+
+| Variable | Default | Descripción |
+| -------- | ------- | ----------- |
+| `REDIS_URL` | — | Si no está, sin caché (Postgres directo) |
+| `REDIS_CACHE_TTL_SECONDS` | `3600` | TTL de entradas en segundos |
+
+Los listados de **reservas** no se cachean (invalidación costosa; paginación + índices cubren R2).
 
 **Tests de integración** — levantan un Postgres efímero en Docker (puerto **5433**, distinto del dev en 5432), corren migraciones y smoke tests contra los repos Postgres. Al terminar bajan el contenedor. Solo hace falta tener Docker corriendo:
 

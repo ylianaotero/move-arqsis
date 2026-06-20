@@ -230,7 +230,7 @@ graph TD
     subgraph boot["CoreModule (inyección de dependencias)"]
         CM2["createCatalogModule()"] --> CM
         BM2["createBookingsModule()"] --> BM
-        CM2 -. companyPreRegistrationRepository .-> PRGP["createPreRegisteredGoodsProvider"]
+        CM2 -. catalogReader .-> PRGP["createPreRegisteredGoodsProvider"]
         PRGP --> BM2
         BM2 -. repository compartido .-> RUC["createBookingRuleUsageChecker<br/>(consulta bookings)"]
         RUC --> CM2
@@ -238,7 +238,7 @@ graph TD
     end
 ```
 
-El `catalogModule` se crea primero; su `companyPreRegistrationRepository` alimenta al `PreRegisteredGoodsProvider`
+El `catalogModule` se crea primero; su `catalogReader` alimenta al `PreRegisteredGoodsProvider`
 que recibe `bookingsModule`, de modo que ambos módulos comparten la misma fuente de bienes
 preregistrados. Para el guard de F8, `core` crea un repositorio de reservas compartido y arma un
 `RuleUsageChecker` (`createBookingRuleUsageChecker`) que consulta directamente a `bookings`
@@ -375,5 +375,7 @@ Perfil k6 (`npm run bench:r2:k6`): **100 reservas/min** de fondo + **50 VUs** co
 Scripts en `deployment/k6/`; ver `deployment/README.md`.
 
 **Decisión:** fase 1 (proyección ligera `goodsCount` + índices 006/007 + pool bulkhead) cumple objetivos; **vista materializada / CQRS fase 2 diferida** hasta que el volumen o la latencia lo exijan.
+
+**Caché Redis (fase 3):** `CachedCatalogReader` — lecturas cache-aside de categorías, reglas F8 y preregistros; vehículos y reservas van directo a Postgres.
 
 Colección Postman lista para probar: [`docs/postman/MOVE API.postman_collection.json`](../postman).

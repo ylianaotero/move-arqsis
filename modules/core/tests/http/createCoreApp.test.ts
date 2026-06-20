@@ -46,9 +46,7 @@ beforeEach(async () => {
         individualStrategyId: 'keyword',
         companyStrategyId: 'keyword',
         repository: bookingRepository,
-        preRegisteredGoods: createPreRegisteredGoodsProvider(
-            catalogModule.companyPreRegistrationRepository
-        ),
+        preRegisteredGoods: createPreRegisteredGoodsProvider(catalogModule.catalogReader),
     });
     server = createServer(createCoreApp({ bookings: bookingsModule, catalog: catalogModule }));
     await new Promise<void>((resolve) => {

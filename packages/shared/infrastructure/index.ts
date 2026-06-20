@@ -12,6 +12,14 @@ export { RabbitMqEventPublisher, deserializeDomainEvent } from './RabbitMqEventP
 export { RabbitMqEventSubscriber } from './RabbitMqEventSubscriber';
 export { MOVE_EVENTS_EXCHANGE, resolveRabbitMqUrl } from './rabbitMqConfig';
 export { createPgPool } from './createPgPool';
+export { createOptionalCacheStore } from './createCacheStore';
+export { InMemoryCacheStore } from './InMemoryCacheStore';
+export { RedisCacheStore } from './RedisCacheStore';
+export {
+    DEFAULT_REDIS_CACHE_TTL_SECONDS,
+    resolveRedisCacheTtlSeconds,
+    resolveRedisUrl,
+} from './redisConfig';
 export {
     DEFAULT_PG_POOL_CONNECTION_TIMEOUT_MS,
     DEFAULT_PG_POOL_IDLE_TIMEOUT_MS,

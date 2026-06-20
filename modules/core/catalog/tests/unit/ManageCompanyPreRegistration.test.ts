@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
+    InMemoryCategoryRepository,
+    InMemoryCategoryRuleRepository,
     InMemoryCompanyPreRegistrationRepository,
     ManageCompanyPreRegistration,
 } from '../../src';
 import { CatalogNotFoundError, CatalogValidationError } from '../../src/domain/errors';
 import { createFakeClock } from '../doubles/fakeClock';
+
+import { createTestCatalogReader } from '../doubles/cachedCatalogReader';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
 
@@ -20,6 +24,11 @@ beforeEach(() => {
         clock: createFakeClock(NOW),
         idGenerator: { next: () => `id-${++sequence}` },
         repository,
+        catalogReader: createTestCatalogReader({
+            categories: new InMemoryCategoryRepository(),
+            categoryRules: new InMemoryCategoryRuleRepository(),
+            preRegistration: repository,
+        }),
         isValidCategoryId: (categoryId) => ['56', '166'].includes(categoryId),
     });
 });

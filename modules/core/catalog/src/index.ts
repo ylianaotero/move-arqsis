@@ -45,3 +45,5 @@ export { InMemoryVehicleRepository } from './infrastructure/InMemoryVehicleRepos
 export { PostgresCompanyPreRegistrationRepository } from './infrastructure/PostgresCompanyPreRegistrationRepository';
 export { PostgresCategoryRepository } from './infrastructure/PostgresCategoryRepository';
 export { PostgresCategoryRuleRepository } from './infrastructure/PostgresCategoryRuleRepository';
+export { CachedCatalogReader } from './infrastructure/CachedCatalogReader';
+export type { CachedCatalogReaderDeps } from './infrastructure/CachedCatalogReader';

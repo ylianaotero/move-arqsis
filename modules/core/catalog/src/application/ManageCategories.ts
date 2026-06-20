@@ -2,6 +2,7 @@ import type { IdGenerator } from '@move/shared/application';
 import type { MoveCategory } from '@move/shared/domain';
 
 import { CatalogConflictError, CatalogNotFoundError, CatalogValidationError } from '../domain/errors';
+import type { CachedCatalogReader } from '../infrastructure/CachedCatalogReader';
 import type { CategoryRepository } from './contracts/CategoryRepository';
 import type { CategoryRuleRepository } from './contracts/CategoryRuleRepository';
 import type { RuleUsageChecker } from './contracts/RuleUsageChecker';
@@ -11,6 +12,8 @@ export interface ManageCategoriesDeps {
     categoryRepository: CategoryRepository;
     categoryRuleRepository: CategoryRuleRepository;
     ruleUsageChecker: RuleUsageChecker;
+    /** Lecturas cache-aside (Redis → Postgres). Escrituras usan `categoryRepository`. */
+    catalogReader: CachedCatalogReader;
 }
 
 export interface CreateCategoryInput {
@@ -31,12 +34,12 @@ export class ManageCategories {
     constructor(private readonly deps: ManageCategoriesDeps) {}
 
     list(): Promise<MoveCategory[]> {
-        return this.deps.categoryRepository.list();
+        return this.deps.catalogReader.listCategories();
     }
 
     async get(categoryId: string): Promise<MoveCategory> {
         this.validateId(categoryId, 'categoryId');
-        const category = await this.deps.categoryRepository.findById(categoryId.trim());
+        const category = await this.deps.catalogReader.findCategoryById(categoryId.trim());
         if (!category) {
             throw new CatalogNotFoundError('Category does not exist.');
         }
@@ -53,6 +56,7 @@ export class ManageCategories {
             source: 'admin',
         };
         await this.deps.categoryRepository.save(category);
+        await this.deps.catalogReader.invalidateCategories(category.id);
         return category;
     }
 
@@ -65,6 +69,7 @@ export class ManageCategories {
         category.nameEn = input.nameEn.trim();
         category.description = input.description?.trim() ?? '';
         await this.deps.categoryRepository.save(category);
+        await this.deps.catalogReader.invalidateCategories(category.id);
         return category;
     }
 
@@ -80,6 +85,8 @@ export class ManageCategories {
 
         await this.deps.categoryRuleRepository.delete(id);
         await this.deps.categoryRepository.delete(id);
+        await this.deps.catalogReader.invalidateCategories(id);
+        await this.deps.catalogReader.invalidateCategoryRules(id);
     }
 
     private async findEditableAdminCategory(id: string): Promise<MoveCategory> {

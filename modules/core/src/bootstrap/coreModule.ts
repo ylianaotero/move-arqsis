@@ -13,10 +13,12 @@ import {
 import type { MoveCategory } from '@move/shared/domain';
 import type { EventBus } from '@move/shared/application';
 import {
+    createOptionalCacheStore,
     createPgPool,
     InMemoryEventBus,
     RabbitMqEventPublisher,
     resolveRabbitMqUrl,
+    resolveRedisCacheTtlSeconds,
 } from '@move/shared/infrastructure';
 
 import { createBookingsModule, type BookingsModule } from './bookingsModule';
@@ -69,14 +71,12 @@ export async function createCoreModule(
         ? await options.bookingsModule(catalogModule)
         : await createBookingsModule({
               repository: bookingRepository,
-              preRegisteredGoods: createPreRegisteredGoodsProvider(
-                  catalogModule.companyPreRegistrationRepository
-              ),
+              preRegisteredGoods: createPreRegisteredGoodsProvider(catalogModule.catalogReader),
               crossContainerEventPublisher,
               localEventPublisher: localEventBus,
               operatorNotifier: new EventBusOperatorNotifier(localEventBus),
               isValidCategoryId: (categoryId) =>
-                  catalogModule.categoryRepository.exists(categoryId),
+                  catalogModule.catalogReader.categoryExists(categoryId),
           });
 
     return {
@@ -97,15 +97,19 @@ async function createDefaultCatalogModule(
         return createCatalogModule({ ruleUsageChecker });
     }
 
-    const categoryRepository = new PostgresCategoryRepository(corePool);
-    const existingCategories = await categoryRepository.list();
+    const pgCategoryRepository = new PostgresCategoryRepository(corePool);
+    const existingCategories = await pgCategoryRepository.list();
+
+    const cacheStore = await createOptionalCacheStore();
 
     return createCatalogModule({
         ruleUsageChecker,
-        categoryRepository,
+        categoryRepository: pgCategoryRepository,
         categoryRuleRepository: new PostgresCategoryRuleRepository(corePool),
         companyPreRegistrationRepository: new PostgresCompanyPreRegistrationRepository(corePool),
         nextAdminCategoryId: nextAdminCategoryId(existingCategories),
+        cacheStore,
+        cacheTtlSeconds: resolveRedisCacheTtlSeconds(),
     });
 }
 

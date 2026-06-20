@@ -5,11 +5,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
     InMemoryCategoryRepository,
     InMemoryCategoryRuleRepository,
+    InMemoryCompanyPreRegistrationRepository,
     ManageCategoryRules,
     MAX_CATEGORIES_WITH_RULES,
     type RuleUsageChecker,
 } from '../../src';
 import { CatalogConflictError, CatalogNotFoundError, CatalogValidationError } from '../../src/domain/errors';
+
+import { createTestCatalogReader } from '../doubles/cachedCatalogReader';
 
 const CREATED_AT = new Date('2026-01-01T12:00:00Z');
 const UPDATED_AT = new Date('2026-02-02T08:30:00Z');
@@ -49,6 +52,11 @@ beforeEach(() => {
         categoryRepository,
         categoryRuleRepository,
         ruleUsageChecker,
+        catalogReader: createTestCatalogReader({
+            categories: categoryRepository,
+            categoryRules: categoryRuleRepository,
+            preRegistration: new InMemoryCompanyPreRegistrationRepository(),
+        }),
     });
 });
 
