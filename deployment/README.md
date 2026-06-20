@@ -196,3 +196,32 @@ ORDER BY created_at DESC
 LIMIT 50;
 "
 ```
+
+### k6 (R2 — perfil letra)
+
+Requiere [k6](https://k6.io/docs/get-started/installation/) instalado localmente.
+
+Perfil según letra: **100 reservas/min** de fondo + **50 conductores** concurrentes (stub vía `GET /transfers` hasta telemetría) mientras se miden listados y detalle.
+
+```bash
+# Requiere seed previo (~50k reservas)
+npm run seed:volume
+
+# Core directo (2 min, carga máxima letra)
+npm run bench:r2:k6
+
+# Vía gateway (más realista)
+npm run bench:r2:k6:gateway
+
+# Stress (5 min, más VUs lectores)
+npm run bench:r2:k6:stress
+
+# Escenarios individuales
+k6 run deployment/k6/r2-list.js
+k6 run deployment/k6/r2-read.js
+k6 run deployment/k6/r2-mixed.js
+```
+
+Variables: `BASE_URL`, `TRANSFERS_URL`, `CUSTOMER_ID`, `BOOKING_ID`, `DURATION`, `BOOKINGS_PER_MINUTE` (default 100), `DRIVER_GPS_VUS` (default 50), `CUSTOMER_LIST_VUS`, `OPERATOR_QUEUE_VUS`, `BOOKING_DETAIL_VUS`.
+
+Objetivos R2: listados (cliente y cola operador) p95 &lt; 500 ms, detalle por id p95 &lt; 300 ms.

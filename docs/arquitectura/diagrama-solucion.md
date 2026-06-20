@@ -360,4 +360,20 @@ El enunciado define varias reglas para F8 que viven en los casos de uso de `cata
 | POST | `/bookings/:bookingId/classify` | Operador asigna categorías MOVE a bienes no reconocidos | F19 |
 | POST | `/bookings/:bookingId/reject` | Operador rechaza la reserva; publica `bookings.rejected` | F19 |
 
+### Rendimiento R2 (listados)
+
+Medición con seed `npm run seed:volume` (~50k reservas; cliente `loadtest-customer-heavy` con ~4600):
+
+| Escenario | SQL (EXPLAIN) | k6 p95 (carga letra) | Objetivo |
+| --- | --- | --- | --- |
+| Listado cliente (`customerId`) | ~0.5 ms, `idx_bookings_customer_created_at` | **~9 ms** (core) / **~17 ms** (gateway stress) | &lt; 500 ms |
+| Cola clasificación operador | ~1 ms, `idx_bookings_status_created_at` | **~7 ms** (core) / **~17 ms** (gateway stress) | &lt; 500 ms |
+| Detalle por id | PK + goods | **~7 ms** (core) / **~14 ms** (gateway stress) | &lt; 300 ms |
+
+Perfil k6 (`npm run bench:r2:k6`): **100 reservas/min** de fondo + **50 VUs** conductores (stub GPS) + lectores concurrentes. Stress: `npm run bench:r2:k6:stress` (5 min, más VUs).
+
+Scripts en `deployment/k6/`; ver `deployment/README.md`.
+
+**Decisión:** fase 1 (proyección ligera `goodsCount` + índices 006/007 + pool bulkhead) cumple objetivos; **vista materializada / CQRS fase 2 diferida** hasta que el volumen o la latencia lo exijan.
+
 Colección Postman lista para probar: [`docs/postman/MOVE API.postman_collection.json`](../postman).
