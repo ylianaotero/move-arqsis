@@ -44,7 +44,6 @@ beforeEach(async () => {
     const bookingsModule = await createBookingsModule({
         categories: CATEGORIES,
         individualStrategyId: 'keyword',
-        companyStrategyId: 'keyword',
         repository: bookingRepository,
         preRegisteredGoods: createPreRegisteredGoodsProvider(catalogModule.catalogReader),
     });
@@ -141,7 +140,7 @@ describe('createCoreApp', () => {
                 origin: 'Depósito central',
                 destination: 'Pocitos',
                 date: futureIsoDate(),
-                goods: [{ goodId: good.id }],
+                goods: [good.id],
             }),
         });
 
@@ -166,15 +165,7 @@ describe('createCoreApp', () => {
         ]);
     });
 
-    it('creates a company booking mixing a pre-registered good and a typed good (F4.2)', async () => {
-        const good = await (
-            await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ description: 'Monitor HP', categoryId: '56' }),
-            })
-        ).json();
-
+    it('rejects a company booking with a typed good instead of a good id (F4.2)', async () => {
         const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -184,46 +175,19 @@ describe('createCoreApp', () => {
                 origin: 'Depósito central',
                 destination: 'Pocitos',
                 date: futureIsoDate(),
-                goods: [{ goodId: good.id }, { description: 'Muebles de oficina' }],
+                goods: [{ description: 'Muebles de oficina' }],
             }),
         });
 
         const body = await response.json();
 
-        expect(response.status).toBe(201);
-        expect(body.status).toBe('READY_FOR_PAYMENT');
-        expect(body.goods).toEqual([
-            {
-                description: 'Monitor HP',
-                categoryId: '56',
-                categoryName: 'Monitores de Computadora',
-            },
-            { description: 'Muebles de oficina', categoryId: '166', categoryName: 'Muebles' },
-        ]);
+        expect(response.status).toBe(400);
+        expect(body.details).toContain(
+            'goods[0] must be a preregistered good id (string), not an object.'
+        );
     });
 
-    it('escalates to the Operator when a typed company good cannot be classified (F4.2)', async () => {
-        const response = await fetch(`${baseUrl}/bookings`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                companyId: 'company-1',
-                customerId: 'user-1',
-                origin: 'Depósito central',
-                destination: 'Pocitos',
-                date: futureIsoDate(),
-                goods: [{ description: 'algo totalmente irreconocible' }],
-            }),
-        });
-
-        const body = await response.json();
-
-        expect(response.status).toBe(201);
-        expect(body.status).toBe('REQUIRES_MANUAL_CLASSIFICATION');
-        expect(body.inferredCategoryId).toBeNull();
-    });
-
-    it('rejects mixing a pre-registered good id with a typed description (F4.2)', async () => {
+    it('rejects a good id sent as object instead of string (F4.2)', async () => {
         const good = await (
             await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
                 method: 'POST',
@@ -247,7 +211,9 @@ describe('createCoreApp', () => {
         const body = await response.json();
 
         expect(response.status).toBe(400);
-        expect(body.details).toContain('goods[0] must provide either goodId or its own description, not both.');
+        expect(body.details).toContain(
+            'goods[0] must be a preregistered good id (string), not an object.'
+        );
     });
 
     it('rejects a company booking referencing a good from another company (F4.2)', async () => {
@@ -268,7 +234,7 @@ describe('createCoreApp', () => {
                 origin: 'Depósito central',
                 destination: 'Pocitos',
                 date: futureIsoDate(),
-                goods: [{ goodId: good.id }],
+                goods: [good.id],
             }),
         });
 
@@ -790,7 +756,7 @@ describe('createCoreApp', () => {
                 origin: 'Centro',
                 destination: 'Pocitos',
                 date: futureIsoDate(),
-                goods: [{ goodId: good.id }],
+                goods: [good.id],
             }),
         });
 

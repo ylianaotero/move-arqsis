@@ -31,9 +31,6 @@ export { CreateCompanyBooking } from './application/CreateCompanyBooking';
 export type {
     CreateCompanyBookingInput,
     CreateCompanyBookingDeps,
-    CompanyBookingGoodInput,
-    PreRegisteredCompanyBookingGoodInput,
-    TypedCompanyBookingGoodInput,
 } from './application/CreateCompanyBooking';
 export { QueryBookings } from './application/QueryBookings';
 export type { QueryBookingsDeps } from './application/QueryBookings';

@@ -21,7 +21,6 @@ import type { MoveCategory } from '@move/shared/domain';
 
 import { createGoodsClassifier } from './goodsClassifier';
 import {
-    resolveCompanyClassificationStrategyId,
     resolveIndividualClassificationStrategyId,
     type ClassificationStrategyId,
     type StrategyProviders,
@@ -30,7 +29,6 @@ import {
 export interface CreateBookingsModuleOptions {
     categories?: MoveCategory[];
     individualStrategyId?: ClassificationStrategyId;
-    companyStrategyId?: ClassificationStrategyId;
     providers?: StrategyProviders;
     env?: NodeJS.ProcessEnv;
     preRegisteredGoods: PreRegisteredGoodsProvider;
@@ -54,7 +52,6 @@ export interface BookingsModule {
     operatorNotifier: OperatorNotifier;
     repository: BookingRepository;
     individualStrategyId: ClassificationStrategyId;
-    companyStrategyId: ClassificationStrategyId;
     categories: MoveCategory[];
     categoriesCount: number;
 }
@@ -65,20 +62,11 @@ export async function createBookingsModule(
     const categories = options.categories ?? loadMoveCategoriesFromCsv();
     const individualStrategyId =
         options.individualStrategyId ?? resolveIndividualClassificationStrategyId(options.env);
-    const companyStrategyId =
-        options.companyStrategyId ?? resolveCompanyClassificationStrategyId(options.env);
 
     const individualClassifier = await createGoodsClassifier(categories, {
         strategyId: individualStrategyId,
         providers: options.providers,
     });
-    const companyClassifier =
-        companyStrategyId === individualStrategyId
-            ? individualClassifier
-            : await createGoodsClassifier(categories, {
-                  strategyId: companyStrategyId,
-                  providers: options.providers,
-              });
 
     const repository = options.repository ?? new InMemoryBookingRepository();
     const noopPublisher: EventPublisher = { publish: async () => {} };
@@ -107,9 +95,7 @@ export async function createBookingsModule(
         clock,
         idGenerator,
         preRegisteredGoods: options.preRegisteredGoods,
-        classifier: companyClassifier,
         repository,
-        operatorNotifier,
         eventPublisher: crossContainerEventPublisher,
     });
 
@@ -136,7 +122,6 @@ export async function createBookingsModule(
         operatorNotifier,
         repository,
         individualStrategyId,
-        companyStrategyId,
         categories,
         categoriesCount: categories.length,
     };

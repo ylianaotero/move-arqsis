@@ -61,7 +61,6 @@ services:
       - RABBITMQ_URL=amqp://move:move@rabbitmq:5672
       # node:*-alpine + musl: semantic/embeddings need glibc; keyword is offline-safe in Docker.
       - MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=keyword
-      - MOVE_COMPANY_CLASSIFICATION_STRATEGY=keyword
     ports:
       - "3000:3000"
     depends_on:

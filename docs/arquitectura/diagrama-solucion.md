@@ -258,13 +258,10 @@ latencia/precisión difiere (R1/R10):
 - **Reserva de cliente particular (F4.1)** → `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY`
   (default `semantic`): clasifica por descripción con presupuesto holgado (R1: 5–10 s), prioriza
   precisión.
-- **Reserva de cliente empresa (F4.2)** → `MOVE_COMPANY_CLASSIFICATION_STRATEGY`
-  (default `keyword`): normalmente la categoría viene del preregistro; cuando clasifica texto el
-  presupuesto es estricto (R1: < 600 ms / 700–1000 ms), prioriza latencia.
+- **Reserva de cliente empresa (F4.2)** → no usa el pipeline: cada bien es un `goodId` preregistrado
+  (F3); la categoría viene del catálogo.
 
-`createBookingsModule` construye un clasificador por caso de uso (reutilizando el mismo si ambas
-estrategias coinciden) e inyecta el correspondiente en `CreateIndividualBooking` y
-`CreateCompanyBooking`.
+`createBookingsModule` construye el clasificador solo para `CreateIndividualBooking` (F4.1).
 
 ```mermaid
 graph LR
@@ -311,12 +308,27 @@ sequenceDiagram
     UC-->>C: 201 Booking
 ```
 
-La reserva de empresa (**F4.2**) sigue el mismo flujo, con un paso previo: los bienes con
-`goodId` se resuelven desde el catálogo (ya traen categoría y **saltan** la clasificación);
-los bienes "tipeados" (solo descripción) pasan por el mismo pipeline. Si alguno no se puede
-clasificar, la reserva se escala al operador igual que en F4.1.
+La reserva de empresa (**F4.2**) exige que cada bien referencie un producto preregistrado (F3)
+mediante `goodId`. La categoría y demás datos se resuelven desde el catálogo; no hay
+clasificación por descripción libre (eso es F4.1).
 
----
+```mermaid
+sequenceDiagram
+    participant C as Cliente empresa
+    participant R as bookingsRouter
+    participant UC as CreateCompanyBooking
+    participant PR as PreRegisteredGoodsProvider
+    participant DB as BookingRepository
+
+    C->>R: POST /bookings (companyId + goods: good ids)
+    R->>UC: execute(input)
+    loop por cada goodId
+        UC->>PR: findById(companyId, goodId)
+        PR-->>UC: descripción + categoría MOVE
+    end
+    UC->>DB: save (ReadyForPayment)
+    UC-->>C: 201 Booking
+```
 
 ## 6. Reglas de negocio de F8 (configurar categorías y reglas)
 

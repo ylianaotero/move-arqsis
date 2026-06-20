@@ -2,10 +2,7 @@ import { BookingStatus, type PreRegisteredGoodsProvider } from '@move/bookings';
 import type { MoveCategory } from '@move/shared/domain';
 import { describe, expect, it } from 'vitest';
 
-import {
-    COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR,
-    INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR,
-} from '../../src/bootstrap/classificationStrategy';
+import { INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR } from '../../src/bootstrap/classificationStrategy';
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
 import { createStubLlmProvider } from '../doubles/stubProviders';
 
@@ -19,16 +16,14 @@ const PRE_REGISTERED_GOODS_PROVIDER: PreRegisteredGoodsProvider = {
     findById: async () => null,
 };
 describe('createBookingsModule', () => {
-    it('wires each use case with its own strategy and classifies a booking', async () => {
+    it('wires individual booking with classification strategy', async () => {
         const mod = await createBookingsModule({
             categories: CATEGORIES,
             individualStrategyId: 'keyword',
-            companyStrategyId: 'keyword',
             preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
         });
 
         expect(mod.individualStrategyId).toBe('keyword');
-        expect(mod.companyStrategyId).toBe('keyword');
         expect(mod.categoriesCount).toBe(2);
 
         const booking = await mod.createIndividualBooking.execute({
@@ -44,19 +39,17 @@ describe('createBookingsModule', () => {
         expect(mod.operatorNotifier.pending).toHaveLength(0);
     });
 
-    it('resolves each strategy from its own environment variable', async () => {
+    it('resolves strategy from MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY', async () => {
         const mod = await createBookingsModule({
             categories: CATEGORIES,
             env: {
                 [INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR]: 'llm',
-                [COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR]: 'keyword',
             },
             providers: { llmProvider: createStubLlmProvider('56') },
             preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
         });
 
         expect(mod.individualStrategyId).toBe('llm');
-        expect(mod.companyStrategyId).toBe('keyword');
     });
 
     it('fails if an environment variable has an invalid value', async () => {
