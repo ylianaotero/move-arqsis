@@ -18,6 +18,8 @@ export type {
 } from './application/AssignVehicleAndDriver';
 export { StartTransfer } from './application/StartTransfer';
 export type { StartTransferDeps, StartTransferInput } from './application/StartTransfer';
+export { CompleteTransfer } from './application/CompleteTransfer';
+export type { CompleteTransferDeps, CompleteTransferInput } from './application/CompleteTransfer';
 export { QueryTransfers } from './application/QueryTransfers';
 export type { QueryTransfersDeps } from './application/QueryTransfers';
 export { ManageVehicles } from './application/ManageVehicles';

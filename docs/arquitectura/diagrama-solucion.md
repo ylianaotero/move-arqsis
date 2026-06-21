@@ -72,19 +72,33 @@ sequenceDiagram
     Core->>Rabbit: publish bookings.created
     Rabbit->>Transfers: move.transfers queue
     Transfers->>Transfers: RegisterTransferForBooking
-    Client->>Transfers: PATCH /transfers/:id (F12)
+    Client->>Transfers: PATCH /transfers/:id
     Transfers->>Rabbit: publish transfers.assigned
     Rabbit->>Core: move.core queue
-    Client->>Transfers: PATCH /transfers/:id (F13)
+    Client->>Transfers: PATCH /transfers/:id
+    Client->>Transfers: PATCH /transfers/:id
     Client->>Core: GET /bookings/:id
 ```
+
+### Disponibilidad del vehículo (`available`)
+
+- **F12 (asignar):** Al asignar vehículo y conductor, el vehículo pasa a `available: false`.
+- **F17 (finalizar):** Al completar el traslado (`in_progress` → `completed`), el vehículo vuelve a `available: true`.
+
+La disponibilidad refleja si el vehículo puede recibir una nueva asignación (F12). Los conflictos de agenda por horario se verifican aparte (`findScheduleConflicts`).
+
+**Limitación actual:** No existe cancelación de traslado. Si un transfer queda en `assigned` o `in_progress` sin llegar a F17, el vehículo sigue `available: false` y no podrá asignarse a otro traslado hasta completar con F17 o corrección manual del operador vía F10 (`PUT /transfers/vehicles/:id`). La cancelacion de traslado queda como evolución futura.
+
+### F17 — vehículo inexistente al finalizar
+
+Al completar un traslado, el sistema intenta marcar `available: true` en el vehículo referenciado por el transfer. Si ese vehículo ya no existe, el traslado se completa igual (`status: completed`, `completedAt` persistido). No se bloquea F17 por un recurso que ya no está en BD por ejemplo.
 
 
 
 Eventos **locales** (no salen del proceso `core`): `bookings.requires_classification` → inbox
 operador; `bookings.rejected` → notificación al cliente.
 
-Las reservas en `REQUIRES_MANUAL_CLASSIFICATION` publican `bookings.created` solo **después**
+Las reservas en `REQUIRES_MANUAL_CLASSIFICATION` publican `bookings.created` solo después
 de que el operador clasifique (F19).
 
 ---
@@ -310,6 +324,7 @@ duplicada (ver [ADR 002](../adrs/002-service-based-architecture.md)).
 | GET      | `/transfers/:transferId`                      | Detalle de un traslado                                                                                                                                             | F12 / F18   |
 | PATCH    | `/transfers/:transferId`                      | Asignar vehículo y conductor (`{ vehicleId, driverId }`) al traslado que cumple la reserva                                                                         | F12         |
 | PATCH    | `/transfers/:transferId`                      | Iniciar traslado (`{ status: "in_progress", driverId, vehicleId }`); valida que conductor y vehículo coincidan con la asignación                                   | F13         |
+| PATCH    | `/transfers/:transferId`                      | Finalizar traslado (`{ status: "completed", driverId, vehicleId }`); libera el vehículo (`available: true`)                                                          | F17         |
 | GET/POST | `/transfers/vehicles`                         | CRUD vehículos (F10)                                                                                                                                               | F10         |
 
 

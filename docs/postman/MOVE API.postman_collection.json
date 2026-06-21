@@ -2890,9 +2890,46 @@
               "response": []
             }
           ]
+        },
+        {
+          "name": "F17 Finalizar traslado",
+          "item": [
+            {
+              "name": "PATCH /transfers/:transferId (F17 complete)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('completed', () => pm.expect(body.status).to.eql('completed'));",
+                      "pm.test('completedAt set', () => pm.expect(body.completedAt).to.be.a('string'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"completed\",\n  \"driverId\": \"driver-laura\",\n  \"vehicleId\": \"{{vehicleId}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
+                  "host": ["{{transfersBaseUrl}}"],
+                  "path": ["transfers", "{{transferId}}"]
+                },
+                "description": "F17: finalizar traslado en curso. Requiere F13 previo. Libera el vehículo (available: true). Si el vehículo ya no existe en catálogo, el traslado se completa igual."
+              },
+              "response": []
+            }
+          ]
         }
       ],
-      "description": "Módulo transfers. Vehículos (F10), asignación a reserva (F12) e inicio de traslado (F13)."
+      "description": "Módulo transfers. Vehículos (F10), asignación (F12), inicio (F13) y finalización (F17)."
     }
   ],
           "event": [

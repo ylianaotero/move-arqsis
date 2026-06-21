@@ -107,6 +107,12 @@ export class AssignVehicleAndDriver {
         };
         await this.deps.transferRepository.save(assigned);
 
+        await this.deps.vehicleRepository.save({
+            ...vehicle,
+            available: false,
+            updatedAt: assignedAt,
+        });
+
         try {
             await this.deps.eventPublisher.publish({
                 topic: TRANSFER_ASSIGNED,

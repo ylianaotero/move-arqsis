@@ -130,6 +130,33 @@ describe('AssignVehicleAndDriver (F12)', () => {
         expect(result.status).toBe(TransferStatus.Assigned);
     });
 
+    it('marks the vehicle unavailable after assignment', async () => {
+        const { useCase, vehicleRepository } = await buildUseCase({
+            vehicles: [
+                {
+                    id: 'van-1',
+                    licensePlate: 'ABC1234',
+                    type: 'van',
+                    capacity: 500,
+                    available: true,
+                    gpsDeviceId: 'gps-1',
+                    customCharacteristics: {},
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                },
+            ],
+        });
+
+        await useCase.execute({
+            transferId: 'transfer-1',
+            vehicleId: 'van-1',
+            driverId: 'driver-laura',
+        });
+
+        const vehicle = await vehicleRepository.findById('van-1');
+        expect(vehicle?.available).toBe(false);
+    });
+
     it('rejects schedule conflict for the same vehicle', async () => {
         const { useCase } = await buildUseCase({
             transfers: [

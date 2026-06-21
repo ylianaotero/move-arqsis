@@ -21,6 +21,7 @@ interface TransferRow {
     driver_id: string | null;
     assigned_at: Date | null;
     started_at: Date | null;
+    completed_at: Date | null;
 }
 
 export class PostgresTransferRepository implements TransferRepository {
@@ -32,9 +33,9 @@ export class PostgresTransferRepository implements TransferRepository {
             INSERT INTO transfers (
                 id, booking_id, customer_id, status, created_at,
                 scheduled_at, origin, destination, goods,
-                vehicle_id, driver_id, assigned_at, started_at
+                vehicle_id, driver_id, assigned_at, started_at, completed_at
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
             ON CONFLICT (id) DO UPDATE SET
                 booking_id = EXCLUDED.booking_id,
                 customer_id = EXCLUDED.customer_id,
@@ -47,7 +48,8 @@ export class PostgresTransferRepository implements TransferRepository {
                 vehicle_id = EXCLUDED.vehicle_id,
                 driver_id = EXCLUDED.driver_id,
                 assigned_at = EXCLUDED.assigned_at,
-                started_at = EXCLUDED.started_at
+                started_at = EXCLUDED.started_at,
+                completed_at = EXCLUDED.completed_at
             `,
             [
                 transfer.id,
@@ -63,6 +65,7 @@ export class PostgresTransferRepository implements TransferRepository {
                 transfer.driverId,
                 transfer.assignedAt,
                 transfer.startedAt,
+                transfer.completedAt,
             ]
         );
     }
@@ -73,7 +76,7 @@ export class PostgresTransferRepository implements TransferRepository {
             SELECT
                 id, booking_id, customer_id, status, created_at,
                 scheduled_at, origin, destination, goods,
-                vehicle_id, driver_id, assigned_at, started_at
+                vehicle_id, driver_id, assigned_at, started_at, completed_at
             FROM transfers
             WHERE id = $1
             `,
@@ -89,7 +92,7 @@ export class PostgresTransferRepository implements TransferRepository {
             SELECT
                 id, booking_id, customer_id, status, created_at,
                 scheduled_at, origin, destination, goods,
-                vehicle_id, driver_id, assigned_at, started_at
+                vehicle_id, driver_id, assigned_at, started_at, completed_at
             FROM transfers
             WHERE booking_id = $1
             `,
@@ -105,7 +108,7 @@ export class PostgresTransferRepository implements TransferRepository {
             SELECT
                 id, booking_id, customer_id, status, created_at,
                 scheduled_at, origin, destination, goods,
-                vehicle_id, driver_id, assigned_at, started_at
+                vehicle_id, driver_id, assigned_at, started_at, completed_at
             FROM transfers
             ORDER BY created_at DESC
             `
@@ -125,7 +128,7 @@ export class PostgresTransferRepository implements TransferRepository {
             SELECT
                 id, booking_id, customer_id, status, created_at,
                 scheduled_at, origin, destination, goods,
-                vehicle_id, driver_id, assigned_at, started_at
+                vehicle_id, driver_id, assigned_at, started_at, completed_at
             FROM transfers
             WHERE ${column} = $1
               AND scheduled_at = $2
@@ -159,5 +162,6 @@ function mapTransferRow(row: TransferRow): Transfer {
         driverId: row.driver_id,
         assignedAt: row.assigned_at,
         startedAt: row.started_at,
+        completedAt: row.completed_at,
     };
 }

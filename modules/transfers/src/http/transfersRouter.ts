@@ -58,14 +58,19 @@ async function patchTransfer(
     const hasVehicleId = body.vehicleId !== undefined;
 
     if (hasStatus) {
-        if (body.status !== TransferStatus.InProgress) {
-            throw new TransfersValidationError([
-                `Unsupported status transition: ${String(body.status)}.`,
-            ]);
-        }
         const driverId = typeof body.driverId === 'string' ? body.driverId : '';
         const vehicleId = typeof body.vehicleId === 'string' ? body.vehicleId : '';
-        return module.startTransfer.execute({ transferId, driverId, vehicleId });
+
+        if (body.status === TransferStatus.InProgress) {
+            return module.startTransfer.execute({ transferId, driverId, vehicleId });
+        }
+        if (body.status === TransferStatus.Completed) {
+            return module.completeTransfer.execute({ transferId, driverId, vehicleId });
+        }
+
+        throw new TransfersValidationError([
+            `Unsupported status transition: ${String(body.status)}.`,
+        ]);
     }
 
     if (hasVehicleId || body.driverId !== undefined) {
@@ -75,7 +80,7 @@ async function patchTransfer(
     }
 
     throw new TransfersValidationError([
-        'PATCH requires either vehicleId and driverId (F12) or status in_progress with driverId and vehicleId (F13).',
+        'PATCH requires either vehicleId and driverId (F12), status in_progress with driverId and vehicleId (F13), or status completed with driverId and vehicleId (F17).',
     ]);
 }
 
@@ -93,6 +98,7 @@ function serializeTransfer(transfer: Transfer): object {
         driverId: transfer.driverId,
         assignedAt: transfer.assignedAt?.toISOString() ?? null,
         startedAt: transfer.startedAt?.toISOString() ?? null,
+        completedAt: transfer.completedAt?.toISOString() ?? null,
         createdAt: transfer.createdAt.toISOString(),
         ...(transfer.status === TransferStatus.Assigned ||
         transfer.status === TransferStatus.InProgress

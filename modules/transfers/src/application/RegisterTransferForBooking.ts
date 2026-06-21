@@ -42,6 +42,7 @@ export class RegisterTransferForBooking {
             driverId: null,
             assignedAt: null,
             startedAt: null,
+            completedAt: null,
         };
         await this.deps.repository.save(transfer);
         return transfer;

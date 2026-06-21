@@ -18,6 +18,7 @@ export function sampleTransfer(overrides: Partial<Transfer> = {}): Transfer {
         driverId: null,
         assignedAt: null,
         startedAt: null,
+        completedAt: null,
         ...overrides,
     };
 }

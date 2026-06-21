@@ -9,6 +9,7 @@ import {
 } from '@move/shared/infrastructure';
 
 import { AssignVehicleAndDriver } from '../application/AssignVehicleAndDriver';
+import { CompleteTransfer } from '../application/CompleteTransfer';
 import { ManageVehicles } from '../application/ManageVehicles';
 import { QueryTransfers } from '../application/QueryTransfers';
 import { RegisterTransferForBooking } from '../application/RegisterTransferForBooking';
@@ -25,6 +26,7 @@ export interface TransfersModule {
     registerTransferForBooking: RegisterTransferForBooking;
     assignVehicleAndDriver: AssignVehicleAndDriver;
     startTransfer: StartTransfer;
+    completeTransfer: CompleteTransfer;
     manageVehicles: ManageVehicles;
     vehicleRepository: VehicleRepository;
     transferRepository: TransferRepository;
@@ -76,6 +78,11 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
         transferRepository: repository,
         clock,
     });
+    const completeTransfer = new CompleteTransfer({
+        transferRepository: repository,
+        vehicleRepository,
+        clock,
+    });
 
     options.eventSubscriber?.subscribe<BookingCreatedPayload>(BOOKING_CREATED, async (event) => {
         await registerTransferForBooking.fromBooking(event.payload);
@@ -86,6 +93,7 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
         registerTransferForBooking,
         assignVehicleAndDriver,
         startTransfer,
+        completeTransfer,
         manageVehicles,
         vehicleRepository,
         transferRepository: repository,
