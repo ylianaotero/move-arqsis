@@ -57,12 +57,6 @@ async function patchTransfer(
     const hasStatus = body.status !== undefined;
     const hasVehicleId = body.vehicleId !== undefined;
 
-    if (hasStatus && hasVehicleId) {
-        throw new TransfersValidationError([
-            'Provide either assignment fields (vehicleId, driverId) or status, not both.',
-        ]);
-    }
-
     if (hasStatus) {
         if (body.status !== TransferStatus.InProgress) {
             throw new TransfersValidationError([
@@ -70,7 +64,8 @@ async function patchTransfer(
             ]);
         }
         const driverId = typeof body.driverId === 'string' ? body.driverId : '';
-        return module.startTransfer.execute({ transferId, driverId });
+        const vehicleId = typeof body.vehicleId === 'string' ? body.vehicleId : '';
+        return module.startTransfer.execute({ transferId, driverId, vehicleId });
     }
 
     if (hasVehicleId || body.driverId !== undefined) {
@@ -80,7 +75,7 @@ async function patchTransfer(
     }
 
     throw new TransfersValidationError([
-        'PATCH requires either vehicleId and driverId (F12) or status in_progress with driverId (F13).',
+        'PATCH requires either vehicleId and driverId (F12) or status in_progress with driverId and vehicleId (F13).',
     ]);
 }
 

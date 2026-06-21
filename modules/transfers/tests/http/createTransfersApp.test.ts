@@ -261,6 +261,48 @@ describe('createTransfersApp assignment (F12)', () => {
         expect(conflict.status).toBe(409);
     });
 
+    it('returns 409 when the driver is already assigned at the same time', async () => {
+        const transferA = await seedTransfer('booking-driver-a', [
+            { description: 'box', size: 10, categoryId: '56' },
+        ]);
+        const transferB = await seedTransfer('booking-driver-b', [
+            { description: 'box', size: 10, categoryId: '56' },
+        ]);
+
+        const vehicleAResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(
+                validVehicleBody({ capacity: 500, licensePlate: 'DRVA123', gpsDeviceId: 'gps-drv-a' })
+            ),
+        });
+        const vehicleA = await vehicleAResponse.json();
+
+        const vehicleBResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(
+                validVehicleBody({ capacity: 500, licensePlate: 'DRVB456', gpsDeviceId: 'gps-drv-b' })
+            ),
+        });
+        const vehicleB = await vehicleBResponse.json();
+
+        const firstAssign = await fetch(`${baseUrl}/transfers/${transferA.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vehicleId: vehicleA.id, driverId: 'driver-shared' }),
+        });
+        expect(firstAssign.status).toBe(200);
+
+        const conflict = await fetch(`${baseUrl}/transfers/${transferB.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vehicleId: vehicleB.id, driverId: 'driver-shared' }),
+        });
+
+        expect(conflict.status).toBe(409);
+    });
+
     it('returns 400 when vehicle capacity is insufficient', async () => {
         const transfer = await seedTransfer('booking-capacity', [
             { description: 'heavy', size: 500, categoryId: '56' },
@@ -319,12 +361,12 @@ describe('createTransfersApp start transfer (F13)', () => {
     }
 
     it('starts an assigned transfer via PATCH with status in_progress', async () => {
-        const { transfer, driverId } = await seedAndAssign('booking-f13-1');
+        const { transfer, vehicle, driverId } = await seedAndAssign('booking-f13-1');
 
         const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'in_progress', driverId }),
+            body: JSON.stringify({ status: 'in_progress', driverId, vehicleId: vehicle.id }),
         });
         const body = await response.json();
 
@@ -333,17 +375,38 @@ describe('createTransfersApp start transfer (F13)', () => {
             id: transfer.id,
             status: 'in_progress',
             driverId,
+            vehicleId: vehicle.id,
         });
         expect(body.startedAt).toBeTruthy();
     });
 
     it('returns 409 when driver does not match assignment', async () => {
-        const { transfer } = await seedAndAssign('booking-f13-driver');
+        const { transfer, vehicle } = await seedAndAssign('booking-f13-driver');
 
         const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'in_progress', driverId: 'other-driver' }),
+            body: JSON.stringify({
+                status: 'in_progress',
+                driverId: 'other-driver',
+                vehicleId: vehicle.id,
+            }),
+        });
+
+        expect(response.status).toBe(409);
+    });
+
+    it('returns 409 when vehicle does not match assignment', async () => {
+        const { transfer, driverId } = await seedAndAssign('booking-f13-vehicle');
+
+        const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                status: 'in_progress',
+                driverId,
+                vehicleId: 'other-vehicle',
+            }),
         });
 
         expect(response.status).toBe(409);
@@ -364,26 +427,30 @@ describe('createTransfersApp start transfer (F13)', () => {
         const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'in_progress', driverId: 'driver-laura' }),
+            body: JSON.stringify({
+                status: 'in_progress',
+                driverId: 'driver-laura',
+                vehicleId: 'van-1',
+            }),
         });
 
         expect(response.status).toBe(409);
     });
 
-    it('is idempotent when already in progress for the same driver', async () => {
-        const { transfer, driverId } = await seedAndAssign('booking-f13-idempotent');
+    it('is idempotent when already in progress for the same driver and vehicle', async () => {
+        const { transfer, vehicle, driverId } = await seedAndAssign('booking-f13-idempotent');
 
         const first = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'in_progress', driverId }),
+            body: JSON.stringify({ status: 'in_progress', driverId, vehicleId: vehicle.id }),
         });
         const started = await first.json();
 
         const second = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'in_progress', driverId }),
+            body: JSON.stringify({ status: 'in_progress', driverId, vehicleId: vehicle.id }),
         });
         const again = await second.json();
 

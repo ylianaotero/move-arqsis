@@ -11,6 +11,7 @@ import type { TransferRepository } from './ports/TransferRepository';
 export interface StartTransferInput {
     transferId: string;
     driverId: string;
+    vehicleId: string;
 }
 
 export interface StartTransferDeps {
@@ -19,8 +20,8 @@ export interface StartTransferDeps {
 }
 
 /**
- * F13: start an assigned transfer. Verifies the driver matches the assignment and re-checks
- * schedule conflicts before moving to in_progress.
+ * F13: start an assigned transfer. Verifies the driver and vehicle match the assignment and
+ * re-checks schedule conflicts for both before moving to in_progress.
  */
 export class StartTransfer {
     constructor(private readonly deps: StartTransferDeps) {}
@@ -28,6 +29,7 @@ export class StartTransfer {
     async execute(input: StartTransferInput): Promise<Transfer> {
         const transferId = input.transferId?.trim();
         const driverId = input.driverId?.trim();
+        const vehicleId = input.vehicleId?.trim();
 
         const errors: string[] = [];
         if (!transferId) {
@@ -35,6 +37,9 @@ export class StartTransfer {
         }
         if (!driverId) {
             errors.push('driverId is required.');
+        }
+        if (!vehicleId) {
+            errors.push('vehicleId is required.');
         }
         if (errors.length > 0) {
             throw new TransfersValidationError(errors);
@@ -46,10 +51,12 @@ export class StartTransfer {
         }
 
         if (transfer.status === TransferStatus.InProgress) {
-            if (transfer.driverId === driverId) {
+            if (transfer.driverId === driverId && transfer.vehicleId === vehicleId) {
                 return transfer;
             }
-            throw new TransfersConflictError('Transfer is already in progress for another driver.');
+            throw new TransfersConflictError(
+                'Transfer is already in progress for another driver or vehicle.'
+            );
         }
 
         if (transfer.status !== TransferStatus.Assigned) {
@@ -64,14 +71,31 @@ export class StartTransfer {
             throw new TransfersConflictError('Driver does not match the assigned driver.');
         }
 
-        const conflicts = await this.deps.transferRepository.findScheduleConflicts(
+        if (transfer.vehicleId !== vehicleId) {
+            throw new TransfersConflictError('Vehicle does not match the assigned vehicle.');
+        }
+
+        const vehicleConflicts = await this.deps.transferRepository.findScheduleConflicts(
+            'vehicle',
             transfer.vehicleId,
             transfer.scheduledAt,
             transfer.id
         );
-        if (conflicts.length > 0) {
+        if (vehicleConflicts.length > 0) {
             throw new TransfersConflictError(
                 'Vehicle is already assigned to another transfer at this time.'
+            );
+        }
+
+        const driverConflicts = await this.deps.transferRepository.findScheduleConflicts(
+            'driver',
+            transfer.driverId,
+            transfer.scheduledAt,
+            transfer.id
+        );
+        if (driverConflicts.length > 0) {
+            throw new TransfersConflictError(
+                'Driver is already assigned to another transfer at this time.'
             );
         }
 

@@ -33,16 +33,20 @@ export class InMemoryTransferRepository implements TransferRepository {
     }
 
     async findScheduleConflicts(
-        vehicleId: string,
+        resource: 'vehicle' | 'driver',
+        resourceId: string,
         scheduledAt: Date,
         excludeTransferId?: string
     ): Promise<Transfer[]> {
-        return Array.from(this.transfers.values()).filter(
-            (transfer) =>
-                transfer.vehicleId === vehicleId &&
+        return Array.from(this.transfers.values()).filter((transfer) => {
+            const assignedResourceId =
+                resource === 'vehicle' ? transfer.vehicleId : transfer.driverId;
+            return (
+                assignedResourceId === resourceId &&
                 transfer.id !== excludeTransferId &&
                 ACTIVE_STATUSES.has(transfer.status) &&
                 sameSchedule(transfer.scheduledAt, scheduledAt)
-        );
+            );
+        });
     }
 }

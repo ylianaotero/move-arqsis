@@ -114,10 +114,12 @@ export class PostgresTransferRepository implements TransferRepository {
     }
 
     async findScheduleConflicts(
-        vehicleId: string,
+        resource: 'vehicle' | 'driver',
+        resourceId: string,
         scheduledAt: Date,
         excludeTransferId?: string
     ): Promise<Transfer[]> {
+        const column = resource === 'vehicle' ? 'vehicle_id' : 'driver_id';
         const result = await this.pool.query<TransferRow>(
             `
             SELECT
@@ -125,13 +127,13 @@ export class PostgresTransferRepository implements TransferRepository {
                 scheduled_at, origin, destination, goods,
                 vehicle_id, driver_id, assigned_at, started_at
             FROM transfers
-            WHERE vehicle_id = $1
+            WHERE ${column} = $1
               AND scheduled_at = $2
               AND status IN ($3, $4)
               AND ($5::text IS NULL OR id <> $5)
             `,
             [
-                vehicleId,
+                resourceId,
                 scheduledAt,
                 TransferStatus.Assigned,
                 TransferStatus.InProgress,

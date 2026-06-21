@@ -24,8 +24,9 @@ export interface AssignVehicleAndDriverDeps {
 }
 
 /**
- * F12: assign vehicle and driver to the transfer that fulfils a reservation. Runs entirely in
- * transfers; publishes transfers.assigned so core can project assignedResources for F7.
+ * F12: assign vehicle and driver to the transfer that fulfils a reservation. Validates vehicle
+ * capacity and schedule conflicts for both resources. Runs entirely in transfers; publishes
+ * transfers.assigned so core can project assignedResources for F7.
  */
 export class AssignVehicleAndDriver {
     constructor(private readonly deps: AssignVehicleAndDriverDeps) {}
@@ -72,14 +73,27 @@ export class AssignVehicleAndDriver {
             ]);
         }
 
-        const conflicts = await this.deps.transferRepository.findScheduleConflicts(
+        const vehicleConflicts = await this.deps.transferRepository.findScheduleConflicts(
+            'vehicle',
             vehicleId!,
             transfer.scheduledAt,
             transfer.id
         );
-        if (conflicts.length > 0) {
+        if (vehicleConflicts.length > 0) {
             throw new TransfersConflictError(
                 'Vehicle is already assigned to another transfer at this time.'
+            );
+        }
+
+        const driverConflicts = await this.deps.transferRepository.findScheduleConflicts(
+            'driver',
+            driverId!,
+            transfer.scheduledAt,
+            transfer.id
+        );
+        if (driverConflicts.length > 0) {
+            throw new TransfersConflictError(
+                'Driver is already assigned to another transfer at this time.'
             );
         }
 

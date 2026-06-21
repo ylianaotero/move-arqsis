@@ -44,6 +44,7 @@ describe('StartTransfer (F13)', () => {
         const result = await useCase.execute({
             transferId: 'transfer-1',
             driverId: 'driver-laura',
+            vehicleId: 'van-1',
         });
 
         expect(result.status).toBe(TransferStatus.InProgress);
@@ -51,7 +52,7 @@ describe('StartTransfer (F13)', () => {
         expect(result.vehicleId).toBe('van-1');
     });
 
-    it('is idempotent when already in progress for the same driver', async () => {
+    it('is idempotent when already in progress for the same driver and vehicle', async () => {
         const { useCase } = await buildUseCase([
             assignedTransfer({
                 status: TransferStatus.InProgress,
@@ -62,6 +63,7 @@ describe('StartTransfer (F13)', () => {
         const result = await useCase.execute({
             transferId: 'transfer-1',
             driverId: 'driver-laura',
+            vehicleId: 'van-1',
         });
 
         expect(result.status).toBe(TransferStatus.InProgress);
@@ -72,7 +74,23 @@ describe('StartTransfer (F13)', () => {
         const { useCase } = await buildUseCase();
 
         await expect(
-            useCase.execute({ transferId: 'transfer-1', driverId: 'other-driver' })
+            useCase.execute({
+                transferId: 'transfer-1',
+                driverId: 'other-driver',
+                vehicleId: 'van-1',
+            })
+        ).rejects.toBeInstanceOf(TransfersConflictError);
+    });
+
+    it('rejects when vehicle does not match assignment', async () => {
+        const { useCase } = await buildUseCase();
+
+        await expect(
+            useCase.execute({
+                transferId: 'transfer-1',
+                driverId: 'driver-laura',
+                vehicleId: 'other-van',
+            })
         ).rejects.toBeInstanceOf(TransfersConflictError);
     });
 
@@ -80,11 +98,15 @@ describe('StartTransfer (F13)', () => {
         const { useCase } = await buildUseCase([sampleTransfer()]);
 
         await expect(
-            useCase.execute({ transferId: 'transfer-1', driverId: 'driver-laura' })
+            useCase.execute({
+                transferId: 'transfer-1',
+                driverId: 'driver-laura',
+                vehicleId: 'van-1',
+            })
         ).rejects.toBeInstanceOf(TransfersConflictError);
     });
 
-    it('rejects schedule conflict at start time', async () => {
+    it('rejects schedule conflict at start time for vehicle', async () => {
         const { useCase } = await buildUseCase([
             assignedTransfer({ id: 't1', bookingId: 'booking-1' }),
             assignedTransfer({
@@ -96,7 +118,33 @@ describe('StartTransfer (F13)', () => {
         ]);
 
         await expect(
-            useCase.execute({ transferId: 't1', driverId: 'driver-laura' })
+            useCase.execute({
+                transferId: 't1',
+                driverId: 'driver-laura',
+                vehicleId: 'van-1',
+            })
+        ).rejects.toBeInstanceOf(TransfersConflictError);
+    });
+
+    it('rejects schedule conflict at start time for driver', async () => {
+        const { useCase } = await buildUseCase([
+            assignedTransfer({ id: 't1', bookingId: 'booking-1' }),
+            assignedTransfer({
+                id: 't2',
+                bookingId: 'booking-2',
+                vehicleId: 'van-other',
+                driverId: 'driver-laura',
+                status: TransferStatus.InProgress,
+                startedAt: new Date(),
+            }),
+        ]);
+
+        await expect(
+            useCase.execute({
+                transferId: 't1',
+                driverId: 'driver-laura',
+                vehicleId: 'van-1',
+            })
         ).rejects.toBeInstanceOf(TransfersConflictError);
     });
 
@@ -104,7 +152,15 @@ describe('StartTransfer (F13)', () => {
         const { useCase } = await buildUseCase();
 
         await expect(
-            useCase.execute({ transferId: 'transfer-1', driverId: '  ' })
+            useCase.execute({ transferId: 'transfer-1', driverId: '  ', vehicleId: 'van-1' })
+        ).rejects.toBeInstanceOf(TransfersValidationError);
+    });
+
+    it('rejects empty vehicleId', async () => {
+        const { useCase } = await buildUseCase();
+
+        await expect(
+            useCase.execute({ transferId: 'transfer-1', driverId: 'driver-laura', vehicleId: '  ' })
         ).rejects.toBeInstanceOf(TransfersValidationError);
     });
 
@@ -112,7 +168,11 @@ describe('StartTransfer (F13)', () => {
         const { useCase } = await buildUseCase([]);
 
         await expect(
-            useCase.execute({ transferId: 'missing', driverId: 'driver-laura' })
+            useCase.execute({
+                transferId: 'missing',
+                driverId: 'driver-laura',
+                vehicleId: 'van-1',
+            })
         ).rejects.toBeInstanceOf(TransfersNotFoundError);
     });
 });

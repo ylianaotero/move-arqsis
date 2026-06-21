@@ -164,6 +164,40 @@ describe('AssignVehicleAndDriver (F12)', () => {
         ).rejects.toBeInstanceOf(TransfersConflictError);
     });
 
+    it('rejects schedule conflict for the same driver', async () => {
+        const { useCase } = await buildUseCase({
+            transfers: [
+                sampleTransfer({ id: 't1', bookingId: 'booking-1', scheduledAt: SCHEDULED_AT }),
+                sampleTransfer({
+                    id: 't2',
+                    bookingId: 'booking-2',
+                    status: TransferStatus.Assigned,
+                    vehicleId: 'van-other',
+                    driverId: 'driver-1',
+                    assignedAt: new Date(),
+                    scheduledAt: SCHEDULED_AT,
+                }),
+            ],
+            vehicles: [
+                {
+                    id: 'van-1',
+                    licensePlate: 'ABC1234',
+                    type: 'van',
+                    capacity: 500,
+                    available: true,
+                    gpsDeviceId: 'gps-1',
+                    customCharacteristics: {},
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                },
+            ],
+        });
+
+        await expect(
+            useCase.execute({ transferId: 't1', vehicleId: 'van-1', driverId: 'driver-1' })
+        ).rejects.toBeInstanceOf(TransfersConflictError);
+    });
+
     it('rejects unavailable vehicle', async () => {
         const { useCase } = await buildUseCase({
             vehicles: [

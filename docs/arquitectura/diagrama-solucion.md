@@ -309,7 +309,7 @@ duplicada (ver [ADR 002](../adrs/002-service-based-architecture.md)).
 | GET      | `/transfers`                                  | Lista traslados                                                                                                                                                    | —           |
 | GET      | `/transfers/:transferId`                      | Detalle de un traslado                                                                                                                                             | F12 / F18   |
 | PATCH    | `/transfers/:transferId`                      | Asignar vehículo y conductor (`{ vehicleId, driverId }`) al traslado que cumple la reserva                                                                         | F12         |
-| PATCH    | `/transfers/:transferId`                      | Iniciar traslado (`{ status: "in_progress", driverId }`); valida que el conductor coincida con la asignación                                                       | F13         |
+| PATCH    | `/transfers/:transferId`                      | Iniciar traslado (`{ status: "in_progress", driverId, vehicleId }`); valida que conductor y vehículo coincidan con la asignación                                   | F13         |
 | GET/POST | `/transfers/vehicles`                         | CRUD vehículos (F10)                                                                                                                                               | F10         |
 
 

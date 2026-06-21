@@ -105,7 +105,44 @@ export function describeTransferRepositoryContract(
                 })
             );
 
-            const conflicts = await repository.findScheduleConflicts('van-1', scheduledAt, 'pending');
+            const conflicts = await repository.findScheduleConflicts(
+                'vehicle',
+                'van-1',
+                scheduledAt,
+                'pending'
+            );
+
+            expect(conflicts).toHaveLength(1);
+            expect(conflicts[0]?.id).toBe('busy');
+        });
+
+        it('finds schedule conflicts for the same driver and time', async () => {
+            const scheduledAt = new Date('2026-06-15T14:00:00.000Z');
+            await repository.save(
+                sampleTransfer({
+                    id: 'pending',
+                    bookingId: 'booking-pending',
+                    scheduledAt,
+                })
+            );
+            await repository.save(
+                sampleTransfer({
+                    id: 'busy',
+                    bookingId: 'booking-busy',
+                    status: TransferStatus.Assigned,
+                    vehicleId: 'van-1',
+                    driverId: 'driver-1',
+                    assignedAt: new Date(),
+                    scheduledAt,
+                })
+            );
+
+            const conflicts = await repository.findScheduleConflicts(
+                'driver',
+                'driver-1',
+                scheduledAt,
+                'pending'
+            );
 
             expect(conflicts).toHaveLength(1);
             expect(conflicts[0]?.id).toBe('busy');

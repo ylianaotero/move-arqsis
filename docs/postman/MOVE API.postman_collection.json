@@ -2878,14 +2878,14 @@
                 "header": [{ "key": "Content-Type", "value": "application/json" }],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"status\": \"in_progress\",\n  \"driverId\": \"driver-laura\"\n}"
+                  "raw": "{\n  \"status\": \"in_progress\",\n  \"driverId\": \"driver-laura\",\n  \"vehicleId\": \"{{vehicleId}}\"\n}"
                 },
                 "url": {
                   "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
                   "host": ["{{transfersBaseUrl}}"],
                   "path": ["transfers", "{{transferId}}"]
                 },
-                "description": "F13: iniciar traslado asignado. Requiere F12 previo (mismo driverId). El conductor debe coincidir con el asignado."
+                "description": "F13: iniciar traslado asignado. Requiere F12 previo. El conductor y el vehículo deben coincidir con la asignación."
               },
               "response": []
             }
