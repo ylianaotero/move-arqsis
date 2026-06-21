@@ -30,6 +30,19 @@ export class RegisterTransferForBooking {
             customerId: payload.customerId,
             status: TransferStatus.Requested,
             createdAt: this.deps.clock.now(),
+            scheduledAt: new Date(payload.date),
+            origin: payload.origin,
+            destination: payload.destination,
+            goods: payload.goods.map((good) => ({
+                description: good.description,
+                size: good.size,
+                categoryId: good.categoryId,
+            })),
+            vehicleId: null,
+            driverId: null,
+            assignedAt: null,
+            startedAt: null,
+            completedAt: null,
         };
         await this.deps.repository.save(transfer);
         return transfer;

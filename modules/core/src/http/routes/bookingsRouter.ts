@@ -8,6 +8,7 @@ import {
 import { Router, type Request, type Response } from 'express';
 
 import type { BookingsModule } from '../../bootstrap/bookingsModule';
+import type { AssignedResourcesProjection } from '../../bootstrap/assignedResourcesProjection';
 import { asyncHandler } from '../asyncHandler';
 import { methodNotAllowed } from '../methodNotAllowed';
 
@@ -28,7 +29,10 @@ type CategoryNameResolver = (categoryId: string | null) => string | null;
  * Listado global: `GET /bookings?pageSize=50` sin customerId (paginado, más recientes primero).
  * Con `customerId` → listado F7 del cliente. Quién puede llamar cada variante lo define el gateway (módulo api).
  */
-export function createBookingsRouter(bookings: BookingsModule): Router {
+export function createBookingsRouter(
+    bookings: BookingsModule,
+    assignedResourcesProjection: AssignedResourcesProjection
+): Router {
     const router = Router();
     const categoryNameById = new Map(bookings.categories.map((category) => [category.id, category.nameEs]));
     const resolveCategoryName: CategoryNameResolver = (categoryId) =>
@@ -56,14 +60,18 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
                     const booking = await bookings.createCompanyBooking.execute(
                         parseCreateCompanyBooking(req.body, companyId)
                     );
-                    res.status(201).json(serializeBookingDetail(booking, resolveCategoryName));
+                    res.status(201).json(
+                        serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
+                    );
                     return;
                 }
 
                 const booking = await bookings.createIndividualBooking.execute(
                     parseCreateIndividualBooking(req.body)
                 );
-                res.status(201).json(serializeBookingDetail(booking, resolveCategoryName));
+                res.status(201).json(
+                    serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
+                );
             })
         )
         .all((_req: Request, res: Response) => {
@@ -80,7 +88,9 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
                     bookingId: req.params.bookingId,
                     assignments,
                 });
-                res.status(200).json(serializeBookingDetail(booking, resolveCategoryName));
+                res.status(200).json(
+                    serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
+                );
             })
         )
         .all((_req: Request, res: Response) => {
@@ -94,7 +104,9 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
                 const booking = await bookings.rejectBookingByOperator.execute({
                     bookingId: req.params.bookingId,
                 });
-                res.status(200).json(serializeBookingDetail(booking, resolveCategoryName));
+                res.status(200).json(
+                    serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
+                );
             })
         )
         .all((_req: Request, res: Response) => {
@@ -106,7 +118,9 @@ export function createBookingsRouter(bookings: BookingsModule): Router {
         .get(
             asyncHandler(async (req: Request, res: Response) => {
                 const booking = await bookings.queryBookings.getById(req.params.bookingId);
-                res.status(200).json(serializeBookingDetail(booking, resolveCategoryName));
+                res.status(200).json(
+                    serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
+                );
             })
         )
         .all((_req: Request, res: Response) => {
@@ -336,7 +350,11 @@ function serializeBookingListItem(
     };
 }
 
-function serializeBookingDetail(booking: Booking, resolveCategoryName: CategoryNameResolver): object {
+function serializeBookingDetail(
+    booking: Booking,
+    resolveCategoryName: CategoryNameResolver,
+    assignedResourcesProjection: AssignedResourcesProjection
+): object {
     return {
         id: booking.id,
         customerId: booking.customerId,
@@ -347,7 +365,7 @@ function serializeBookingDetail(booking: Booking, resolveCategoryName: CategoryN
         inferredCategoryId: booking.inferredCategoryId,
         inferredCategoryName: resolveCategoryName(booking.inferredCategoryId),
         cost: null,
-        assignedResources: null,
+        assignedResources: assignedResourcesProjection.get(booking.id),
         flight: null,
         goods: booking.goods.map((good) => ({
             description: good.description,

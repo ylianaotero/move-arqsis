@@ -5,10 +5,30 @@ export enum TransferStatus {
     Completed = 'completed',
 }
 
+export interface TransferGoodSnapshot {
+    description: string;
+    size?: number;
+    categoryId: string;
+}
+
 export interface Transfer {
     id: string;
     bookingId: string;
     customerId: string;
     status: TransferStatus;
     createdAt: Date;
+    scheduledAt: Date;
+    origin: string;
+    destination: string;
+    goods: TransferGoodSnapshot[];
+    vehicleId: string | null;
+    driverId: string | null;
+    assignedAt: Date | null;
+    startedAt: Date | null;
+    completedAt: Date | null;
+}
+
+/** Sum of goods load; missing size counts as 1 unit (F12 policy). */
+export function totalGoodsLoad(goods: readonly TransferGoodSnapshot[]): number {
+    return goods.reduce((total, good) => total + (good.size ?? 1), 0);
 }

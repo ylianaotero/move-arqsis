@@ -8,10 +8,13 @@ import {
     type CreateTransfersModuleOptions,
     type TransfersModule,
 } from '../bootstrap/transfersModule';
+import { errorHandler } from './middleware/errorHandler';
+import { createTransfersRouter } from './transfersRouter';
+import { createVehiclesRouter } from './vehiclesRouter';
 
 const MAX_BODY_SIZE = '1mb';
 
-/** Builds the transfers HTTP app: health probe plus a read-only listing (placeholder for F12–F17). */
+/** Builds the transfers HTTP app: health probe, transfer listing and vehicle CRUD (F10). */
 export function createTransfersApp(module: TransfersModule): Express {
     const app = express();
     app.use(express.json({ limit: MAX_BODY_SIZE }));
@@ -20,14 +23,13 @@ export function createTransfersApp(module: TransfersModule): Express {
         res.status(200).json({ status: 'ok', service: 'transfers' });
     });
 
-    app.get('/transfers', async (_req: Request, res: Response) => {
-        const transfers = await module.queryTransfers.list();
-        res.status(200).json({ transfers });
-    });
+    app.use('/transfers/vehicles', createVehiclesRouter(module));
+    app.use('/transfers', createTransfersRouter(module));
 
     app.use((_req: Request, res: Response) => {
         res.status(404).json({ error: 'Not found' });
     });
+    app.use(errorHandler);
 
     return app;
 }

@@ -10,6 +10,15 @@ export function sampleTransfer(overrides: Partial<Transfer> = {}): Transfer {
         customerId: 'customer-1',
         status: TransferStatus.Requested,
         createdAt: new Date('2026-01-01T12:00:00Z'),
+        scheduledAt: new Date('2026-06-15T14:00:00.000Z'),
+        origin: 'Centro',
+        destination: 'Pocitos',
+        goods: [{ description: 'monitor', size: 10, categoryId: '56' }],
+        vehicleId: null,
+        driverId: null,
+        assignedAt: null,
+        startedAt: null,
+        completedAt: null,
         ...overrides,
     };
 }
@@ -33,6 +42,13 @@ export function describeTransferRepositoryContract(
             await repository.save(saved);
 
             await expect(repository.findByBookingId('booking-1')).resolves.toEqual(saved);
+        });
+
+        it('finds a transfer by id', async () => {
+            const saved = sampleTransfer();
+            await repository.save(saved);
+
+            await expect(repository.findById('transfer-1')).resolves.toEqual(saved);
         });
 
         it('returns null when no transfer exists for the booking', async () => {
@@ -67,6 +83,70 @@ export function describeTransferRepositoryContract(
             const ids = (await repository.list()).map((transfer) => transfer.id);
 
             expect(ids).toEqual(['new', 'old']);
+        });
+
+        it('finds schedule conflicts for the same vehicle and time', async () => {
+            const scheduledAt = new Date('2026-06-15T14:00:00.000Z');
+            await repository.save(
+                sampleTransfer({
+                    id: 'pending',
+                    bookingId: 'booking-pending',
+                    scheduledAt,
+                })
+            );
+            await repository.save(
+                sampleTransfer({
+                    id: 'busy',
+                    bookingId: 'booking-busy',
+                    status: TransferStatus.Assigned,
+                    vehicleId: 'van-1',
+                    driverId: 'driver-1',
+                    assignedAt: new Date(),
+                    scheduledAt,
+                })
+            );
+
+            const conflicts = await repository.findScheduleConflicts(
+                'vehicle',
+                'van-1',
+                scheduledAt,
+                'pending'
+            );
+
+            expect(conflicts).toHaveLength(1);
+            expect(conflicts[0]?.id).toBe('busy');
+        });
+
+        it('finds schedule conflicts for the same driver and time', async () => {
+            const scheduledAt = new Date('2026-06-15T14:00:00.000Z');
+            await repository.save(
+                sampleTransfer({
+                    id: 'pending',
+                    bookingId: 'booking-pending',
+                    scheduledAt,
+                })
+            );
+            await repository.save(
+                sampleTransfer({
+                    id: 'busy',
+                    bookingId: 'booking-busy',
+                    status: TransferStatus.Assigned,
+                    vehicleId: 'van-1',
+                    driverId: 'driver-1',
+                    assignedAt: new Date(),
+                    scheduledAt,
+                })
+            );
+
+            const conflicts = await repository.findScheduleConflicts(
+                'driver',
+                'driver-1',
+                scheduledAt,
+                'pending'
+            );
+
+            expect(conflicts).toHaveLength(1);
+            expect(conflicts[0]?.id).toBe('busy');
         });
     });
 }

@@ -1,6 +1,5 @@
 import { CatalogValidationError, type PreRegisteredGood } from '@move/catalog';
 import type { CategoryRule, MoveCategory } from '@move/shared/domain';
-import type { Vehicle } from '@move/catalog';
 import { Router, type Request, type Response } from 'express';
 
 import type { CatalogModule } from '../../bootstrap/catalogModule';
@@ -28,18 +27,8 @@ interface CategoryRuleRequestBody {
     costSurchargePercent?: unknown;
 }
 
-interface VehicleRequestBody {
-    licensePlate?: unknown;
-    type?: unknown;
-    capacity?: unknown;
-    available?: unknown;
-    gpsDeviceId?: unknown;
-    customCharacteristics?: unknown;
-}
-
 /**
- * Routes owned by the catalog module: categories/rules (F8), company pre-registered goods (F3),
- * and vehicles (F10).
+ * Routes owned by the catalog module: categories/rules (F8) and company pre-registered goods (F3).
  */
 export function createCatalogRouter(catalog: CatalogModule): Router {
     const router = Router();
@@ -198,51 +187,6 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
             methodNotAllowed(res, ['GET', 'PUT', 'DELETE']);
         });
 
-    router
-        .route('/vehicles')
-        .get(
-            asyncHandler(async (_req: Request, res: Response) => {
-                const vehicles = await catalog.manageVehicles.list();
-                res.status(200).json(vehicles.map(serializeVehicle));
-            })
-        )
-        .post(
-            asyncHandler(async (req: Request, res: Response) => {
-                const vehicle = await catalog.manageVehicles.create(parseVehicleBody(req.body));
-                res.status(201).json(serializeVehicle(vehicle));
-            })
-        )
-        .all((_req: Request, res: Response) => {
-            methodNotAllowed(res, ['GET', 'POST']);
-        });
-
-    router
-        .route('/vehicles/:vehicleId')
-        .get(
-            asyncHandler(async (req: Request, res: Response) => {
-                const vehicle = await catalog.manageVehicles.get(req.params.vehicleId);
-                res.status(200).json(serializeVehicle(vehicle));
-            })
-        )
-        .put(
-            asyncHandler(async (req: Request, res: Response) => {
-                const vehicle = await catalog.manageVehicles.update({
-                    vehicleId: req.params.vehicleId,
-                    ...parseVehicleBody(req.body),
-                });
-                res.status(200).json(serializeVehicle(vehicle));
-            })
-        )
-        .delete(
-            asyncHandler(async (req: Request, res: Response) => {
-                await catalog.manageVehicles.delete(req.params.vehicleId);
-                res.status(204).send();
-            })
-        )
-        .all((_req: Request, res: Response) => {
-            methodNotAllowed(res, ['GET', 'PUT', 'DELETE']);
-        });
-
     return router;
 }
 
@@ -291,25 +235,6 @@ function parseCategoryRuleBody(rawBody: unknown): {
     };
 }
 
-function parseVehicleBody(rawBody: unknown): {
-    licensePlate: string;
-    type: string;
-    capacity: number;
-    available: boolean;
-    gpsDeviceId: string;
-    customCharacteristics?: Record<string, string>;
-} {
-    const body = (rawBody ?? {}) as VehicleRequestBody;
-    return {
-        licensePlate: requireString(body.licensePlate, 'licensePlate'),
-        type: requireString(body.type, 'type'),
-        capacity: requireNumber(body.capacity, 'capacity'),
-        available: requireBoolean(body.available, 'available'),
-        gpsDeviceId: requireString(body.gpsDeviceId, 'gpsDeviceId'),
-        customCharacteristics: optionalStringRecord(body.customCharacteristics, 'customCharacteristics'),
-    };
-}
-
 function requireString(value: unknown, fieldName: string): string {
     if (typeof value !== 'string') {
         throw new CatalogValidationError([`${fieldName} must be a string.`]);
@@ -349,25 +274,6 @@ function optionalNumber(value: unknown, fieldName: string): number | undefined {
         throw new CatalogValidationError([`${fieldName} must be a number.`]);
     }
     return value;
-}
-
-function optionalStringRecord(
-    value: unknown,
-    fieldName: string
-): Record<string, string> | undefined {
-    if (value === undefined || value === null) {
-        return undefined;
-    }
-    if (typeof value !== 'object' || Array.isArray(value)) {
-        throw new CatalogValidationError([`${fieldName} must be an object.`]);
-    }
-    const record = value as Record<string, unknown>;
-    for (const [key, entry] of Object.entries(record)) {
-        if (typeof entry !== 'string') {
-            throw new CatalogValidationError([`${fieldName}.${key} must be a string.`]);
-        }
-    }
-    return record as Record<string, string>;
 }
 
 function serializeGood(good: PreRegisteredGood, categoryNameById: Map<string, string>): object {
@@ -414,19 +320,5 @@ function serializeCategoryRule(rule: CategoryRule): object {
         costSurchargePercent: rule.costSurchargePercent,
         createdAt: rule.createdAt.toISOString(),
         updatedAt: rule.updatedAt.toISOString(),
-    };
-}
-
-function serializeVehicle(vehicle: Vehicle): object {
-    return {
-        id: vehicle.id,
-        licensePlate: vehicle.licensePlate,
-        type: vehicle.type,
-        capacity: vehicle.capacity,
-        available: vehicle.available,
-        gpsDeviceId: vehicle.gpsDeviceId,
-        customCharacteristics: vehicle.customCharacteristics,
-        createdAt: vehicle.createdAt.toISOString(),
-        updatedAt: vehicle.updatedAt.toISOString(),
     };
 }

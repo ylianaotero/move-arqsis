@@ -2,17 +2,14 @@ import {
     InMemoryCategoryRepository,
     InMemoryCategoryRuleRepository,
     InMemoryCompanyPreRegistrationRepository,
-    InMemoryVehicleRepository,
     ManageCategories,
     ManageCategoryRules,
     ManageCompanyPreRegistration,
-    ManageVehicles,
     CachedCatalogReader,
     type CategoryRepository,
     type CategoryRuleRepository,
     type CompanyPreRegistrationRepository,
     type RuleUsageChecker,
-    type VehicleRepository,
 } from '@move/catalog';
 import type { CacheStore } from '@move/shared/application';
 import {
@@ -44,19 +41,16 @@ export interface CatalogModule {
     manageCompanyPreRegistration: ManageCompanyPreRegistration;
     manageCategories: ManageCategories;
     manageCategoryRules: ManageCategoryRules;
-    manageVehicles: ManageVehicles;
     companyPreRegistrationRepository: CompanyPreRegistrationRepository;
     categoryRepository: CategoryRepository;
     categoryRuleRepository: CategoryRuleRepository;
-    vehicleRepository: VehicleRepository;
     catalogReader: CachedCatalogReader;
 }
 
 /**
- * Bootstraps the catalog module: company pre-registration (F3), the mutable categories/rules
- * catalog (F8), and the vehicle catalog (F10). The F8 delete guard queries bookings directly
- * through the injected {@link RuleUsageChecker}, so there is no duplicated usage projection
- * to keep in sync.
+ * Bootstraps the catalog module: company pre-registration (F3) and the mutable categories/rules
+ * catalog (F8). The F8 delete guard queries bookings directly through the injected
+ * {@link RuleUsageChecker}, so there is no duplicated usage projection to keep in sync.
  */
 export function createCatalogModule(options: CreateCatalogModuleOptions): CatalogModule {
     const usesExternalCategoryRepository = options.categoryRepository !== undefined;
@@ -64,7 +58,6 @@ export function createCatalogModule(options: CreateCatalogModuleOptions): Catalo
         ? []
         : (options.categories ?? loadMoveCategoriesFromCsv());
     const clock = new SystemClock();
-    const vehicleRepository = new InMemoryVehicleRepository();
     const companyPreRegistrationRepository =
         options.companyPreRegistrationRepository ?? new InMemoryCompanyPreRegistrationRepository();
     const categoryRepository =
@@ -107,22 +100,15 @@ export function createCatalogModule(options: CreateCatalogModuleOptions): Catalo
         catalogReader,
     });
 
-    const manageVehicles = new ManageVehicles({
-        clock,
-        idGenerator: new UuidGenerator(),
-        vehicleRepository,
-    });
-
     return {
         manageCompanyPreRegistration,
         manageCategories,
         manageCategoryRules,
-        manageVehicles,
         companyPreRegistrationRepository,
         categoryRepository,
         categoryRuleRepository,
-        vehicleRepository,
         catalogReader,
+
     };
 }
 

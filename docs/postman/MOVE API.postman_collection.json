@@ -1708,189 +1708,9 @@
               ]
             }
           ]
-        },
-        {
-          "name": "Vehículos (F10)",
-          "item": [
-            {
-              "name": "POST crear vehículo",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status 201', () => pm.response.to.have.status(201));",
-                      "const body = pm.response.json();",
-                      "pm.test('returns generated id', () => pm.expect(body.id).to.be.a('string').and.not.empty);",
-                      "pm.collectionVariables.set('vehicleId', body.id);"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"licensePlate\": \"SAB1234\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-device-001\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
-                },
-                "url": {
-                  "raw": "{{baseUrl}}/catalog/vehicles",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "vehicles"
-                  ]
-                },
-                "description": "F10: alta de vehículo. Guarda el id en `vehicleId`."
-              },
-              "response": []
-            },
-            {
-              "name": "GET listar vehículos",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status 200', () => pm.response.to.have.status(200));",
-                      "pm.test('devuelve un array', () => pm.expect(pm.response.json()).to.be.an('array'));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/catalog/vehicles",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "vehicles"
-                  ]
-                },
-                "description": "F10: lista todos los vehículos registrados."
-              },
-              "response": []
-            },
-            {
-              "name": "GET obtener vehículo",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status 200', () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/catalog/vehicles/{{vehicleId}}",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "vehicles",
-                    "{{vehicleId}}"
-                  ]
-                },
-                "description": "F10: detalle de un vehículo por id."
-              },
-              "response": []
-            },
-            {
-              "name": "PUT actualizar vehículo",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status 200', () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "PUT",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"licensePlate\": \"SAB1234\",\n  \"type\": \"van\",\n  \"capacity\": 1500,\n  \"available\": false,\n  \"gpsDeviceId\": \"gps-device-001\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"true\"\n  }\n}"
-                },
-                "url": {
-                  "raw": "{{baseUrl}}/catalog/vehicles/{{vehicleId}}",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "vehicles",
-                    "{{vehicleId}}"
-                  ]
-                },
-                "description": "F10: actualiza un vehículo existente."
-              },
-              "response": []
-            },
-            {
-              "name": "DELETE vehículo",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status 204', () => pm.response.to.have.status(204));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "DELETE",
-                "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/catalog/vehicles/{{vehicleId}}",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "vehicles",
-                    "{{vehicleId}}"
-                  ]
-                },
-                "description": "F10: elimina un vehículo."
-              },
-              "response": []
-            }
-          ]
         }
       ],
-      "description": "Módulo catalog. Datos maestros de la empresa (preregistro de bienes F3, categorías F8, vehículos F10)."
+      "description": "Módulo catalog. Datos maestros de la empresa (preregistro de bienes F3, categorías F8)."
     },
     {
       "name": "Bookings",
@@ -3208,6 +3028,345 @@
         }
       ],
       "description": "Módulo bookings. Crear reservas (F4.1 cliente particular, F4.2 cliente empresa), clasificación manual por operador (F19) y consultar reservas (F7)."
+    },
+    {
+      "name": "Transfers",
+      "item": [
+        {
+          "name": "Vehículos (F10)",
+          "item": [
+            {
+              "name": "POST crear vehículo",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "pm.test('returns generated id', () => pm.expect(body.id).to.be.a('string').and.not.empty);",
+                      "pm.collectionVariables.set('vehicleId', body.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"licensePlate\": \"SAB1234\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-device-001\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers/vehicles",
+                  "host": ["{{transfersBaseUrl}}"],
+                  "path": ["transfers", "vehicles"]
+                },
+                "description": "F10: alta de vehículo. Guarda el id en `vehicleId`. Usar `transfersBaseUrl` (gateway `:8080` por defecto) o `gatewayUrl`; servicio directo: `http://localhost:3100`."
+              },
+              "response": []
+            },
+            {
+              "name": "GET listar vehículos",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('devuelve un array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers/vehicles",
+                  "host": ["{{transfersBaseUrl}}"],
+                  "path": ["transfers", "vehicles"]
+                },
+                "description": "F10: lista todos los vehículos registrados (servicio transfers, no `/catalog`)."
+              },
+              "response": []
+            },
+            {
+              "name": "GET obtener vehículo",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers/vehicles/{{vehicleId}}",
+                  "host": ["{{transfersBaseUrl}}"],
+                  "path": ["transfers", "vehicles", "{{vehicleId}}"]
+                },
+                "description": "F10: detalle de un vehículo por id."
+              },
+              "response": []
+            },
+            {
+              "name": "PUT actualizar vehículo",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"licensePlate\": \"SAB1234\",\n  \"type\": \"van\",\n  \"capacity\": 1500,\n  \"available\": false,\n  \"gpsDeviceId\": \"gps-device-001\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"true\"\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers/vehicles/{{vehicleId}}",
+                  "host": ["{{transfersBaseUrl}}"],
+                  "path": ["transfers", "vehicles", "{{vehicleId}}"]
+                },
+                "description": "F10: actualiza un vehículo existente."
+              },
+              "response": []
+            },
+            {
+              "name": "DELETE vehículo",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 204', () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers/vehicles/{{vehicleId}}",
+                  "host": ["{{transfersBaseUrl}}"],
+                  "path": ["transfers", "vehicles", "{{vehicleId}}"]
+                },
+                "description": "F10: elimina un vehículo."
+              },
+              "response": []
+            }
+          ],
+          "description": "CRUD de vehículos en el servicio **transfers** (`GET/POST /transfers/vehicles`). El gateway reenvía `/transfers/*` a transfers; no usar `/catalog/vehicles`."
+        },
+        {
+          "name": "F12 Asignar vehículo y conductor",
+          "item": [
+            {
+              "name": "GET /transfers/:transferId",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
+                  "host": ["{{transfersBaseUrl}}"],
+                  "path": ["transfers", "{{transferId}}"]
+                },
+                "description": "Detalle del traslado asociado a una reserva (usar id obtenido de GET /transfers)."
+              },
+              "response": []
+            },
+            {
+              "name": "PATCH /transfers/:transferId (F12 assign)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('assigned', () => pm.expect(body.status).to.eql('assigned'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"driverId\": \"driver-laura\"\n}"
+                },
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
+                  "host": ["{{transfersBaseUrl}}"],
+                  "path": ["transfers", "{{transferId}}"]
+                },
+                "description": "F12: asignar vehículo y conductor al traslado (cumple la reserva vía bookingId en el transfer). Listar GET /transfers para obtener transferId."
+              },
+              "response": []
+            },
+            {
+              "name": "GET /transfers (listar)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "if (body.transfers?.length) {",
+                      "  pm.collectionVariables.set('transferId', body.transfers[0].id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers",
+                  "host": ["{{transfersBaseUrl}}"],
+                  "path": ["transfers"]
+                },
+                "description": "Lista traslados; guarda transferId del primero en variable de colección."
+              },
+              "response": []
+            },
+            {
+              "name": "GET /bookings/:bookingId (ver assignedResources)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('assignedResources projected', () => pm.expect(body.assignedResources).to.be.an('object');"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/bookings/{{bookingId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["bookings", "{{bookingId}}"]
+                },
+                "description": "F7: verifica que assignedResources se proyectó tras transfers.assigned (requiere RabbitMQ entre core y transfers)."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "F13 Iniciar traslado",
+          "item": [
+            {
+              "name": "PATCH /transfers/:transferId (F13 start)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('in_progress', () => pm.expect(body.status).to.eql('in_progress'));",
+                      "pm.test('startedAt set', () => pm.expect(body.startedAt).to.be.a('string'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"in_progress\",\n  \"driverId\": \"driver-laura\",\n  \"vehicleId\": \"{{vehicleId}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
+                  "host": ["{{transfersBaseUrl}}"],
+                  "path": ["transfers", "{{transferId}}"]
+                },
+                "description": "F13: iniciar traslado asignado. Requiere F12 previo. El conductor y el vehículo deben coincidir con la asignación."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "F17 Finalizar traslado",
+          "item": [
+            {
+              "name": "PATCH /transfers/:transferId (F17 complete)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('completed', () => pm.expect(body.status).to.eql('completed'));",
+                      "pm.test('completedAt set', () => pm.expect(body.completedAt).to.be.a('string'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"completed\",\n  \"driverId\": \"driver-laura\",\n  \"vehicleId\": \"{{vehicleId}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
+                  "host": ["{{transfersBaseUrl}}"],
+                  "path": ["transfers", "{{transferId}}"]
+                },
+                "description": "F17: finalizar traslado en curso. Requiere F13 previo. Libera el vehículo (available: true). Si el vehículo ya no existe en catálogo, el traslado se completa igual."
+              },
+              "response": []
+            }
+          ]
+        }
+      ],
+      "description": "Módulo transfers. Vehículos (F10), asignación (F12), inicio (F13) y finalización (F17)."
     }
   ],
           "event": [
@@ -3257,6 +3416,10 @@
       "value": "reemplazar-con-id-de-reserva"
     },
     {
+      "key": "transfersBaseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
       "key": "bookingListPage",
       "value": "2"
     },
@@ -3271,6 +3434,10 @@
     {
       "key": "vehicleId",
       "value": "reemplazar-con-id-de-vehiculo"
+    },
+    {
+      "key": "transferId",
+      "value": "reemplazar-con-id-de-traslado"
     }
   ]
 }
