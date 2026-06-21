@@ -9,6 +9,7 @@ Topología de despliegue de la arquitectura *service based* (ver [ADR 002](../do
 | `transfers` | `transfers`           | 3100   | `deployment/Dockerfile.transfers` |
 | `postgres`  | PostgreSQL compartida (`core` + `transfers`) | 5432   | imagen oficial `postgres:16-alpine` |
 | `rabbitmq`  | Broker de eventos entre servicios | 5672 / 15672 (UI) | imagen oficial `rabbitmq:3-management-alpine` |
+| `redis`     | Caché de catálogo y preregistros (R2/R1) | 6379 | imagen oficial `redis:7-alpine` |
 | `migrate`   | Migraciones SQL (one-shot) | —      | `deployment/Dockerfile.migrate` |
 
 Cada servicio de aplicación corre en **su propio contenedor/proceso** (R7/R8). La persistencia relacional usa **PostgreSQL** ([ADR 005](../docs/adrs/005-almacenamiento-y-motores.md)): `core` y `transfers` reciben `DATABASE_URL` y comparten la instancia `postgres` con **schemas separados por servicio desplegable** (`core` para `bookings`+`catalog`, `transfers` — las tablas se crean en el Paso 2 de migraciones).
@@ -24,6 +25,8 @@ Migraciones SQL (orden lexicográfico):
 | `003_catalog.sql` | `core.categories`, `core.category_rules`, `core.pre_registered_goods` |
 | `004_seed_categories.sql` | 248 categorías del CSV de la cátedra |
 | `005_transfers.sql` | `transfers.transfers` |
+| `006_bookings_status_index.sql` | Índice F19 `(status, created_at DESC)` en `core.bookings` |
+| `007_bookings_created_at_index.sql` | Índice listado global `(created_at DESC, id DESC)` |
 
 Para regenerar el seed tras cambiar el CSV: `npm run generate:categories-seed`.
 
@@ -32,6 +35,37 @@ Para regenerar el seed tras cambiar el CSV: `npm run generate:categories-seed`.
 - `api` es el **único punto de entrada externo** de MOVE: un gateway HTTP que **consume a los demás servicios por red** (reenvía `/bookings` y `/catalog` a `core`, `/transfers` a `transfers`). No importa ningún servicio en tiempo de compilación.
 
 Los repositorios usan **Postgres** cuando `DATABASE_URL` está definida (`coreModule` / `transfersModule`); si no, **InMemory** (tests locales sin Docker).
+
+### Pool de conexiones (bulkhead R2)
+
+Cada servicio que usa `BD1` crea su propio pool vía `createPgPool` (`@move/shared/infrastructure`). Variables opcionales:
+
+| Variable | Default | Descripción |
+| -------- | ------- | ----------- |
+| `PG_POOL_MAX` | `10` | Máximo de conexiones simultáneas del proceso |
+| `PG_POOL_IDLE_TIMEOUT_MS` | `30000` | Cierra conexiones idle |
+| `PG_POOL_CONNECTION_TIMEOUT_MS` | `5000` | Timeout al obtener conexión del pool |
+
+En Docker Compose: `core` usa `PG_POOL_MAX=10`, `transfers` usa `5` — así un pico en un servicio no agota todas las conexiones de Postgres para el otro (ADR 002 / ADR 005).
+
+### Caché Redis (catálogo / preregistros)
+
+Cuando `REDIS_URL` está definida, `core` usa `CachedCatalogReader` en lecturas calientes de catálogo (Redis → Postgres). Las escrituras van directo a Postgres; tras mutar, el reader invalida las keys afectadas.
+
+| Dato cacheado | Quién lee | Invalidación |
+| ------------- | --------- | ------------ |
+| Categorías MOVE | `ManageCategories`, validaciones, router | create/update/delete categoría |
+| Reglas F8 | `ManageCategoryRules` | upsert/delete regla |
+| Preregistros por `companyId` | F3 listado, F4.2 `findPreRegisteredGood` | CRUD preregistro |
+
+**No se cachean:** vehículos (F10), listados de reservas, traslados.
+
+| Variable | Default | Descripción |
+| -------- | ------- | ----------- |
+| `REDIS_URL` | — | Si no está, sin caché (Postgres directo) |
+| `REDIS_CACHE_TTL_SECONDS` | `3600` | TTL de entradas en segundos |
+
+Los listados de **reservas** no se cachean (invalidación costosa; paginación + índices cubren R2).
 
 **Tests de integración** — levantan un Postgres efímero en Docker (puerto **5433**, distinto del dev en 5432), corren migraciones y smoke tests contra los repos Postgres. Al terminar bajan el contenedor. Solo hace falta tener Docker corriendo:
 
@@ -109,8 +143,105 @@ En la UI de Rabbit (`15672`) podés inspeccionar el exchange `move.domain.events
 
 **HTTP síncrono:** el gateway `api` reenvía requests del cliente a `core` o `transfers`.
 
-**Eventos locales (solo in-process en `core`):** `bookings.requires_classification` (operador F19) y `bookings.rejected` (correo al cliente) usan `InMemoryEventBus` y **no** salen por Rabbit — así un fallo del broker no bloquea F4.1 ni F19 (R7).
+**Eventos asíncronos (cross-container):** solo `bookings.created` cruza RabbitMQ cuando `RABBITMQ_URL` está definida:
 
-Las reservas en `REQUIRES_MANUAL_CLASSIFICATION` **no** emiten `bookings.created` hasta que el operador clasifique (F19).
+| Elemento | Valor |
+| -------- | ----- |
+| Exchange | `move.domain.events` (topic, durable) |
+| Routing key | `bookings.created` (= topic del evento) |
+| Cola consumidor | `move.transfers` (servicio `transfers`) |
+
+`core` publica con `RabbitMqEventPublisher`; `transfers` consume con `RabbitMqEventSubscriber` y ejecuta `RegisterTransferForBooking` (idempotente por `bookingId`).
+
+**Eventos locales (solo in-process en `core`):** `bookings.requires_classification` (notificación al operador en F4.1) y `bookings.rejected` (correo al cliente) usan `InMemoryEventBus` y **no** salen por Rabbit — así un fallo del broker no bloquea F4.1 ni F19 (R7).
+
+La cola F19 se consulta con `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` (Postgres, no memoria). Las reservas en ese estado **no** emiten `bookings.created` hasta que el operador clasifique.
 
 Ningún servicio debería leer las tablas internas de otro: propiedad de schema por servicio desplegable (`core` vs `transfers`; ver ADR 002 y ADR 005).
+
+## Seed de volumen (pruebas R2)
+
+Script para cargar reservas sintéticas en Postgres y medir listados F7/F19 con datos representativos (`EXPLAIN ANALYZE`, k6). Los ids usan el prefijo `loadtest` por defecto; no mezcla con datos de smoke manual salvo que cambies el prefijo.
+
+Requisitos: Postgres levantado (Docker dev en `5432` o `DATABASE_URL` apuntando a tu instancia con migraciones aplicadas).
+
+```bash
+# Prueba rápida (~10k reservas)
+DATABASE_URL=postgres://move:move@localhost:5432/move \
+  npm run seed:volume -- --bookings 10000 --customers 500
+
+# Volumen serio para R2 (~50k, default)
+DATABASE_URL=postgres://move:move@localhost:5432/move npm run seed:volume
+
+# Ver parámetros sin escribir
+npm run seed:volume -- --dry-run
+
+# Borrar solo datos de carga
+DATABASE_URL=postgres://move:move@localhost:5432/move \
+  npm run seed:volume -- --clean --bookings 1
+```
+
+Opciones: `--bookings`, `--customers`, `--goods-min`, `--goods-max`, `--f19-percent`, `--batch`, `--prefix`.
+
+Ids útiles tras el seed:
+
+| Uso | Valor |
+| --- | ----- |
+| Cliente con muchas reservas (F7 listado) | `loadtest-customer-heavy` |
+| Ejemplo de reserva por id | `loadtest-booking-00000000` |
+| Cola F19 | `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` |
+
+Ejemplo `EXPLAIN ANALYZE` tras el seed:
+
+```bash
+docker exec deployment-postgres-1 psql -U move -d move -c "
+SET search_path TO core;
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id FROM bookings
+WHERE customer_id = 'loadtest-customer-heavy'
+ORDER BY created_at DESC
+LIMIT 50;
+"
+```
+
+Cola F19 (debe usar `Index Scan` en `idx_bookings_status_created_at`, no `Seq Scan`):
+
+```bash
+docker exec deployment-postgres-1 psql -U move -d move -c "
+SET search_path TO core;
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id FROM bookings
+WHERE status = 'REQUIRES_MANUAL_CLASSIFICATION'
+ORDER BY created_at DESC
+LIMIT 50;
+"
+```
+
+### k6 (R2 — perfil letra)
+
+Requiere [k6](https://k6.io/docs/get-started/installation/) instalado localmente.
+
+Perfil según letra: **100 reservas/min** de fondo + **50 conductores** concurrentes (stub vía `GET /transfers` hasta telemetría) mientras se miden listados y detalle.
+
+```bash
+# Requiere seed previo (~50k reservas)
+npm run seed:volume
+
+# Core directo (2 min, carga máxima letra)
+npm run bench:r2:k6
+
+# Vía gateway (más realista)
+npm run bench:r2:k6:gateway
+
+# Stress (5 min, más VUs lectores)
+npm run bench:r2:k6:stress
+
+# Escenarios individuales
+k6 run deployment/k6/r2-list.js
+k6 run deployment/k6/r2-read.js
+k6 run deployment/k6/r2-mixed.js
+```
+
+Variables: `BASE_URL`, `TRANSFERS_URL`, `CUSTOMER_ID`, `BOOKING_ID`, `DURATION`, `BOOKINGS_PER_MINUTE` (default 100), `DRIVER_GPS_VUS` (default 50), `CUSTOMER_LIST_VUS`, `OPERATOR_QUEUE_VUS`, `BOOKING_DETAIL_VUS`.
+
+Objetivos R2: listados (cliente y cola operador) p95 &lt; 500 ms, detalle por id p95 &lt; 300 ms.

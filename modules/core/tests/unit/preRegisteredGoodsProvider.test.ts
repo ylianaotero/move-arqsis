@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CompanyPreRegistrationRepository, PreRegisteredGood } from '@move/catalog';
+import type { CachedCatalogReader } from '@move/catalog';
+import type { PreRegisteredGood } from '@move/catalog';
 
 import { createPreRegisteredGoodsProvider } from '../../src/bootstrap/preRegisteredGoodsProvider';
 
@@ -20,18 +21,17 @@ function fullGood(overrides: Partial<PreRegisteredGood> = {}): PreRegisteredGood
     };
 }
 
-function fakeRepository(findGood: CompanyPreRegistrationRepository['findGood']): CompanyPreRegistrationRepository {
-    return {
-        findGood,
-        list: async () => ({ companyId: '', goods: [] }),
-        saveGood: async () => {},
-        deleteGood: async () => false,
-    };
+function fakeCatalogReader(
+    findPreRegisteredGood: CachedCatalogReader['findPreRegisteredGood']
+): CachedCatalogReader {
+    return { findPreRegisteredGood } as CachedCatalogReader;
 }
 
 describe('createPreRegisteredGoodsProvider', () => {
     it('maps a found good to the minimal shape the bookings module needs', async () => {
-        const provider = createPreRegisteredGoodsProvider(fakeRepository(async () => fullGood()));
+        const provider = createPreRegisteredGoodsProvider(
+            fakeCatalogReader(async () => fullGood())
+        );
 
         await expect(provider.findById('company-1', 'good-1')).resolves.toEqual({
             id: 'good-1',
@@ -45,7 +45,7 @@ describe('createPreRegisteredGoodsProvider', () => {
 
     it('preserves null value and size', async () => {
         const provider = createPreRegisteredGoodsProvider(
-            fakeRepository(async () => fullGood({ value: null, size: null }))
+            fakeCatalogReader(async () => fullGood({ value: null, size: null }))
         );
 
         await expect(provider.findById('company-1', 'good-1')).resolves.toMatchObject({
@@ -55,17 +55,21 @@ describe('createPreRegisteredGoodsProvider', () => {
     });
 
     it('returns null when the good does not exist', async () => {
-        const provider = createPreRegisteredGoodsProvider(fakeRepository(async () => null));
+        const provider = createPreRegisteredGoodsProvider(
+            fakeCatalogReader(async () => null)
+        );
 
         await expect(provider.findById('company-1', 'missing')).resolves.toBeNull();
     });
 
-    it('forwards the company id and good id to the repository', async () => {
-        const findGood = vi.fn(async () => null);
-        const provider = createPreRegisteredGoodsProvider(fakeRepository(findGood));
+    it('forwards the company id and good id to the catalog reader', async () => {
+        const findPreRegisteredGood = vi.fn(async () => null);
+        const provider = createPreRegisteredGoodsProvider(
+            fakeCatalogReader(findPreRegisteredGood)
+        );
 
         await provider.findById('company-9', 'good-9');
 
-        expect(findGood).toHaveBeenCalledWith('company-9', 'good-9');
+        expect(findPreRegisteredGood).toHaveBeenCalledWith('company-9', 'good-9');
     });
 });

@@ -17,15 +17,21 @@ export type LlmCategory = {
  */
 export class LocalLlmClassificationStrategy implements ClassificationStrategy {
     readonly id: string;
-    private readonly allowedCategoryIds: string[];
+    private allowedCategoryIds: string[];
 
     constructor(
-        private readonly categories: LlmCategory[],
+        private categories: LlmCategory[],
         private readonly llmProvider: LlmProvider,
         id = 'local-llm'
     ) {
         this.id = id;
         this.allowedCategoryIds = categories.map((c) => c.categoryId);
+    }
+
+    /** Updates the category list exposed to the LLM prompt. */
+    refreshCategories(categories: LlmCategory[]): void {
+        this.categories = categories;
+        this.allowedCategoryIds = categories.map((category) => category.categoryId);
     }
 
     async classify(data: TextProcessingData): Promise<ClassificationResult> {

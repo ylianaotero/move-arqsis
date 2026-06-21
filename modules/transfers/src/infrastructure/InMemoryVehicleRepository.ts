@@ -2,7 +2,7 @@ import type { VehicleRepository } from '../application/ports/VehicleRepository';
 import type { Vehicle } from '../domain/Vehicle';
 
 /**
- * In-memory implementation of the vehicle catalog (F10).
+ * In-memory implementation of the vehicle (F10).
  */
 export class InMemoryVehicleRepository implements VehicleRepository {
     private readonly vehiclesById = new Map<string, Vehicle>();

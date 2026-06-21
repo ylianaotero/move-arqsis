@@ -31,12 +31,24 @@ export class SemanticSearchStrategy implements ClassificationStrategy {
     readonly id: string;
 
     private constructor(
-        private readonly indexedCategories: IndexedCategory[],
+        private indexedCategories: IndexedCategory[],
         private readonly embeddingProvider: EmbeddingProvider,
         private readonly options: SemanticSearchOptions,
         id: string
     ) {
         this.id = id;
+    }
+
+    /** Recomputes category embeddings when the catalog changes at runtime. */
+    async refreshCategories(categories: SemanticCategory[]): Promise<void> {
+        const indexedCategories: IndexedCategory[] = [];
+
+        for (const category of categories) {
+            const vector = await this.embeddingProvider.embed(category.representativeText);
+            indexedCategories.push({ categoryId: category.categoryId, vector });
+        }
+
+        this.indexedCategories = indexedCategories;
     }
 
     /**

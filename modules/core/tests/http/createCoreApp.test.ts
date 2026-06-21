@@ -33,11 +33,8 @@ beforeEach(async () => {
     const bookingsModule = await createBookingsModule({
         categories: CATEGORIES,
         individualStrategyId: 'keyword',
-        companyStrategyId: 'keyword',
         repository: bookingRepository,
-        preRegisteredGoods: createPreRegisteredGoodsProvider(
-            catalogModule.companyPreRegistrationRepository
-        ),
+        preRegisteredGoods: createPreRegisteredGoodsProvider(catalogModule.catalogReader),
     });
     server = createServer(
         createCoreApp({
@@ -138,7 +135,7 @@ describe('createCoreApp', () => {
                 origin: 'Depósito central',
                 destination: 'Pocitos',
                 date: futureIsoDate(),
-                goods: [{ goodId: good.id }],
+                goods: [good.id],
             }),
         });
 
@@ -163,15 +160,7 @@ describe('createCoreApp', () => {
         ]);
     });
 
-    it('creates a company booking mixing a pre-registered good and a typed good (F4.2)', async () => {
-        const good = await (
-            await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ description: 'Monitor HP', categoryId: '56' }),
-            })
-        ).json();
-
+    it('rejects a company booking with a typed good instead of a good id (F4.2)', async () => {
         const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -181,46 +170,19 @@ describe('createCoreApp', () => {
                 origin: 'Depósito central',
                 destination: 'Pocitos',
                 date: futureIsoDate(),
-                goods: [{ goodId: good.id }, { description: 'Muebles de oficina' }],
+                goods: [{ description: 'Muebles de oficina' }],
             }),
         });
 
         const body = await response.json();
 
-        expect(response.status).toBe(201);
-        expect(body.status).toBe('READY_FOR_PAYMENT');
-        expect(body.goods).toEqual([
-            {
-                description: 'Monitor HP',
-                categoryId: '56',
-                categoryName: 'Monitores de Computadora',
-            },
-            { description: 'Muebles de oficina', categoryId: '166', categoryName: 'Muebles' },
-        ]);
+        expect(response.status).toBe(400);
+        expect(body.details).toContain(
+            'goods[0] must be a preregistered good id (string), not an object.'
+        );
     });
 
-    it('escalates to the Operator when a typed company good cannot be classified (F4.2)', async () => {
-        const response = await fetch(`${baseUrl}/bookings`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                companyId: 'company-1',
-                customerId: 'user-1',
-                origin: 'Depósito central',
-                destination: 'Pocitos',
-                date: futureIsoDate(),
-                goods: [{ description: 'algo totalmente irreconocible' }],
-            }),
-        });
-
-        const body = await response.json();
-
-        expect(response.status).toBe(201);
-        expect(body.status).toBe('REQUIRES_MANUAL_CLASSIFICATION');
-        expect(body.inferredCategoryId).toBeNull();
-    });
-
-    it('rejects mixing a pre-registered good id with a typed description (F4.2)', async () => {
+    it('rejects a good id sent as object instead of string (F4.2)', async () => {
         const good = await (
             await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
                 method: 'POST',
@@ -244,7 +206,9 @@ describe('createCoreApp', () => {
         const body = await response.json();
 
         expect(response.status).toBe(400);
-        expect(body.details).toContain('goods[0] must provide either goodId or its own description, not both.');
+        expect(body.details).toContain(
+            'goods[0] must be a preregistered good id (string), not an object.'
+        );
     });
 
     it('rejects a company booking referencing a good from another company (F4.2)', async () => {
@@ -265,7 +229,7 @@ describe('createCoreApp', () => {
                 origin: 'Depósito central',
                 destination: 'Pocitos',
                 date: futureIsoDate(),
-                goods: [{ goodId: good.id }],
+                goods: [good.id],
             }),
         });
 
@@ -326,21 +290,138 @@ describe('createCoreApp', () => {
         const body = await response.json();
 
         expect(response.status).toBe(200);
-        expect(body).toHaveLength(1);
-        expect(body[0]).toMatchObject({
+        expect(body.items).toHaveLength(1);
+        expect(body.page).toBe(1);
+        expect(body.totalItems).toBe(1);
+        expect(body.items[0]).toMatchObject({
             id: mine.id,
             customerId: 'cust-7',
             status: 'READY_FOR_PAYMENT',
-            cost: null,
-            assignedResources: null,
-            flight: null,
+            goodsCount: 1,
+        });
+        expect(body.items[0]).not.toHaveProperty('goods');
+    });
+
+    it('lists all bookings without customerId (paginated)', async () => {
+        await fetch(`${baseUrl}/bookings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                customerId: 'cust-op-global-1',
+                origin: 'Centro',
+                destination: 'Pocitos',
+                date: futureIsoDate(),
+                goods: [{ description: 'un monitor' }],
+            }),
+        });
+        await fetch(`${baseUrl}/bookings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                customerId: 'cust-op-global-2',
+                origin: 'Centro',
+                destination: 'Aeropuerto',
+                date: futureIsoDate(),
+                goods: [{ description: 'otro monitor' }],
+            }),
+        });
+
+        const response = await fetch(`${baseUrl}/bookings?pageSize=50`);
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body.items).toHaveLength(2);
+        expect(body).toMatchObject({
+            page: 1,
+            pageSize: 50,
+            totalItems: 2,
+            totalPages: 1,
         });
     });
 
-    it('returns 400 when listing bookings without customerId (F7)', async () => {
-        const response = await fetch(`${baseUrl}/bookings`);
+    it('lists bookings pending manual classification without customerId (F19)', async () => {
+        const created = await (
+            await fetch(`${baseUrl}/bookings`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    customerId: 'cust-op',
+                    origin: 'Centro',
+                    destination: 'Pocitos',
+                    date: futureIsoDate(),
+                    goods: [{ description: 'xyzzy qwerty plumbus' }],
+                }),
+            })
+        ).json();
 
-        expect(response.status).toBe(400);
+        expect(created.status).toBe('REQUIRES_MANUAL_CLASSIFICATION');
+
+        const listResponse = await fetch(
+            `${baseUrl}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION`
+        );
+        const pending = await listResponse.json();
+
+        expect(listResponse.status).toBe(200);
+        expect(pending.items).toHaveLength(1);
+        expect(pending.items[0]).toMatchObject({
+            id: created.id,
+            status: 'REQUIRES_MANUAL_CLASSIFICATION',
+        });
+    });
+
+    it('classifies and rejects operator pending bookings through POST /bookings/:id (F19)', async () => {
+        const created = await (
+            await fetch(`${baseUrl}/bookings`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    customerId: 'cust-op-2',
+                    origin: 'Centro',
+                    destination: 'Pocitos',
+                    date: futureIsoDate(),
+                    goods: [{ description: 'xyzzy qwerty plumbus' }],
+                }),
+            })
+        ).json();
+
+        const classifyResponse = await fetch(`${baseUrl}/bookings/${created.id}/classify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ assignments: [{ goodIndex: 0, categoryId: '56' }] }),
+        });
+        const classified = await classifyResponse.json();
+
+        expect(classifyResponse.status).toBe(200);
+        expect(classified.status).toBe('READY_FOR_PAYMENT');
+
+        const queueAfterClassify = await (
+            await fetch(`${baseUrl}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION`)
+        ).json();
+        expect(queueAfterClassify.items.some((booking: { id: string }) => booking.id === created.id)).toBe(
+            false
+        );
+
+        const rejectCandidate = await (
+            await fetch(`${baseUrl}/bookings`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    customerId: 'cust-op-3',
+                    origin: 'Centro',
+                    destination: 'Pocitos',
+                    date: futureIsoDate(),
+                    goods: [{ description: 'otro bien irreconocible' }],
+                }),
+            })
+        ).json();
+
+        const rejectResponse = await fetch(`${baseUrl}/bookings/${rejectCandidate.id}/reject`, {
+            method: 'POST',
+        });
+        const rejected = await rejectResponse.json();
+
+        expect(rejectResponse.status).toBe(200);
+        expect(rejected.status).toBe('REJECTED');
     });
 
     it('returns the full detail of a booking by id (F7)', async () => {
@@ -369,6 +450,14 @@ describe('createCoreApp', () => {
             assignedResources: null,
             flight: null,
         });
+        expect(body.goods).toEqual([
+            expect.objectContaining({
+                description: 'dos monitores',
+                categoryId: '56',
+                categoryName: 'Monitores de Computadora',
+            }),
+        ]);
+        expect(body).not.toHaveProperty('goodsCount');
     });
 
     it('returns 404 for a non-existent booking id (F7)', async () => {
@@ -662,7 +751,7 @@ describe('createCoreApp', () => {
                 origin: 'Centro',
                 destination: 'Pocitos',
                 date: futureIsoDate(),
-                goods: [{ goodId: good.id }],
+                goods: [good.id],
             }),
         });
 

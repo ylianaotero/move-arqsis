@@ -2,8 +2,8 @@ import {
     BookingStatus,
     BookingValidationError,
     type Booking,
-    type BookingQueryFilter,
-    type CompanyBookingGoodInput,
+    type BookingListItem,
+    type QueryBookings,
 } from '@move/bookings';
 import { Router, type Request, type Response } from 'express';
 
@@ -24,6 +24,10 @@ type CategoryNameResolver = (categoryId: string | null) => string | null;
  * Routes owned by the bookings module. Bookings are exposed as a collection resource at `/bookings`.
  * The customer role is discriminated by the optional `companyId`: when absent the booking belongs to
  * an individual customer (F4.1); when present it belongs to a company customer (F4.2).
+ *
+ * F19: `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` sin customerId (paginado FIFO).
+ * Listado global: `GET /bookings?pageSize=50` sin customerId (paginado, más recientes primero).
+ * Con `customerId` → listado F7 del cliente. Quién puede llamar cada variante lo define el gateway (módulo api).
  */
 export function createBookingsRouter(
     bookings: BookingsModule,
@@ -38,12 +42,14 @@ export function createBookingsRouter(
         .route('/')
         .get(
             asyncHandler(async (req: Request, res: Response) => {
-                const bookingsForCustomer = await bookings.queryBookings.list(parseBookingQuery(req.query));
-                res.status(200).json(
-                    bookingsForCustomer.map((booking) =>
-                        serializeBooking(booking, resolveCategoryName, assignedResourcesProjection)
-                    )
-                );
+                const page = await bookings.queryBookings.list(parseBookingListQuery(req.query));
+                res.status(200).json({
+                    items: page.items.map((item) => serializeBookingListItem(item, resolveCategoryName)),
+                    page: page.page,
+                    pageSize: page.pageSize,
+                    totalItems: page.totalItems,
+                    totalPages: page.totalPages,
+                });
             })
         )
         .post(
@@ -55,7 +61,7 @@ export function createBookingsRouter(
                         parseCreateCompanyBooking(req.body, companyId)
                     );
                     res.status(201).json(
-                        serializeBooking(booking, resolveCategoryName, assignedResourcesProjection)
+                        serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
                     );
                     return;
                 }
@@ -64,7 +70,7 @@ export function createBookingsRouter(
                     parseCreateIndividualBooking(req.body)
                 );
                 res.status(201).json(
-                    serializeBooking(booking, resolveCategoryName, assignedResourcesProjection)
+                    serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
                 );
             })
         )
@@ -73,12 +79,47 @@ export function createBookingsRouter(
         });
 
     router
+        .route('/:bookingId/classify')
+        .post(
+            asyncHandler(async (req: Request, res: Response) => {
+                const body = (req.body ?? {}) as Record<string, unknown>;
+                const assignments = parseAssignments(body.assignments);
+                const booking = await bookings.classifyBookingByOperator.execute({
+                    bookingId: req.params.bookingId,
+                    assignments,
+                });
+                res.status(200).json(
+                    serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
+                );
+            })
+        )
+        .all((_req: Request, res: Response) => {
+            methodNotAllowed(res, ['POST']);
+        });
+
+    router
+        .route('/:bookingId/reject')
+        .post(
+            asyncHandler(async (req: Request, res: Response) => {
+                const booking = await bookings.rejectBookingByOperator.execute({
+                    bookingId: req.params.bookingId,
+                });
+                res.status(200).json(
+                    serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
+                );
+            })
+        )
+        .all((_req: Request, res: Response) => {
+            methodNotAllowed(res, ['POST']);
+        });
+
+    router
         .route('/:bookingId')
         .get(
             asyncHandler(async (req: Request, res: Response) => {
                 const booking = await bookings.queryBookings.getById(req.params.bookingId);
                 res.status(200).json(
-                    serializeBooking(booking, resolveCategoryName, assignedResourcesProjection)
+                    serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
                 );
             })
         )
@@ -89,15 +130,38 @@ export function createBookingsRouter(
     return router;
 }
 
-function parseBookingQuery(query: Request['query']): BookingQueryFilter {
+function parseBookingListQuery(query: Request['query']): Parameters<QueryBookings['list']>[0] {
+    const customerId =
+        typeof query.customerId === 'string' && query.customerId.trim().length > 0
+            ? query.customerId.trim()
+            : undefined;
+
     return {
-        customerId: requireQueryString(query.customerId, 'customerId'),
+        customerId,
         status: parseOptionalStatus(query.status),
         dateFrom: parseOptionalQueryDate(query.dateFrom, 'dateFrom'),
         dateTo: parseOptionalQueryDate(query.dateTo, 'dateTo'),
         createdFrom: parseOptionalQueryDate(query.createdFrom, 'createdFrom'),
         createdTo: parseOptionalQueryDate(query.createdTo, 'createdTo'),
+        page: parseOptionalQueryPage(query.page),
+        pageSize: parseOptionalQueryPageSize(query.pageSize),
     };
+}
+
+function parseAssignments(value: unknown): Array<{ goodIndex: number; categoryId: string }> {
+    if (!Array.isArray(value)) {
+        throw new BookingValidationError(['assignments must be an array.']);
+    }
+    return value.map((raw, index) => {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+            throw new BookingValidationError([`assignments[${index}] must be an object.`]);
+        }
+        const item = raw as Record<string, unknown>;
+        return {
+            goodIndex: requireNonNegativeInteger(item.goodIndex, `assignments[${index}].goodIndex`),
+            categoryId: requireString(item.categoryId, `assignments[${index}].categoryId`),
+        };
+    });
 }
 
 function parseCreateCompanyBooking(
@@ -106,7 +170,7 @@ function parseCreateCompanyBooking(
 ): {
     customerId: string;
     companyId: string;
-    goods: CompanyBookingGoodInput[];
+    goods: string[];
     date: Date;
     origin: string;
     destination: string;
@@ -122,40 +186,21 @@ function parseCreateCompanyBooking(
     };
 }
 
-function parseCompanyGoods(value: unknown): CompanyBookingGoodInput[] {
+function parseCompanyGoods(value: unknown): string[] {
     if (!Array.isArray(value)) {
         throw new BookingValidationError(['goods must be an array.']);
     }
 
     return value.map((rawGood, index) => {
-        if (!rawGood || typeof rawGood !== 'object' || Array.isArray(rawGood)) {
-            throw new BookingValidationError([`goods[${index}] must be an object.`]);
+        if (typeof rawGood === 'string') {
+            return requireString(rawGood, `goods[${index}]`);
         }
-        const good = rawGood as Record<string, unknown>;
-
-        if (good.goodId !== undefined) {
-            if (
-                good.description !== undefined ||
-                good.value !== undefined ||
-                good.size !== undefined
-            ) {
-                throw new BookingValidationError([
-                    `goods[${index}] must provide either goodId or its own description, not both.`,
-                ]);
-            }
-            return { goodId: requireString(good.goodId, `goods[${index}].goodId`) };
+        if (rawGood && typeof rawGood === 'object' && !Array.isArray(rawGood)) {
+            throw new BookingValidationError([
+                `goods[${index}] must be a preregistered good id (string), not an object.`,
+            ]);
         }
-
-        const parsed: CompanyBookingGoodInput = {
-            description: requireString(good.description, `goods[${index}].description`),
-        };
-        if (good.value !== undefined) {
-            parsed.value = requireNumber(good.value, `goods[${index}].value`);
-        }
-        if (good.size !== undefined) {
-            parsed.size = requireNumber(good.size, `goods[${index}].size`);
-        }
-        return parsed;
+        throw new BookingValidationError([`goods[${index}] must be a non-empty string.`]);
     });
 }
 
@@ -212,11 +257,24 @@ function parseOptionalQueryDate(value: unknown, fieldName: string): Date | undef
     return new Date(value);
 }
 
-function requireQueryString(value: unknown, fieldName: string): string {
-    if (typeof value !== 'string' || !value.trim()) {
-        throw new BookingValidationError([`${fieldName} is required.`]);
+function parseOptionalQueryPage(value: unknown): number | undefined {
+    if (value === undefined) {
+        return undefined;
     }
-    return value.trim();
+    if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+        throw new BookingValidationError(['page must be a positive integer.']);
+    }
+    return Number.parseInt(value, 10);
+}
+
+function parseOptionalQueryPageSize(value: unknown): number | undefined {
+    if (value === undefined) {
+        return undefined;
+    }
+    if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+        throw new BookingValidationError(['pageSize must be a positive integer.']);
+    }
+    return Number.parseInt(value, 10);
 }
 
 function parseOptionalStatus(value: unknown): BookingStatus | undefined {
@@ -266,7 +324,33 @@ function requireNumber(value: unknown, fieldName: string): number {
     return value;
 }
 
-function serializeBooking(
+function requireNonNegativeInteger(value: unknown, fieldName: string): number {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+        throw new BookingValidationError([`${fieldName} must be a non-negative integer.`]);
+    }
+    return value;
+}
+
+function serializeBookingListItem(
+    item: BookingListItem,
+    resolveCategoryName: CategoryNameResolver
+): object {
+    return {
+        id: item.id,
+        customerId: item.customerId,
+        companyId: item.companyId,
+        origin: item.origin,
+        destination: item.destination,
+        date: item.date.toISOString(),
+        inferredCategoryId: item.inferredCategoryId,
+        inferredCategoryName: resolveCategoryName(item.inferredCategoryId),
+        goodsCount: item.goodsCount,
+        status: item.status,
+        createdAt: item.createdAt.toISOString(),
+    };
+}
+
+function serializeBookingDetail(
     booking: Booking,
     resolveCategoryName: CategoryNameResolver,
     assignedResourcesProjection: AssignedResourcesProjection

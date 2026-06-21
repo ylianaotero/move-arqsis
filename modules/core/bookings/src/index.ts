@@ -14,7 +14,7 @@ export {
 
 export type { GoodsClassifier, GoodsClassification } from './application/ports/GoodsClassifier';
 export type { OperatorNotifier } from './application/ports/OperatorNotifier';
-export type { BookingQueryFilter, BookingRepository } from './application/ports/BookingRepository';
+export type { BookingQueryFilter, BookingQueryPage, BookingRepository, BookingListItem } from './application/ports/BookingRepository';
 export type {
     PreRegisteredGoodsProvider,
     PreRegisteredCompanyGood,
@@ -31,9 +31,6 @@ export { CreateCompanyBooking } from './application/CreateCompanyBooking';
 export type {
     CreateCompanyBookingInput,
     CreateCompanyBookingDeps,
-    CompanyBookingGoodInput,
-    PreRegisteredCompanyBookingGoodInput,
-    TypedCompanyBookingGoodInput,
 } from './application/CreateCompanyBooking';
 export { QueryBookings } from './application/QueryBookings';
 export type { QueryBookingsDeps } from './application/QueryBookings';
@@ -56,7 +53,5 @@ export { InMemoryOperatorNotifier } from './infrastructure/InMemoryOperatorNotif
 export type { OperatorNotification } from './infrastructure/InMemoryOperatorNotifier';
 export { PipelineGoodsClassifier } from './infrastructure/PipelineGoodsClassifier';
 export { EventBusOperatorNotifier } from './infrastructure/EventBusOperatorNotifier';
-export { InMemoryOperatorInbox } from './infrastructure/InMemoryOperatorInbox';
-export type { OperatorInboxItem } from './infrastructure/InMemoryOperatorInbox';
 export { InMemoryCustomerNotifier } from './infrastructure/InMemoryCustomerNotifier';
 export type { CustomerEmailRecord } from './infrastructure/InMemoryCustomerNotifier';

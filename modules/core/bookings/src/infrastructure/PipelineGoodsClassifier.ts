@@ -6,13 +6,12 @@ import {
     type ProcessingContext,
 } from '@move/filters';
 
-import type { GoodsClassification, GoodsClassifier } from '../application/ports/GoodsClassifier';
+import type { GoodsClassification } from '../application/ports/GoodsClassifier';
 
 /**
- * Adapter implementing the {@link GoodsClassifier} port on top of the `@move/filters` pipeline.
- * The concrete strategy is injected.
+ * Adapter on top of the `@move/filters` pipeline. The concrete strategy is injected at construction.
  */
-export class PipelineGoodsClassifier implements GoodsClassifier {
+export class PipelineGoodsClassifier {
     private readonly pipeline: Pipeline<ProcessingContext>;
 
     constructor(private readonly strategy: ClassificationStrategy) {

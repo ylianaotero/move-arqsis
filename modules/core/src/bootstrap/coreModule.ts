@@ -1,7 +1,6 @@
 import {
     EventBusOperatorNotifier,
     InMemoryBookingRepository,
-    InMemoryOperatorInbox,
     InMemoryCustomerNotifier,
     PostgresBookingRepository,
     type BookingRepository,
@@ -14,10 +13,12 @@ import {
 import type { MoveCategory } from '@move/shared/domain';
 import type { EventBus, EventSubscriber } from '@move/shared/application';
 import {
+    createOptionalCacheStore,
     createPgPool,
     InMemoryEventBus,
     RabbitMqEventPublisher,
     resolveRabbitMqUrl,
+    resolveRedisCacheTtlSeconds,
 } from '@move/shared/infrastructure';
 
 import { AssignedResourcesProjection } from './assignedResourcesProjection';
@@ -25,7 +26,6 @@ import { createBookingsModule, type BookingsModule } from './bookingsModule';
 import { createCatalogModule, type CatalogModule } from './catalogModule';
 import { createPreRegisteredGoodsProvider } from './preRegisteredGoodsProvider';
 import { createBookingRuleUsageChecker } from './bookingRuleUsageChecker';
-import { registerOperatorInboxHandler } from './operatorInboxHandler';
 import { registerCustomerRejectionHandler } from './customerRejectionHandler';
 import { registerTransferAssignedHandler } from './transferAssignedHandler';
 
@@ -43,7 +43,6 @@ export interface CoreModule {
     bookings: BookingsModule;
     catalog: CatalogModule;
     eventBus: EventBus;
-    operatorInbox: InMemoryOperatorInbox;
     customerNotifier: InMemoryCustomerNotifier;
     assignedResourcesProjection: AssignedResourcesProjection;
 }
@@ -66,41 +65,50 @@ export async function createCoreModule(
         ? new RabbitMqEventPublisher(rabbitMqUrl)
         : { publish: async () => {} };
 
-    const operatorInbox = new InMemoryOperatorInbox();
     const customerNotifier = new InMemoryCustomerNotifier();
     const assignedResourcesProjection =
         options.assignedResourcesProjection ?? new AssignedResourcesProjection();
 
-    registerOperatorInboxHandler(localEventBus, operatorInbox);
     registerCustomerRejectionHandler(localEventBus, customerNotifier);
 
     if (options.eventSubscriber) {
         registerTransferAssignedHandler(options.eventSubscriber, assignedResourcesProjection);
     }
+    let refreshClassifierCategories: () => Promise<void> = async () => {};
 
     const catalogModule =
         options.catalogModule ??
-        (await createDefaultCatalogModule(bookingRepository, corePool));
+        (await createDefaultCatalogModule(
+            bookingRepository,
+            corePool,
+            () => refreshClassifierCategories()
+        ));
 
     const bookingsModule = options.bookingsModule
         ? await options.bookingsModule(catalogModule)
         : await createBookingsModule({
               repository: bookingRepository,
-              preRegisteredGoods: createPreRegisteredGoodsProvider(
-                  catalogModule.companyPreRegistrationRepository
-              ),
+              preRegisteredGoods: createPreRegisteredGoodsProvider(catalogModule.catalogReader),
               crossContainerEventPublisher,
               localEventPublisher: localEventBus,
               operatorNotifier: new EventBusOperatorNotifier(localEventBus),
               isValidCategoryId: (categoryId) =>
-                  catalogModule.categoryRepository.exists(categoryId),
+                  catalogModule.catalogReader.categoryExists(categoryId),
           });
+
+    if (!options.bookingsModule) {
+        refreshClassifierCategories = async () => {
+            await bookingsModule.goodsClassifier.refreshCategories(
+                await catalogModule.catalogReader.listCategories()
+            );
+        };
+        await refreshClassifierCategories();
+    }
 
     return {
         bookings: bookingsModule,
         catalog: catalogModule,
         eventBus: localEventBus,
-        operatorInbox,
         customerNotifier,
         assignedResourcesProjection,
     };
@@ -108,23 +116,29 @@ export async function createCoreModule(
 
 async function createDefaultCatalogModule(
     bookingRepository: BookingRepository,
-    corePool?: ReturnType<typeof createPgPool>
+    corePool?: ReturnType<typeof createPgPool>,
+    onCategoriesChanged?: () => Promise<void>
 ): Promise<CatalogModule> {
     const ruleUsageChecker = createBookingRuleUsageChecker(bookingRepository);
 
     if (!corePool) {
-        return createCatalogModule({ ruleUsageChecker });
+        return createCatalogModule({ ruleUsageChecker, onCategoriesChanged });
     }
 
-    const categoryRepository = new PostgresCategoryRepository(corePool);
-    const existingCategories = await categoryRepository.list();
+    const pgCategoryRepository = new PostgresCategoryRepository(corePool);
+    const existingCategories = await pgCategoryRepository.list();
+
+    const cacheStore = await createOptionalCacheStore();
 
     return createCatalogModule({
         ruleUsageChecker,
-        categoryRepository,
+        categoryRepository: pgCategoryRepository,
         categoryRuleRepository: new PostgresCategoryRuleRepository(corePool),
         companyPreRegistrationRepository: new PostgresCompanyPreRegistrationRepository(corePool),
         nextAdminCategoryId: nextAdminCategoryId(existingCategories),
+        cacheStore,
+        cacheTtlSeconds: resolveRedisCacheTtlSeconds(),
+        onCategoriesChanged,
     });
 }
 

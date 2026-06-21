@@ -18,10 +18,6 @@ export type ClassificationStrategyId = 'keyword' | 'semantic' | 'llm';
 export const INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR = 'MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY';
 export const DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID: ClassificationStrategyId = 'semantic';
 
-/** F4.2 (cliente empresa): normalmente usa preregistro; cuando clasifica, prioriza latencia (R1). */
-export const COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR = 'MOVE_COMPANY_CLASSIFICATION_STRATEGY';
-export const DEFAULT_COMPANY_CLASSIFICATION_STRATEGY_ID: ClassificationStrategyId = 'keyword';
-
 const VALID_STRATEGY_IDS: readonly ClassificationStrategyId[] = ['keyword', 'semantic', 'llm'];
 
 function isValidStrategyId(value: string): value is ClassificationStrategyId {
@@ -62,17 +58,6 @@ export function resolveIndividualClassificationStrategyId(
     );
 }
 
-/** Resolves the strategy for company bookings (F4.2) from {@link COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR}. */
-export function resolveCompanyClassificationStrategyId(
-    env: NodeJS.ProcessEnv = process.env
-): ClassificationStrategyId {
-    return resolveStrategyId(
-        COMPANY_CLASSIFICATION_STRATEGY_ENV_VAR,
-        DEFAULT_COMPANY_CLASSIFICATION_STRATEGY_ID,
-        env
-    );
-}
-
 export interface StrategyProviders {
     embeddingProvider?: EmbeddingProvider;
     llmProvider?: LlmProvider;
@@ -86,12 +71,7 @@ export async function buildClassificationStrategy(
 ): Promise<ClassificationStrategy> {
     switch (id) {
         case 'keyword':
-            return new KeywordHeuristicStrategy(
-                categories.map((category) => ({
-                    categoryId: category.id,
-                    keywords: deriveKeywords(category),
-                }))
-            );
+            return new KeywordHeuristicStrategy(keywordRulesFromCategories(categories));
         case 'semantic':
             return SemanticSearchStrategy.create(
                 categories.map((category) => ({
@@ -108,5 +88,42 @@ export async function buildClassificationStrategy(
                 })),
                 providers.llmProvider ?? new OllamaLlmProvider()
             );
+    }
+}
+
+function keywordRulesFromCategories(categories: MoveCategory[]) {
+    return categories.map((category) => ({
+        categoryId: category.id,
+        keywords: deriveKeywords(category),
+    }));
+}
+
+/** Refreshes the MOVE category list inside the active strategy (rules, embeddings or LLM catalog). */
+export async function refreshClassificationStrategy(
+    strategy: ClassificationStrategy,
+    categories: MoveCategory[]
+): Promise<void> {
+    if (strategy instanceof KeywordHeuristicStrategy) {
+        strategy.refreshRules(keywordRulesFromCategories(categories));
+        return;
+    }
+
+    if (strategy instanceof SemanticSearchStrategy) {
+        await strategy.refreshCategories(
+            categories.map((category) => ({
+                categoryId: category.id,
+                representativeText: categoryRepresentativeText(category),
+            }))
+        );
+        return;
+    }
+
+    if (strategy instanceof LocalLlmClassificationStrategy) {
+        strategy.refreshCategories(
+            categories.map((category) => ({
+                categoryId: category.id,
+                label: categoryRepresentativeText(category),
+            }))
+        );
     }
 }

@@ -4,10 +4,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
     InMemoryCategoryRepository,
     InMemoryCategoryRuleRepository,
+    InMemoryCompanyPreRegistrationRepository,
     ManageCategories,
     type RuleUsageChecker,
 } from '../../src';
 import { CatalogConflictError, CatalogNotFoundError, CatalogValidationError } from '../../src/domain/errors';
+
+import { createTestCatalogReader } from '../doubles/cachedCatalogReader';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
 const CSV_CATEGORY: MoveCategory = {
@@ -38,6 +41,11 @@ beforeEach(() => {
         categoryRepository,
         categoryRuleRepository,
         ruleUsageChecker,
+        catalogReader: createTestCatalogReader({
+            categories: categoryRepository,
+            categoryRules: categoryRuleRepository,
+            preRegistration: new InMemoryCompanyPreRegistrationRepository(),
+        }),
     });
 });
 
@@ -150,5 +158,36 @@ describe('ManageCategories', () => {
 
     it('rejects deleting a category that does not exist', async () => {
         await expect(useCase.delete('missing')).rejects.toBeInstanceOf(CatalogNotFoundError);
+    });
+
+    it('invokes onCategoriesChanged after create, update and delete', async () => {
+        let changeCount = 0;
+        useCase = new ManageCategories({
+            idGenerator: { next: () => `cat-${++sequence}` },
+            categoryRepository,
+            categoryRuleRepository,
+            ruleUsageChecker,
+            catalogReader: createTestCatalogReader({
+                categories: categoryRepository,
+                categoryRules: categoryRuleRepository,
+                preRegistration: new InMemoryCompanyPreRegistrationRepository(),
+            }),
+            onCategoriesChanged: async () => {
+                changeCount += 1;
+            },
+        });
+
+        const created = await useCase.create({ nameEs: 'Equipos', nameEn: 'Equipment' });
+        expect(changeCount).toBe(1);
+
+        await useCase.update({
+            categoryId: created.id,
+            nameEs: 'Equipos médicos',
+            nameEn: 'Medical equipment',
+        });
+        expect(changeCount).toBe(2);
+
+        await useCase.delete(created.id);
+        expect(changeCount).toBe(3);
     });
 });

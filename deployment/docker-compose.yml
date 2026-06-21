@@ -56,16 +56,19 @@ services:
     environment:
       - PORT=3000
       - DATABASE_URL=postgres://move:move@postgres:5432/move
+      - REDIS_URL=redis://redis:6379
+      - PG_POOL_MAX=10
       - RABBITMQ_URL=amqp://move:move@rabbitmq:5672
       # node:*-alpine + musl: semantic/embeddings need glibc; keyword is offline-safe in Docker.
       - MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=keyword
-      - MOVE_COMPANY_CLASSIFICATION_STRATEGY=keyword
     ports:
       - "3000:3000"
     depends_on:
       migrate:
         condition: service_completed_successfully
       rabbitmq:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   transfers:
@@ -75,6 +78,7 @@ services:
     environment:
       - PORT=3100
       - DATABASE_URL=postgres://move:move@postgres:5432/move
+      - PG_POOL_MAX=5
       - RABBITMQ_URL=amqp://move:move@rabbitmq:5672
     ports:
       - "3100:3100"
@@ -96,6 +100,16 @@ services:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
       timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
       retries: 10
 
   # --- Fase 2: telemetría ---

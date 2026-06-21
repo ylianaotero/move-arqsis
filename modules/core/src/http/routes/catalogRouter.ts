@@ -34,7 +34,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
     const router = Router();
 
     const loadCategoryNames = async (): Promise<Map<string, string>> => {
-        const categories = await catalog.categoryRepository.list();
+        const categories = await catalog.catalogReader.listCategories();
         return new Map(categories.map((category) => [category.id, category.nameEs]));
     };
 

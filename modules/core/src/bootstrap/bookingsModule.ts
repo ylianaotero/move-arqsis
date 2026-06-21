@@ -8,6 +8,7 @@ import {
     InMemoryOperatorNotifier,
     InMemoryBookingRepository,
     type BookingRepository,
+    type GoodsClassifier,
     type PreRegisteredGoodsProvider,
     type OperatorNotifier,
 } from '@move/bookings';
@@ -21,7 +22,6 @@ import type { MoveCategory } from '@move/shared/domain';
 
 import { createGoodsClassifier } from './goodsClassifier';
 import {
-    resolveCompanyClassificationStrategyId,
     resolveIndividualClassificationStrategyId,
     type ClassificationStrategyId,
     type StrategyProviders,
@@ -30,7 +30,6 @@ import {
 export interface CreateBookingsModuleOptions {
     categories?: MoveCategory[];
     individualStrategyId?: ClassificationStrategyId;
-    companyStrategyId?: ClassificationStrategyId;
     providers?: StrategyProviders;
     env?: NodeJS.ProcessEnv;
     preRegisteredGoods: PreRegisteredGoodsProvider;
@@ -41,8 +40,6 @@ export interface CreateBookingsModuleOptions {
     localEventPublisher?: EventPublisher;
     /** Notifica al operador en F4.1; debe usar solo el bus local. */
     operatorNotifier?: OperatorNotifier;
-    /** @deprecated Use crossContainerEventPublisher + localEventPublisher. */
-    eventPublisher?: EventPublisher;
     /** Valida que las categorías asignadas por el operador existan (inyectado desde catalog). */
     isValidCategoryId?: (categoryId: string) => Promise<boolean>;
 }
@@ -55,8 +52,8 @@ export interface BookingsModule {
     rejectBookingByOperator: RejectBookingByOperator;
     operatorNotifier: OperatorNotifier;
     repository: BookingRepository;
+    goodsClassifier: GoodsClassifier;
     individualStrategyId: ClassificationStrategyId;
-    companyStrategyId: ClassificationStrategyId;
     categories: MoveCategory[];
     categoriesCount: number;
 }
@@ -67,34 +64,21 @@ export async function createBookingsModule(
     const categories = options.categories ?? loadMoveCategoriesFromCsv();
     const individualStrategyId =
         options.individualStrategyId ?? resolveIndividualClassificationStrategyId(options.env);
-    const companyStrategyId =
-        options.companyStrategyId ?? resolveCompanyClassificationStrategyId(options.env);
 
     const individualClassifier = await createGoodsClassifier(categories, {
         strategyId: individualStrategyId,
         providers: options.providers,
     });
-    const companyClassifier =
-        companyStrategyId === individualStrategyId
-            ? individualClassifier
-            : await createGoodsClassifier(categories, {
-                  strategyId: companyStrategyId,
-                  providers: options.providers,
-              });
 
     const repository = options.repository ?? new InMemoryBookingRepository();
     const noopPublisher: EventPublisher = { publish: async () => {} };
-    const crossContainerEventPublisher =
-        options.crossContainerEventPublisher ?? options.eventPublisher ?? noopPublisher;
-    const localEventPublisher =
-        options.localEventPublisher ?? options.eventPublisher ?? noopPublisher;
+    const crossContainerEventPublisher = options.crossContainerEventPublisher ?? noopPublisher;
+    const localEventPublisher = options.localEventPublisher ?? noopPublisher;
     const operatorNotifier: OperatorNotifier =
         options.operatorNotifier ??
         (options.localEventPublisher
             ? new EventBusOperatorNotifier(options.localEventPublisher)
-            : options.eventPublisher
-              ? new EventBusOperatorNotifier(options.eventPublisher)
-              : new InMemoryOperatorNotifier());
+            : new InMemoryOperatorNotifier());
 
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
@@ -113,9 +97,7 @@ export async function createBookingsModule(
         clock,
         idGenerator,
         preRegisteredGoods: options.preRegisteredGoods,
-        classifier: companyClassifier,
         repository,
-        operatorNotifier,
         eventPublisher: crossContainerEventPublisher,
     });
 
@@ -141,8 +123,8 @@ export async function createBookingsModule(
         rejectBookingByOperator,
         operatorNotifier,
         repository,
+        goodsClassifier: individualClassifier,
         individualStrategyId,
-        companyStrategyId,
         categories,
         categoriesCount: categories.length,
     };
