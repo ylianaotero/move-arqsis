@@ -29,11 +29,11 @@ flowchart TB
     subgraph coreBox["core · un contenedor / proceso"]
         direction LR
         modBookings["bookings<br/>F4–F7 · F19"]
-        modCatalog["catalog<br/>F3 · F8–F10"]
+        modCatalog["catalog<br/>F3 · F8"]
         modBookings <-->|"in-process"| modCatalog
     end
 
-    modTransfers["transfers<br/>F12–F17"]
+    modTransfers["transfers<br/>F9–F10 · F12–F17 · F18"]
     modPayments["payments<br/>F6 · fase 2"]
     modTelemetry["telemetry<br/>F14–F16 · fase 2"]
 
@@ -50,7 +50,10 @@ flowchart TB
     rabbit -.-> modTransfers
 
     modPayments -.-> bd2[("BD2 · fase 2")]
-    modTelemetry -.-> mongo[("MongoDB · fase 2")]
+    modTelemetry -.-> pgTelemetry[("PostgreSQL telemetry<br/>fase 2")]
+    modTelemetry -.->|"HTTP zonas, vehículos, traslado activo"| modTransfers
+    modTelemetry -.->|"HTTP reglas generatesAlerts"| coreBox
+    modTransfers -.->|"HTTP alertas activas F18"| modTelemetry
 ```
 
 ### Leyenda
@@ -60,7 +63,8 @@ flowchart TB
 | Flecha **continua** | Comunicación síncrona implementada (HTTP o persistencia propia) |
 | Flecha **punteada** | Planificado, evento asíncrono o acceso acotado al mismo motor |
 | **core** | Servicio desplegable que agrupa los módulos `bookings` y `catalog` (ADR 002) |
-| **BD1** | Una instancia PostgreSQL; esquemas separados `core` y `transfers` (propiedad por servicio) |
+| **BD1** | Una instancia PostgreSQL; esquemas separados `core` y `transfers` (propiedad por servicio). Tablas en `transfers`: traslados, vehículos (F10), zonas (F9, planificado) |
+| **postgres-telemetry** | Instancia PostgreSQL dedicada; schema `telemetry` con `gps_positions` y `alerts` (F14–F16, planificado) |
 | **RabbitMQ** | Solo eventos cross-container (`bookings.created`); operador y rechazos quedan en bus local de `core` |
 
 ### Diferencias respecto al diagrama viejo
@@ -70,7 +74,7 @@ flowchart TB
 | `bookings` y `catalog` como cajas independientes desplegables | Agrupados en **core** (misma JVM/proceso); la API sigue exponiendo `/bookings` y `/catalog` |
 | Sin broker | **RabbitMQ** entre `core` y `transfers` para `bookings.created` |
 | BD1 genérica | **PostgreSQL** con schemas `core` / `transfers` |
-| `payments` / `telemetry` en el mismo plano | Siguen en el diagrama; marcados como **fase 2** (aún no desplegados) |
+| `payments` / `telemetry` en el mismo plano | Siguen en el diagrama; marcados como **fase 2** (aún no desplegados). Telemetry usa **PostgreSQL dedicado**, no MongoDB (ADR 005) |
 | Capa de auth + BD Usuarios | Previstos en **API**; no implementados aún (línea punteada) |
 
 ---
@@ -403,6 +407,16 @@ duplicada (ver [ADR 002](../adrs/002-service-based-architecture.md)).
 | PATCH    | `/transfers/:transferId`                      | Iniciar traslado (`{ status: "in_progress", driverId, vehicleId }`); valida que conductor y vehículo coincidan con la asignación                                                                                                        | F13         |
 | PATCH    | `/transfers/:transferId`                      | Finalizar traslado (`{ status: "completed", driverId, vehicleId }`); libera el vehículo (`available: true`)                                                                                                                              | F17         |
 | GET/POST | `/transfers/vehicles`                         | CRUD vehículos (F10)                                                                                                                                                                                                                     | F10         |
+| GET/PUT/DELETE | `/transfers/vehicles/:vehicleId`          | Detalle, actualización y baja de vehículo                                                                                                                                                                                                | F10         |
+
+### Endpoints planificados (fase 2 — GPS y zonas)
+
+| Método   | Ruta                                          | Descripción                                                                                                                                                                                                                              | Requisito   |
+| -------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| GET/POST | `/transfers/zones`                            | CRUD zonas geográficas (polígono GeoJSON, tipo red/preferencial)                                                                                                                                                                         | F9          |
+| GET      | `/transfers`                                  | Listado con filtros: `status`, `vehicleId`, `driverId`, `categoryId`, `hasActiveAlerts`; lookup telemetry: `?status=in_progress&deviceId=`                                                                                              | F18         |
+| POST     | `/telemetry/gps`                              | Ingesta posición GPS (`deviceId`, `latitude`, `longitude`, `recordedAt`); enriquecida server-side con `transferId`                                                                                                                    | F14         |
+| GET      | `/telemetry/alerts`                           | Consulta alertas activas (para F18 y operador)                                                                                                                                                                                           | F16 / F18   |
 
 ### Rendimiento R2 (listados)
 
@@ -420,6 +434,6 @@ Scripts en `deployment/k6/`; ver `deployment/README.md`.
 
 **Decisión:** fase 1 (proyección ligera `goodsCount` + índices 006/007 + pool bulkhead) cumple objetivos; **vista materializada / CQRS fase 2 diferida** hasta que el volumen o la latencia lo exijan.
 
-**Caché Redis (fase 3):** `CachedCatalogReader` — lecturas cache-aside de categorías, reglas F8 y preregistros; vehículos y reservas van directo a Postgres.
+**Caché Redis (fase 3):** `CachedCatalogReader` — lecturas cache-aside de categorías, reglas F8 y preregistros. Vehículos (F10) y traslados van directo a Postgres en `transfers`.
 
 Colección Postman lista para probar: `[docs/postman/MOVE API.postman_collection.json](../postman)`.
