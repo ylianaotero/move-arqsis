@@ -40,6 +40,7 @@ function build(): CreateCompanyBooking {
         preRegisteredGoods: fakeProvider(),
         repository,
         eventPublisher: { publish: async () => {} },
+        alertPolicy: { bookingGeneratesAlerts: async () => false },
     });
 }
 

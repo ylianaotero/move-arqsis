@@ -94,6 +94,7 @@ function serializeTransfer(transfer: Transfer): object {
         origin: transfer.origin,
         destination: transfer.destination,
         goods: transfer.goods,
+        generatesAlerts: transfer.generatesAlerts,
         vehicleId: transfer.vehicleId,
         driverId: transfer.driverId,
         assignedAt: transfer.assignedAt?.toISOString() ?? null,

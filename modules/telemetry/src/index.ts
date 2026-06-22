@@ -11,6 +11,9 @@ export { RecordGpsPosition } from './application/RecordGpsPosition';
 export { DetectGpsSituations } from './application/DetectGpsSituations';
 export { QueryAlerts } from './application/QueryAlerts';
 
+export type { GpsSituationDetector } from './application/ports/GpsSituationDetector';
+export type { GpsDeviceRegistry } from './application/ports/GpsDeviceRegistry';
+
 export { InMemoryAlertRepository } from './infrastructure/InMemoryAlertRepository';
 export { InMemoryGpsPositionRepository } from './infrastructure/InMemoryGpsPositionRepository';
 

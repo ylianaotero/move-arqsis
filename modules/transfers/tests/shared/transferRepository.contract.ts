@@ -19,6 +19,7 @@ export function sampleTransfer(overrides: Partial<Transfer> = {}): Transfer {
         assignedAt: null,
         startedAt: null,
         completedAt: null,
+        generatesAlerts: false,
         ...overrides,
     };
 }

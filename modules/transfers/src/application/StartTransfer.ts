@@ -125,6 +125,7 @@ export class StartTransfer {
                         driverId: started.driverId!,
                         gpsDeviceId: vehicle.gpsDeviceId,
                         categoryIds,
+                        generatesAlerts: started.generatesAlerts,
                         startedAt: startedAt.toISOString(),
                     },
                     occurredAt: startedAt,

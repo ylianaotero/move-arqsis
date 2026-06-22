@@ -1,26 +1,27 @@
-import type { ActiveTransferLookup, ActiveTransferSummary } from '../application/ports/ActiveTransferLookup';
-import type { VehicleRegistry, VehicleSummary } from '../application/ports/VehicleRegistry';
+import type {
+    ActiveTransferLookup,
+    ActiveTransferSummary,
+} from '../application/ports/ActiveTransferLookup';
+import type { GpsDeviceRegistry } from '../application/ports/GpsDeviceRegistry';
 import type { ZoneCatalog, ZoneSummary } from '../application/ports/ZoneCatalog';
-import type { CategoryRuleReader } from '../application/ports/CategoryRuleReader';
 import type { TelemetryReadModel } from './TelemetryReadModel';
 
-export class ProjectingVehicleRegistry implements VehicleRegistry {
+export class ProjectingGpsDeviceRegistry implements GpsDeviceRegistry {
     constructor(
         private readonly readModel: TelemetryReadModel,
-        private readonly fallback: VehicleRegistry
+        private readonly fallback: GpsDeviceRegistry
     ) {}
 
-    async findByGpsDeviceId(deviceId: string): Promise<VehicleSummary | null> {
-        const cached = this.readModel.findVehicleByGpsDeviceId(deviceId);
-        if (cached) {
-            return cached;
+    async isRegistered(deviceId: string): Promise<boolean> {
+        if (this.readModel.isDeviceRegistered(deviceId)) {
+            return true;
         }
 
-        const fromRemote = await this.fallback.findByGpsDeviceId(deviceId);
-        if (fromRemote) {
-            this.readModel.upsertVehicle(fromRemote);
+        const registered = await this.fallback.isRegistered(deviceId);
+        if (registered) {
+            this.readModel.registerDevice(deviceId);
         }
-        return fromRemote;
+        return registered;
     }
 }
 
@@ -54,35 +55,5 @@ export class ProjectingZoneCatalog implements ZoneCatalog {
         const fromRemote = await this.fallback.listZones();
         this.readModel.seedZones(fromRemote);
         return fromRemote;
-    }
-}
-
-interface CacheEntry {
-    value: boolean;
-    expiresAt: number;
-}
-
-/**
- * F8: not every monitored category generates GPS alerts.
- * Caches `generatesAlerts` from core to avoid HTTP on every GPS point.
- */
-export class CachedCategoryRuleReader implements CategoryRuleReader {
-    private readonly cache = new Map<string, CacheEntry>();
-
-    constructor(
-        private readonly delegate: CategoryRuleReader,
-        private readonly ttlMs: number
-    ) {}
-
-    async generatesAlerts(categoryId: string): Promise<boolean> {
-        const now = Date.now();
-        const cached = this.cache.get(categoryId);
-        if (cached && cached.expiresAt > now) {
-            return cached.value;
-        }
-
-        const value = await this.delegate.generatesAlerts(categoryId);
-        this.cache.set(categoryId, { value, expiresAt: now + this.ttlMs });
-        return value;
     }
 }

@@ -35,12 +35,12 @@ flowchart TB
 
     modTransfers["transfers<br/>F9–F10 · F12–F17 · F18"]
     modPayments["payments<br/>F6 · fase 2"]
-    modTelemetry["telemetry<br/>F14–F16 · fase 2"]
+    modTelemetry["telemetry<br/>F14–F16"]
 
     apiGw -->|"HTTP /bookings · /catalog"| coreBox
     apiGw -->|"HTTP /transfers"| modTransfers
     apiGw -.->|"HTTP · fase 2"| modPayments
-    apiGw -.->|"HTTP · fase 2"| modTelemetry
+    apiGw -.->|"HTTP /telemetry"| modTelemetry
 
     modBookings -->|"schema core"| bd1[("PostgreSQL · BD1")]
     modCatalog -.->|"schema core"| bd1
@@ -48,11 +48,12 @@ flowchart TB
 
     modBookings -.->|"bookings.created"| rabbit[("RabbitMQ")]
     rabbit -.-> modTransfers
+    modTransfers -.->|"transfers.started · completed · zone/vehicle"| rabbit
+    rabbit -.-> modTelemetry
 
     modPayments -.-> bd2[("BD2 · fase 2")]
-    modTelemetry -.-> pgTelemetry[("PostgreSQL telemetry<br/>fase 2")]
-    modTelemetry -.->|"HTTP zonas, vehículos, traslado activo"| modTransfers
-    modTelemetry -.->|"HTTP reglas generatesAlerts"| coreBox
+    modTelemetry -.-> pgTelemetry[("PostgreSQL telemetry")]
+    modTelemetry -.->|"RabbitMQ read model"| rabbit
     modTransfers -.->|"HTTP alertas activas F18"| modTelemetry
 ```
 
@@ -65,7 +66,7 @@ flowchart TB
 | **core** | Servicio desplegable que agrupa los módulos `bookings` y `catalog` (ADR 002) |
 | **BD1** | Una instancia PostgreSQL; esquemas separados `core` y `transfers`. Tablas en `transfers`: traslados, vehículos (F10), zonas (F9) |
 | **postgres-telemetry** | Instancia PostgreSQL dedicada; schema `telemetry` con `gps_positions` y `alerts` (F14–F16, planificado) |
-| **RabbitMQ** | Solo eventos cross-container (`bookings.created`); operador y rechazos quedan en bus local de `core` |
+| **RabbitMQ** | Eventos cross-container: `bookings.created` (core→transfers); `transfers.started`, `transfers.completed`, `transfers.zone.*`, `transfers.vehicle.upserted` (transfers→telemetry). Ver [plan-evolucion-telemetry.md](plan-evolucion-telemetry.md) |
 
 ### Diferencias respecto al diagrama viejo
 
@@ -408,7 +409,7 @@ duplicada (ver [ADR 002](../adrs/002-service-based-architecture.md)).
 | PATCH    | `/transfers/:transferId`                      | Finalizar traslado (`{ status: "completed", driverId, vehicleId }`); libera el vehículo (`available: true`)                                                                                                                              | F17         |
 | GET/POST | `/transfers/vehicles`                         | CRUD vehículos (F10)                                                                                                                                                                                                                     | F10         |
 | GET/PUT/DELETE | `/transfers/vehicles/:vehicleId`          | Detalle, actualización y baja de vehículo                                                                                                                                                                                                | F10         |
-| GET/POST | `/transfers/zones`                            | CRUD zonas geográficas (`boundaryVertices`: `{ longitude, latitude }[]`, tipo `red` / `preferential`)                                                                                                                                    | F9          |
+| GET/POST | `/transfers/zones`                            | CRUD zonas geográficas. **GET** devuelve representación dual: `boundaryVertices` (`{ longitude, latitude }[]`) y `polygon` (GeoJSON). **POST/PUT** reciben solo `boundaryVertices`. | F9          |
 | GET/PUT/DELETE | `/transfers/zones/:zoneId`                | Detalle, actualización y baja de zona                                                                                                                                                                                                    | F9          |
 
 ### Endpoints planificados (fase 2 — GPS)

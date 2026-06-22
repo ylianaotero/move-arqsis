@@ -21,6 +21,7 @@ const payload: BookingCreatedPayload = {
     customerId: 'customer-1',
     companyId: null,
     categoryIds: ['1'],
+    generatesAlerts: false,
     date: '2026-06-15T14:00:00.000Z',
     origin: 'Centro',
     destination: 'Pocitos',
@@ -39,6 +40,7 @@ describe('RegisterTransferForBooking', () => {
         expect(transfer.scheduledAt.toISOString()).toBe(payload.date);
         expect(transfer.origin).toBe('Centro');
         expect(transfer.goods).toEqual(payload.goods);
+        expect(transfer.generatesAlerts).toBe(false);
         expect(await repository.list()).toHaveLength(1);
     });
 

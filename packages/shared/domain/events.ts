@@ -24,6 +24,7 @@ export interface BookingCreatedPayload {
     customerId: string;
     companyId: string | null;
     categoryIds: string[];
+    generatesAlerts: boolean;
     date: string;
     origin: string;
     destination: string;
@@ -45,6 +46,7 @@ export interface TransferStartedPayload {
     driverId: string;
     gpsDeviceId: string;
     categoryIds: string[];
+    generatesAlerts: boolean;
     startedAt: string;
 }
 

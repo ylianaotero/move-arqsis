@@ -1,4 +1,3 @@
-import type { DomainEvent, EventSubscriber } from '@move/shared/application';
 import {
     TRANSFER_COMPLETED,
     TRANSFER_STARTED,
@@ -11,6 +10,7 @@ import {
     type TransferZoneDeletedPayload,
     type TransferZoneUpsertedPayload,
 } from '@move/shared/domain';
+import type { DomainEvent, EventSubscriber } from '@move/shared/application';
 
 import type { TelemetryReadModel } from './TelemetryReadModel';
 
@@ -43,14 +43,12 @@ function applyTransferStarted(
     readModel: TelemetryReadModel,
     event: DomainEvent<TransferStartedPayload>
 ): void {
+    readModel.registerDevice(event.payload.gpsDeviceId);
     readModel.setActiveTransfer(event.payload.gpsDeviceId, {
         id: event.payload.transferId,
         vehicleId: event.payload.vehicleId,
         categoryIds: event.payload.categoryIds,
-    });
-    readModel.upsertVehicle({
-        id: event.payload.vehicleId,
-        gpsDeviceId: event.payload.gpsDeviceId,
+        generatesAlerts: event.payload.generatesAlerts,
     });
 }
 
@@ -65,10 +63,7 @@ function applyVehicleUpserted(
     readModel: TelemetryReadModel,
     event: DomainEvent<TransferVehicleUpsertedPayload>
 ): void {
-    readModel.upsertVehicle({
-        id: event.payload.vehicleId,
-        gpsDeviceId: event.payload.gpsDeviceId,
-    });
+    readModel.registerDevice(event.payload.gpsDeviceId);
 }
 
 function applyZoneUpserted(

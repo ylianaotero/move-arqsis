@@ -4,10 +4,9 @@ import { point } from '@turf/helpers';
 
 import { AlertStatus, AlertType, type Alert } from '../domain/Alert';
 import type { GpsPosition } from '../domain/GpsPosition';
-import type { ActiveTransferSummary } from './ports/ActiveTransferLookup';
 import type { AlertRepository } from './ports/AlertRepository';
-import type { CategoryRuleReader } from './ports/CategoryRuleReader';
 import type { GpsPositionRepository } from './ports/GpsPositionRepository';
+import type { GpsSituationDetector, GpsSituationDetectorInput } from './ports/GpsSituationDetector';
 import type { ZoneCatalog } from './ports/ZoneCatalog';
 
 export interface DetectGpsSituationsDeps {
@@ -16,23 +15,16 @@ export interface DetectGpsSituationsDeps {
     zoneCatalog: ZoneCatalog;
     gpsPositionRepository: GpsPositionRepository;
     alertRepository: AlertRepository;
-    categoryRuleReader: CategoryRuleReader;
     prolongedStopMinutes: number;
     prolongedStopRadiusMeters: number;
 }
 
-export interface DetectGpsSituationsInput {
-    position: GpsPosition;
-    transfer: ActiveTransferSummary;
-}
-
-/** Detect red-zone entry and prolonged stop, and persist active alerts. */
-export class DetectGpsSituations {
+/** F15/F16: detect red-zone entry and prolonged stop; persist active alerts. */
+export class DetectGpsSituations implements GpsSituationDetector {
     constructor(private readonly deps: DetectGpsSituationsDeps) {}
 
-    async execute(input: DetectGpsSituationsInput): Promise<void> {
-        const generatesAlerts = await this.transferGeneratesAlerts(input.transfer);
-        if (!generatesAlerts) {
+    async execute(input: GpsSituationDetectorInput): Promise<void> {
+        if (!input.transfer.generatesAlerts) {
             return;
         }
 
@@ -40,16 +32,7 @@ export class DetectGpsSituations {
         await this.detectProlongedStop(input);
     }
 
-    private async transferGeneratesAlerts(transfer: ActiveTransferSummary): Promise<boolean> {
-        for (const categoryId of transfer.categoryIds) {
-            if (await this.deps.categoryRuleReader.generatesAlerts(categoryId)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private async detectRedZoneEntry(input: DetectGpsSituationsInput): Promise<void> {
+    private async detectRedZoneEntry(input: GpsSituationDetectorInput): Promise<void> {
         const zones = await this.deps.zoneCatalog.listZones();
         const redZones = zones.filter((zone) => zone.type === 'red');
         const positionPoint = point([input.position.longitude, input.position.latitude]);
@@ -82,7 +65,7 @@ export class DetectGpsSituations {
         );
     }
 
-    private async detectProlongedStop(input: DetectGpsSituationsInput): Promise<void> {
+    private async detectProlongedStop(input: GpsSituationDetectorInput): Promise<void> {
         const windowStart = new Date(
             input.position.recordedAt.getTime() -
                 this.deps.prolongedStopMinutes * 60 * 1000
