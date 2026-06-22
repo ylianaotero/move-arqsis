@@ -581,3 +581,128 @@ describe('createTransfersApp complete transfer (F17)', () => {
         expect(again.completedAt).toBe(completed.completedAt);
     });
 });
+
+describe('createTransfersApp active transfers (F18)', () => {
+    async function seedAssignAndStart(
+        bookingId: string,
+        overrides: {
+            driverId?: string;
+            licensePlate?: string;
+            goods?: Array<{ description: string; size?: number; categoryId: string }>;
+        } = {}
+    ) {
+        const driverId = overrides.driverId ?? 'driver-laura';
+        const transfer = await transfersModule.registerTransferForBooking.fromBooking({
+            bookingId,
+            customerId: 'customer-1',
+            companyId: null,
+            categoryIds: ['56'],
+            date: '2026-06-15T14:00:00.000Z',
+            origin: 'Centro',
+            destination: 'Aeropuerto',
+            goods: overrides.goods ?? [{ description: 'monitor', size: 50, categoryId: '56' }],
+        });
+
+        const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(
+                validVehicleBody({
+                    capacity: 500,
+                    licensePlate: overrides.licensePlate ?? `F18${bookingId.slice(-4)}`,
+                    gpsDeviceId: `gps-${bookingId}`,
+                })
+            ),
+        });
+        const vehicle = await vehicleResponse.json();
+
+        await fetch(`${baseUrl}/transfers/${transfer.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vehicleId: vehicle.id, driverId }),
+        });
+
+        await fetch(`${baseUrl}/transfers/${transfer.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'in_progress', driverId, vehicleId: vehicle.id }),
+        });
+
+        return { transfer, vehicle, driverId };
+    }
+
+    it('lists active transfers with enriched vehicle and driver', async () => {
+        const { transfer, vehicle, driverId } = await seedAssignAndStart('booking-f18-list', {
+            licensePlate: 'van1234',
+        });
+        await transfersModule.registerTransferForBooking.fromBooking({
+            bookingId: 'booking-f18-completed',
+            customerId: 'customer-1',
+            companyId: null,
+            categoryIds: ['56'],
+            date: '2026-06-16T14:00:00.000Z',
+            origin: 'Pocitos',
+            destination: 'Centro',
+            goods: [{ description: 'box', size: 10, categoryId: '56' }],
+        });
+
+        const response = await fetch(`${baseUrl}/transfers?active=true`);
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body.totalItems).toBeGreaterThanOrEqual(1);
+        expect(body.items).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    id: transfer.id,
+                    origin: 'Centro',
+                    destination: 'Aeropuerto',
+                    status: 'in_progress',
+                    vehicle: {
+                        id: vehicle.id,
+                        licensePlate: 'VAN1234',
+                        type: 'van',
+                    },
+                    driver: { id: driverId },
+                }),
+            ])
+        );
+    });
+
+    it('filters active transfers by vehicleId, driverId and categoryId', async () => {
+        const { transfer, vehicle, driverId } = await seedAssignAndStart('booking-f18-filter', {
+            licensePlate: 'flt9999',
+        });
+        await seedAssignAndStart('booking-f18-other', {
+            driverId: 'driver-other',
+            licensePlate: 'oth8888',
+            goods: [{ description: 'sofa', size: 100, categoryId: '12' }],
+        });
+
+        const byVehicle = await (
+            await fetch(`${baseUrl}/transfers?active=true&vehicleId=${vehicle.id}`)
+        ).json();
+        expect(byVehicle.items.map((item: { id: string }) => item.id)).toEqual([transfer.id]);
+
+        const byDriver = await (
+            await fetch(`${baseUrl}/transfers?active=true&driverId=${driverId}`)
+        ).json();
+        expect(byDriver.items.map((item: { id: string }) => item.id)).toEqual([transfer.id]);
+
+        const byCategory = await (
+            await fetch(`${baseUrl}/transfers?active=true&categoryId=56`)
+        ).json();
+        expect(byCategory.items.map((item: { id: string }) => item.id)).toContain(transfer.id);
+    });
+
+    it('keeps legacy list response without active=true', async () => {
+        await seedAssignAndStart('booking-f18-legacy');
+
+        const response = await fetch(`${baseUrl}/transfers`);
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body.transfers).toEqual(expect.any(Array));
+        expect(body.items).toBeUndefined();
+    });
+});

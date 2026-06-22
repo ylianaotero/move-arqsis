@@ -62,7 +62,7 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
         idGenerator,
         clock,
     });
-    const queryTransfers = new QueryTransfers({ repository });
+    const queryTransfers = new QueryTransfers({ repository, vehicleRepository });
     const manageVehicles = new ManageVehicles({
         clock,
         idGenerator,

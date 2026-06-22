@@ -148,5 +148,116 @@ export function describeTransferRepositoryContract(
             expect(conflicts).toHaveLength(1);
             expect(conflicts[0]?.id).toBe('busy');
         });
+
+        it('query with active=true returns only assigned and in_progress transfers', async () => {
+            await repository.save(sampleTransfer({ id: 'requested', bookingId: 'b-requested' }));
+            await repository.save(
+                sampleTransfer({
+                    id: 'assigned',
+                    bookingId: 'b-assigned',
+                    status: TransferStatus.Assigned,
+                    vehicleId: 'van-1',
+                    driverId: 'driver-1',
+                    assignedAt: new Date('2026-06-01T10:00:00Z'),
+                })
+            );
+            await repository.save(
+                sampleTransfer({
+                    id: 'in-progress',
+                    bookingId: 'b-in-progress',
+                    status: TransferStatus.InProgress,
+                    vehicleId: 'van-2',
+                    driverId: 'driver-2',
+                    assignedAt: new Date('2026-06-01T11:00:00Z'),
+                    startedAt: new Date('2026-06-01T12:00:00Z'),
+                })
+            );
+            await repository.save(
+                sampleTransfer({
+                    id: 'completed',
+                    bookingId: 'b-completed',
+                    status: TransferStatus.Completed,
+                    completedAt: new Date('2026-06-01T13:00:00Z'),
+                })
+            );
+
+            const result = await repository.query({ active: true, page: 1, pageSize: 50 });
+
+            expect(result.totalItems).toBe(2);
+            expect(result.items.map((transfer) => transfer.id).sort()).toEqual([
+                'assigned',
+                'in-progress',
+            ]);
+        });
+
+        it('query filters by vehicleId, driverId and categoryId', async () => {
+            await repository.save(
+                sampleTransfer({
+                    id: 'match',
+                    bookingId: 'b-match',
+                    status: TransferStatus.InProgress,
+                    vehicleId: 'van-1',
+                    driverId: 'driver-1',
+                    startedAt: new Date('2026-06-01T12:00:00Z'),
+                    goods: [{ description: 'monitor', categoryId: '56' }],
+                })
+            );
+            await repository.save(
+                sampleTransfer({
+                    id: 'other',
+                    bookingId: 'b-other',
+                    status: TransferStatus.Assigned,
+                    vehicleId: 'van-2',
+                    driverId: 'driver-2',
+                    goods: [{ description: 'sofa', categoryId: '12' }],
+                })
+            );
+
+            const byVehicle = await repository.query({
+                active: true,
+                vehicleId: 'van-1',
+                page: 1,
+                pageSize: 50,
+            });
+            expect(byVehicle.items.map((transfer) => transfer.id)).toEqual(['match']);
+
+            const byDriver = await repository.query({
+                active: true,
+                driverId: 'driver-2',
+                page: 1,
+                pageSize: 50,
+            });
+            expect(byDriver.items.map((transfer) => transfer.id)).toEqual(['other']);
+
+            const byCategory = await repository.query({
+                active: true,
+                categoryId: '56',
+                page: 1,
+                pageSize: 50,
+            });
+            expect(byCategory.items.map((transfer) => transfer.id)).toEqual(['match']);
+        });
+
+        it('query paginates results', async () => {
+            for (let index = 0; index < 3; index++) {
+                await repository.save(
+                    sampleTransfer({
+                        id: `active-${index}`,
+                        bookingId: `b-active-${index}`,
+                        status: TransferStatus.Assigned,
+                        vehicleId: `van-${index}`,
+                        driverId: `driver-${index}`,
+                        assignedAt: new Date(`2026-06-0${index + 1}T10:00:00Z`),
+                    })
+                );
+            }
+
+            const page1 = await repository.query({ active: true, page: 1, pageSize: 2 });
+            const page2 = await repository.query({ active: true, page: 2, pageSize: 2 });
+
+            expect(page1.totalItems).toBe(3);
+            expect(page1.items).toHaveLength(2);
+            expect(page2.items).toHaveLength(1);
+        });
     });
 }
