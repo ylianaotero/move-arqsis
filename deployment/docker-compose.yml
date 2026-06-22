@@ -151,6 +151,7 @@ services:
       - TELEMETRY_DATABASE_URL=postgres://move:move@postgres-telemetry:5432/move_telemetry
       - TRANSFERS_URL=http://transfers:3100
       - CORE_URL=http://core:3000
+      - RABBITMQ_URL=amqp://move:move@rabbitmq:5672
       - PG_POOL_MAX=5
     ports:
       - "3200:3200"
@@ -161,6 +162,8 @@ services:
         condition: service_started
       core:
         condition: service_started
+      rabbitmq:
+        condition: service_healthy
 
 volumes:
   postgres-data:
