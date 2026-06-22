@@ -1,5 +1,5 @@
-import { SystemClock, UuidGenerator, createPgPool, resolveRabbitMqUrl, RabbitMqEventSubscriber } from '@move/shared/infrastructure';
-import type { EventSubscriber } from '@move/shared/application';
+import { SystemClock, UuidGenerator, createPgPool, RabbitMqEventPublisher, resolveRabbitMqUrl, RabbitMqEventSubscriber } from '@move/shared/infrastructure';
+import type { EventPublisher, EventSubscriber } from '@move/shared/application';
 
 import { DetectGpsSituations } from '../application/DetectGpsSituations';
 import { QueryAlerts } from '../application/QueryAlerts';
@@ -39,6 +39,7 @@ export interface CreateTelemetryModuleOptions {
     zoneCatalog?: ZoneCatalog;
     activeTransferLookup?: ActiveTransferLookup;
     projection?: TelemetryProjection;
+    eventPublisher?: EventPublisher;
     prolongedStopMinutes?: number;
     prolongedStopRadiusMeters?: number;
 }
@@ -64,6 +65,7 @@ export function createTelemetryModule(options: CreateTelemetryModuleOptions = {}
         zoneCatalog,
         gpsPositionRepository,
         alertRepository,
+        eventPublisher: options.eventPublisher,
         prolongedStopMinutes: options.prolongedStopMinutes ?? readNumberEnv('TELEMETRY_STOP_MINUTES', 5),
         prolongedStopRadiusMeters:
             options.prolongedStopRadiusMeters ?? readNumberEnv('TELEMETRY_STOP_RADIUS_METERS', 50),
@@ -98,6 +100,9 @@ export async function bootstrapTelemetryRuntime(
         options.skipBootstrapSync ?? process.env.TELEMETRY_SKIP_BOOTSTRAP_SYNC === '1';
 
     const rabbitMqUrl = resolveRabbitMqUrl();
+    const eventPublisher =
+        options.eventPublisher ??
+        (rabbitMqUrl ? new RabbitMqEventPublisher(rabbitMqUrl) : undefined);
     const eventSubscriber =
         options.eventSubscriber ??
         (rabbitMqUrl ? new RabbitMqEventSubscriber(rabbitMqUrl, 'move.telemetry') : undefined);
@@ -120,7 +125,7 @@ export async function bootstrapTelemetryRuntime(
         }
     }
 
-    const module = createTelemetryModule({ ...options, projection });
+    const module = createTelemetryModule({ ...options, projection, eventPublisher });
     return { module, eventSubscriber };
 }
 

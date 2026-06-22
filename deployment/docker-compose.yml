@@ -83,7 +83,6 @@ services:
       - DATABASE_URL=postgres://move:move@postgres:5432/move
       - PG_POOL_MAX=5
       - RABBITMQ_URL=amqp://move:move@rabbitmq:5672
-      - TELEMETRY_URL=http://telemetry:3200
     ports:
       - "3100:3100"
     depends_on:

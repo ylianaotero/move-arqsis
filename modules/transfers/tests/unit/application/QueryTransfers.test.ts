@@ -6,9 +6,10 @@ import { QueryTransfers } from '../../../src/application/QueryTransfers';
 import { TransfersValidationError } from '../../../src/domain/errors';
 import { TransferStatus } from '../../../src/domain/Transfer';
 import type { Vehicle } from '../../../src/domain/Vehicle';
+import { InMemoryActiveAlertsProjection } from '../../../src/infrastructure/InMemoryActiveAlertsProjection';
 import { InMemoryTransferRepository } from '../../../src/infrastructure/InMemoryTransferRepository';
 import { InMemoryVehicleRepository } from '../../../src/infrastructure/InMemoryVehicleRepository';
-import { StubActiveAlertsLookup } from '../../doubles/stubActiveAlertsLookup';
+import { ProjectionActiveAlertsLookup } from '../../../src/infrastructure/ProjectionActiveAlertsLookup';
 import { sampleTransfer } from '../../shared/transferRepository.contract';
 
 function vehicle(overrides: Partial<Vehicle> = {}): Vehicle {
@@ -28,12 +29,18 @@ function vehicle(overrides: Partial<Vehicle> = {}): Vehicle {
 
 let transferRepository: InMemoryTransferRepository;
 let vehicleRepository: InMemoryVehicleRepository;
+let activeAlertsProjection: InMemoryActiveAlertsProjection;
 let useCase: QueryTransfers;
 
 beforeEach(() => {
     transferRepository = new InMemoryTransferRepository();
     vehicleRepository = new InMemoryVehicleRepository();
-    useCase = new QueryTransfers({ repository: transferRepository, vehicleRepository });
+    activeAlertsProjection = new InMemoryActiveAlertsProjection();
+    useCase = new QueryTransfers({
+        repository: transferRepository,
+        vehicleRepository,
+        activeAlertsLookup: new ProjectionActiveAlertsLookup(activeAlertsProjection),
+    });
 });
 
 describe('QueryTransfers.listActive', () => {
@@ -117,7 +124,7 @@ describe('QueryTransfers.listActive', () => {
         );
     });
 
-    it('enriches active transfers with telemetry alerts', async () => {
+    it('enriches active transfers from the local alerts projection', async () => {
         await transferRepository.save(
             sampleTransfer({
                 id: 'with-alert',
@@ -135,18 +142,12 @@ describe('QueryTransfers.listActive', () => {
             })
         );
 
-        useCase = new QueryTransfers({
-            repository: transferRepository,
-            vehicleRepository,
-            activeAlertsLookup: new StubActiveAlertsLookup([
-                {
-                    id: 'alert-1',
-                    transferId: 'with-alert',
-                    type: 'red_zone_entry',
-                    description: 'Entered red zone',
-                    triggeredAt: new Date('2026-06-01T12:10:00Z'),
-                },
-            ]),
+        await activeAlertsProjection.upsertActiveAlert({
+            id: 'alert-1',
+            transferId: 'with-alert',
+            type: 'red_zone_entry',
+            description: 'Entered red zone',
+            triggeredAt: new Date('2026-06-01T12:10:00Z'),
         });
 
         const result = await useCase.listActive({});
@@ -184,18 +185,12 @@ describe('QueryTransfers.listActive', () => {
             })
         );
 
-        useCase = new QueryTransfers({
-            repository: transferRepository,
-            vehicleRepository,
-            activeAlertsLookup: new StubActiveAlertsLookup([
-                {
-                    id: 'alert-1',
-                    transferId: 'with-alert',
-                    type: 'prolonged_stop',
-                    description: 'Stopped too long',
-                    triggeredAt: new Date('2026-06-01T12:10:00Z'),
-                },
-            ]),
+        await activeAlertsProjection.upsertActiveAlert({
+            id: 'alert-1',
+            transferId: 'with-alert',
+            type: 'prolonged_stop',
+            description: 'Stopped too long',
+            triggeredAt: new Date('2026-06-01T12:10:00Z'),
         });
 
         const withAlerts = await useCase.listActive({ hasActiveAlerts: true });

@@ -53,10 +53,9 @@ flowchart TB
 
     modPayments -.-> bd2[("BD2 · fase 2")]
     modTelemetry --> pgTelemetry[("PostgreSQL telemetry")]
-    modTelemetry -->|"RabbitMQ read model"| rabbit
-    modTransfers -.->|"HTTP alertas activas F18"| modTelemetry
+    modTelemetry -->|"telemetry.alert.*"| rabbit
+    rabbit -->|"F18 proyección alertas"| modTransfers
 ```
-
 
 
 ### Leyenda
@@ -66,9 +65,9 @@ flowchart TB
 | Flecha **continua** | Comunicación síncrona implementada (HTTP o persistencia propia) |
 | Flecha **punteada** | Planificado, evento asíncrono o acceso acotado al mismo motor |
 | **core** | Servicio desplegable que agrupa los módulos `bookings` y `catalog` (ADR 002) |
-| **BD1** | Una instancia PostgreSQL; esquemas separados `core` y `transfers`. Tablas en `transfers`: traslados, vehículos (F10), zonas (F9) |
+| **BD1** | Una instancia PostgreSQL; esquemas separados `core` y `transfers`. Tablas en `transfers`: traslados, vehículos (F10), zonas (F9), proyección F18 `projected_active_alerts` |
 | **postgres-telemetry** | Instancia PostgreSQL dedicada; schema `telemetry`: `gps_positions`, `alerts`, proyección mínima `projected_*` (F14–F16) |
-| **RabbitMQ** | Eventos cross-container: `bookings.created` (core→transfers); `transfers.started`, `transfers.completed`, `transfers.zone.*`, `transfers.vehicle.upserted` (transfers→telemetry). Bootstrap: catch-up HTTP único al arrancar telemetry; luego solo eventos. |
+| **RabbitMQ** | Eventos cross-container: `bookings.created` (core→transfers); `transfers.started`, `transfers.completed`, `transfers.zone.*`, `transfers.vehicle.upserted` (transfers→telemetry); `telemetry.alert.triggered` / `telemetry.alert.resolved` (telemetry→transfers, proyección F18). Bootstrap: catch-up HTTP único al arrancar telemetry; luego solo eventos. |
 
 ### Diferencias respecto al diagrama viejo
 
@@ -412,7 +411,7 @@ duplicada (ver [ADR 002](../adrs/002-service-based-architecture.md)).
 | GET      | `/bookings/:bookingId`                        | Detalle completo de una reserva (incluye `goods`; `cost` y `flight` como `null` hasta F5; `assignedResources` se proyecta desde `transfers.assigned` cuando hay asignación)                                                               | F7          |
 | POST     | `/bookings/:bookingId/classify`               | Operador asigna categorías MOVE a bienes no reconocidos                                                                                                                                                                                  | F19         |
 | POST     | `/bookings/:bookingId/reject`                 | Operador rechaza la reserva; publica `bookings.rejected`                                                                                                                                                                                 | F19         |
-| GET      | `/transfers`                                  | Lista traslados. Con `?active=true` → traslados activos paginados (`assigned` + `in_progress`) con vehículo/conductor, `hasActiveAlerts` y `activeAlerts` desde telemetry (F18) | F18         |
+| GET      | `/transfers`                                  | Lista traslados. Con `?active=true` → traslados activos paginados (`assigned` + `in_progress`) con vehículo/conductor, `hasActiveAlerts` y `activeAlerts` (proyección local vía eventos `telemetry.alert.*`) | F18         |
 | GET      | `/transfers/:transferId`                      | Detalle de un traslado                                                                                                                                                                                                                   | F12 / F18   |
 | PATCH    | `/transfers/:transferId`                      | Asignar vehículo y conductor (`{ vehicleId, driverId }`) al traslado que cumple la reserva                                                                                                                                                | F12         |
 | PATCH    | `/transfers/:transferId`                      | Iniciar traslado (`{ status: "in_progress", driverId, vehicleId }`); valida que conductor y vehículo coincidan con la asignación                                                                                                        | F13         |

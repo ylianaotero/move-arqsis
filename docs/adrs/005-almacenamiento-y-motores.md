@@ -68,8 +68,8 @@ Consideramos que MySQL u otro motor relacional OLTP sería correcto también, pe
 F14–F16 generan muchas escrituras de GPS (posición, timestamp, metadatos del vehículo), con
 volumen y ritmo distintos al núcleo de reservas (R8). La traza GPS sola podría vivir en un
 document store, pero el módulo también persiste **alertas con estado** (F16), consultas por
-ventanas temporales (detención prolongada en F15), integración con F18 (`hasActiveAlerts`) y
-auditoría/demo en SQL. Eso encaja mejor en tablas (`gps_positions`, `alerts`) que en documentos
+ventanas temporales (detención prolongada en F15), eventos `telemetry.alert.*` hacia transfers
+(proyección F18 `projected_active_alerts`) y auditoría/demo en SQL. Eso encaja mejor en tablas (`gps_positions`, `alerts`) que en documentos
 sueltos.
 
 Elegimos PostgreSQL en una instancia aparte (`postgres-telemetry`, schema `telemetry`) porque nos permite tener aislamiento, ya que el 

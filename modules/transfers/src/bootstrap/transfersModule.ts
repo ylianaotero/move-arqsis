@@ -15,17 +15,20 @@ import { ManageZones } from '../application/ManageZones';
 import { QueryTransfers } from '../application/QueryTransfers';
 import { RegisterTransferForBooking } from '../application/RegisterTransferForBooking';
 import { StartTransfer } from '../application/StartTransfer';
+import type { ActiveAlertsProjection } from '../application/ports/ActiveAlertsProjection';
 import type { TransferRepository } from '../application/ports/TransferRepository';
 import type { VehicleRepository } from '../application/ports/VehicleRepository';
 import type { ZoneRepository } from '../application/ports/ZoneRepository';
-import type { ActiveAlertsLookup } from '../application/ports/ActiveAlertsLookup';
+import { registerActiveAlertsProjectionHandlers } from '../infrastructure/ActiveAlertsProjectionUpdater';
+import { InMemoryActiveAlertsProjection } from '../infrastructure/InMemoryActiveAlertsProjection';
 import { InMemoryTransferRepository } from '../infrastructure/InMemoryTransferRepository';
 import { InMemoryVehicleRepository } from '../infrastructure/InMemoryVehicleRepository';
 import { InMemoryZoneRepository } from '../infrastructure/InMemoryZoneRepository';
-import { HttpActiveAlertsLookup } from '../infrastructure/HttpActiveAlertsLookup';
+import { PostgresActiveAlertsProjection } from '../infrastructure/PostgresActiveAlertsProjection';
 import { PostgresTransferRepository } from '../infrastructure/PostgresTransferRepository';
 import { PostgresVehicleRepository } from '../infrastructure/PostgresVehicleRepository';
 import { PostgresZoneRepository } from '../infrastructure/PostgresZoneRepository';
+import { ProjectionActiveAlertsLookup } from '../infrastructure/ProjectionActiveAlertsLookup';
 
 export interface TransfersModule {
     queryTransfers: QueryTransfers;
@@ -38,6 +41,7 @@ export interface TransfersModule {
     vehicleRepository: VehicleRepository;
     zoneRepository: ZoneRepository;
     transferRepository: TransferRepository;
+    activeAlertsProjection: ActiveAlertsProjection;
 }
 
 export interface CreateTransfersModuleOptions {
@@ -48,8 +52,8 @@ export interface CreateTransfersModuleOptions {
     transferRepository?: TransferRepository;
     vehicleRepository?: VehicleRepository;
     zoneRepository?: ZoneRepository;
-    /** F18 v2: telemetry active alerts. Defaults to HTTP when `TELEMETRY_URL` is set. */
-    activeAlertsLookup?: ActiveAlertsLookup;
+    /** F18 v2: local projection of telemetry active alerts. */
+    activeAlertsProjection?: ActiveAlertsProjection;
 }
 
 /**
@@ -61,8 +65,13 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
     const repository = createTransferRepository(options);
     const vehicleRepository = createVehicleRepository(options);
     const zoneRepository = createZoneRepository(options);
+    const activeAlertsProjection = createActiveAlertsProjection(options);
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
+
+    if (options.eventSubscriber) {
+        registerActiveAlertsProjectionHandlers(options.eventSubscriber, activeAlertsProjection);
+    }
 
     const rabbitMqUrl = resolveRabbitMqUrl();
     const crossContainerEventPublisher =
@@ -77,7 +86,7 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
     const queryTransfers = new QueryTransfers({
         repository,
         vehicleRepository,
-        activeAlertsLookup: createActiveAlertsLookup(options),
+        activeAlertsLookup: new ProjectionActiveAlertsLookup(activeAlertsProjection),
     });
     const manageVehicles = new ManageVehicles({
         clock,
@@ -125,6 +134,7 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
         vehicleRepository,
         zoneRepository,
         transferRepository: repository,
+        activeAlertsProjection,
     };
 }
 
@@ -167,15 +177,17 @@ function createZoneRepository(options: CreateTransfersModuleOptions): ZoneReposi
     return new InMemoryZoneRepository();
 }
 
-function createActiveAlertsLookup(options: CreateTransfersModuleOptions): ActiveAlertsLookup | undefined {
-    if (options.activeAlertsLookup) {
-        return options.activeAlertsLookup;
+function createActiveAlertsProjection(
+    options: CreateTransfersModuleOptions
+): ActiveAlertsProjection {
+    if (options.activeAlertsProjection) {
+        return options.activeAlertsProjection;
     }
 
-    const telemetryUrl = process.env.TELEMETRY_URL?.trim();
-    if (!telemetryUrl) {
-        return undefined;
+    const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
+    if (databaseUrl) {
+        return new PostgresActiveAlertsProjection(createPgPool(databaseUrl, 'transfers'));
     }
 
-    return new HttpActiveAlertsLookup(telemetryUrl);
+    return new InMemoryActiveAlertsProjection();
 }

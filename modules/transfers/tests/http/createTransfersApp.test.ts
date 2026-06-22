@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTransfersApp } from '../../src/http/createTransfersServer';
 import { createTransfersModule, type TransfersModule } from '../../src/bootstrap/transfersModule';
 import { ZoneType } from '../../src/domain/Zone';
-import { StubActiveAlertsLookup } from '../doubles/stubActiveAlertsLookup';
 import { VALID_BOUNDARY_VERTICES, VALID_POLYGON, validZoneBody } from '../shared/zoneFixtures';
 
 let server: Server;
@@ -692,19 +691,6 @@ describe('createTransfersApp complete transfer (F17)', () => {
 });
 
 describe('createTransfersApp active transfers (F18)', () => {
-    async function restartServer(module: TransfersModule): Promise<void> {
-        await new Promise<void>((resolve, reject) => {
-            server.close((error) => (error ? reject(error) : resolve()));
-        });
-        transfersModule = module;
-        server = createServer(createTransfersApp(transfersModule));
-        await new Promise<void>((resolve) => {
-            server.listen(0, '127.0.0.1', resolve);
-        });
-        const address = server.address() as AddressInfo;
-        baseUrl = `http://127.0.0.1:${address.port}`;
-    }
-
     async function seedAssignAndStart(
         bookingId: string,
         overrides: {
@@ -794,21 +780,16 @@ describe('createTransfersApp active transfers (F18)', () => {
     });
 
     it('filters active transfers by hasActiveAlerts', async () => {
-        const alertsLookup = new StubActiveAlertsLookup();
-        await restartServer(createTransfersModule({ activeAlertsLookup: alertsLookup }));
-
         const { transfer } = await seedAssignAndStart('booking-f18-alerts');
         await seedAssignAndStart('booking-f18-no-alerts', { driverId: 'driver-clean' });
 
-        alertsLookup.setAlerts([
-            {
-                id: 'alert-f18',
-                transferId: transfer.id,
-                type: 'red_zone_entry',
-                description: 'Red zone',
-                triggeredAt: new Date('2026-06-01T12:10:00Z'),
-            },
-        ]);
+        await transfersModule.activeAlertsProjection.upsertActiveAlert({
+            id: 'alert-f18',
+            transferId: transfer.id,
+            type: 'red_zone_entry',
+            description: 'Red zone',
+            triggeredAt: new Date('2026-06-01T12:10:00Z'),
+        });
 
         const withAlerts = await (
             await fetch(`${baseUrl}/transfers?active=true&hasActiveAlerts=true`)

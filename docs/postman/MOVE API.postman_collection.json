@@ -3416,7 +3416,7 @@
                     { "key": "hasActiveAlerts", "value": "true", "disabled": true }
                   ]
                 },
-                "description": "F18: traslados activos (assigned + in_progress) para monitoreo operador. Filtros opcionales: vehicleId, driverId, categoryId, hasActiveAlerts. Cada ítem incluye hasActiveAlerts y activeAlerts (telemetry F14–F16)."
+                "description": "F18: traslados activos (assigned + in_progress) para monitoreo operador. Filtros opcionales: vehicleId, driverId, categoryId, hasActiveAlerts. Cada ítem incluye hasActiveAlerts y activeAlerts (proyección local alimentada por eventos telemetry.alert.*)."
               },
               "response": []
             },

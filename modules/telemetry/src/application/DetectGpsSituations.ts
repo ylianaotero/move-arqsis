@@ -1,4 +1,5 @@
-import type { Clock, IdGenerator } from '@move/shared/application';
+import type { Clock, EventPublisher, IdGenerator } from '@move/shared/application';
+import { TELEMETRY_ALERT_TRIGGERED } from '@move/shared/domain';
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 import { point } from '@turf/helpers';
 
@@ -15,6 +16,7 @@ export interface DetectGpsSituationsDeps {
     zoneCatalog: ZoneCatalog;
     gpsPositionRepository: GpsPositionRepository;
     alertRepository: AlertRepository;
+    eventPublisher?: EventPublisher;
     prolongedStopMinutes: number;
     prolongedStopRadiusMeters: number;
 }
@@ -53,16 +55,16 @@ export class DetectGpsSituations implements GpsSituationDetector {
             return;
         }
 
-        await this.deps.alertRepository.save(
-            this.buildAlert({
+        const alert = this.buildAlert({
                 transferId: input.transfer.id,
                 type: AlertType.RedZoneEntry,
                 description: 'Vehicle entered a red zone during transfer.',
                 latitude: input.position.latitude,
                 longitude: input.position.longitude,
                 triggeredAt: input.position.recordedAt,
-            })
-        );
+            });
+        await this.deps.alertRepository.save(alert);
+        await this.publishAlertTriggered(alert);
     }
 
     private async detectProlongedStop(input: GpsSituationDetectorInput): Promise<void> {
@@ -98,16 +100,39 @@ export class DetectGpsSituations implements GpsSituationDetector {
             return;
         }
 
-        await this.deps.alertRepository.save(
-            this.buildAlert({
+        const alert = this.buildAlert({
                 transferId: input.transfer.id,
                 type: AlertType.ProlongedStop,
                 description: `Vehicle stopped for more than ${this.deps.prolongedStopMinutes} minutes.`,
                 latitude: input.position.latitude,
                 longitude: input.position.longitude,
                 triggeredAt: input.position.recordedAt,
-            })
-        );
+            });
+        await this.deps.alertRepository.save(alert);
+        await this.publishAlertTriggered(alert);
+    }
+
+    private async publishAlertTriggered(alert: Alert): Promise<void> {
+        const publisher = this.deps.eventPublisher;
+        if (!publisher) {
+            return;
+        }
+
+        try {
+            await publisher.publish({
+                topic: TELEMETRY_ALERT_TRIGGERED,
+                payload: {
+                    alertId: alert.id,
+                    transferId: alert.transferId,
+                    type: alert.type,
+                    description: alert.description,
+                    triggeredAt: alert.triggeredAt.toISOString(),
+                },
+                occurredAt: alert.createdAt,
+            });
+        } catch (error) {
+            console.error('[telemetry] failed to publish telemetry.alert.triggered', error);
+        }
     }
 
     private buildAlert(params: {

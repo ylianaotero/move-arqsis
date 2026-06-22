@@ -11,6 +11,8 @@ export {
     TRANSFER_VEHICLE_UPSERTED,
     TRANSFER_ZONE_UPSERTED,
     TRANSFER_ZONE_DELETED,
+    TELEMETRY_ALERT_TRIGGERED,
+    TELEMETRY_ALERT_RESOLVED,
 } from './events';
 export type {
     BookingCreatedGoodPayload,
@@ -23,4 +25,6 @@ export type {
     TransferVehicleUpsertedPayload,
     TransferZoneUpsertedPayload,
     TransferZoneDeletedPayload,
+    TelemetryAlertTriggeredPayload,
+    TelemetryAlertResolvedPayload,
 } from './events';

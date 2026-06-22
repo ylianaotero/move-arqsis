@@ -164,15 +164,24 @@ En la UI de Rabbit (`15672`) podés inspeccionar el exchange `move.domain.events
 
 **HTTP síncrono:** el gateway `api` reenvía requests del cliente a `core`, `transfers` o `telemetry` (`/telemetry/gps`, `/telemetry/alerts`).
 
-**Eventos asíncronos (cross-container):** solo `bookings.created` cruza RabbitMQ cuando `RABBITMQ_URL` está definida:
+**Eventos F18:** cuando telemetry detecta una alerta (F15), publica `telemetry.alert.triggered`; transfers actualiza su proyección local `projected_active_alerts` y enriquece `GET /transfers?active=true` sin llamar a telemetry por HTTP.
+
+**Eventos asíncronos (cross-container)** cuando `RABBITMQ_URL` está definida:
+
+| Evento | Productor | Consumidor | Uso |
+| -------- | --------- | ---------- | --- |
+| `bookings.created` | `core` | `transfers` | Crear traslado (F12) |
+| `transfers.started`, `transfers.completed`, `transfers.zone.*`, `transfers.vehicle.upserted` | `transfers` | `telemetry` | Proyección F14–F16 |
+| `telemetry.alert.triggered`, `telemetry.alert.resolved` | `telemetry` | `transfers` | Proyección F18 (`projected_active_alerts`) |
+| `transfers.completed` | `transfers` | `transfers` | Limpiar alertas proyectadas al finalizar traslado |
 
 | Elemento | Valor |
 | -------- | ----- |
 | Exchange | `move.domain.events` (topic, durable) |
-| Routing key | `bookings.created` (= topic del evento) |
-| Cola consumidor | `move.transfers` (servicio `transfers`) |
+| Routing key | topic del evento (ej. `bookings.created`) |
+| Colas | `move.transfers`, `move.telemetry` (cada servicio suscribe los topics que necesita) |
 
-`core` publica con `RabbitMqEventPublisher`; `transfers` consume con `RabbitMqEventSubscriber` y ejecuta `RegisterTransferForBooking` (idempotente por `bookingId`).
+`core` y `transfers`/`telemetry` publican con `RabbitMqEventPublisher`; los consumidores usan `RabbitMqEventSubscriber`.
 
 **Eventos locales (solo in-process en `core`):** `bookings.requires_classification` (notificación al operador en F4.1) y `bookings.rejected` (correo al cliente) usan `InMemoryEventBus` y **no** salen por Rabbit — así un fallo del broker no bloquea F4.1 ni F19 (R7).
 
