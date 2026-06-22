@@ -34,7 +34,8 @@
     "api:dev": "npm run dev -w @move/api",
     "api:start": "npm run start -w @move/api",
     "demo:classify": "npx tsx scripts/demo-classification-pipeline.ts",
-    "demo:reserva": "npx tsx scripts/demo-create-reservation.ts"
+    "demo:reserva": "npx tsx scripts/demo-create-reservation.ts",
+    "demo:gps": "npx tsx scripts/gps-simulator.ts"
   },
   "dependencies": {
     "pg": "^8.13.1"
