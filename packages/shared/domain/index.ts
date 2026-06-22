@@ -6,6 +6,11 @@ export {
     BOOKING_REQUIRES_CLASSIFICATION,
     BOOKING_REJECTED,
     TRANSFER_ASSIGNED,
+    TRANSFER_STARTED,
+    TRANSFER_COMPLETED,
+    TRANSFER_VEHICLE_UPSERTED,
+    TRANSFER_ZONE_UPSERTED,
+    TRANSFER_ZONE_DELETED,
 } from './events';
 export type {
     BookingCreatedGoodPayload,
@@ -13,4 +18,9 @@ export type {
     BookingRequiresClassificationPayload,
     BookingRejectedPayload,
     TransferAssignedPayload,
+    TransferStartedPayload,
+    TransferCompletedPayload,
+    TransferVehicleUpsertedPayload,
+    TransferZoneUpsertedPayload,
+    TransferZoneDeletedPayload,
 } from './events';
