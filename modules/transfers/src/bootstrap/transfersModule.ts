@@ -11,15 +11,19 @@ import {
 import { AssignVehicleAndDriver } from '../application/AssignVehicleAndDriver';
 import { CompleteTransfer } from '../application/CompleteTransfer';
 import { ManageVehicles } from '../application/ManageVehicles';
+import { ManageZones } from '../application/ManageZones';
 import { QueryTransfers } from '../application/QueryTransfers';
 import { RegisterTransferForBooking } from '../application/RegisterTransferForBooking';
 import { StartTransfer } from '../application/StartTransfer';
 import type { TransferRepository } from '../application/ports/TransferRepository';
 import type { VehicleRepository } from '../application/ports/VehicleRepository';
+import type { ZoneRepository } from '../application/ports/ZoneRepository';
 import { InMemoryTransferRepository } from '../infrastructure/InMemoryTransferRepository';
 import { InMemoryVehicleRepository } from '../infrastructure/InMemoryVehicleRepository';
+import { InMemoryZoneRepository } from '../infrastructure/InMemoryZoneRepository';
 import { PostgresTransferRepository } from '../infrastructure/PostgresTransferRepository';
 import { PostgresVehicleRepository } from '../infrastructure/PostgresVehicleRepository';
+import { PostgresZoneRepository } from '../infrastructure/PostgresZoneRepository';
 
 export interface TransfersModule {
     queryTransfers: QueryTransfers;
@@ -28,7 +32,9 @@ export interface TransfersModule {
     startTransfer: StartTransfer;
     completeTransfer: CompleteTransfer;
     manageVehicles: ManageVehicles;
+    manageZones: ManageZones;
     vehicleRepository: VehicleRepository;
+    zoneRepository: ZoneRepository;
     transferRepository: TransferRepository;
 }
 
@@ -39,6 +45,7 @@ export interface CreateTransfersModuleOptions {
     databaseUrl?: string;
     transferRepository?: TransferRepository;
     vehicleRepository?: VehicleRepository;
+    zoneRepository?: ZoneRepository;
 }
 
 /**
@@ -49,6 +56,7 @@ export interface CreateTransfersModuleOptions {
 export function createTransfersModule(options: CreateTransfersModuleOptions = {}): TransfersModule {
     const repository = createTransferRepository(options);
     const vehicleRepository = createVehicleRepository(options);
+    const zoneRepository = createZoneRepository(options);
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
 
@@ -67,6 +75,11 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
         clock,
         idGenerator,
         vehicleRepository,
+    });
+    const manageZones = new ManageZones({
+        clock,
+        idGenerator,
+        zoneRepository,
     });
     const assignVehicleAndDriver = new AssignVehicleAndDriver({
         transferRepository: repository,
@@ -95,7 +108,9 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
         startTransfer,
         completeTransfer,
         manageVehicles,
+        manageZones,
         vehicleRepository,
+        zoneRepository,
         transferRepository: repository,
     };
 }
@@ -124,4 +139,17 @@ function createVehicleRepository(options: CreateTransfersModuleOptions): Vehicle
     }
 
     return new InMemoryVehicleRepository();
+}
+
+function createZoneRepository(options: CreateTransfersModuleOptions): ZoneRepository {
+    if (options.zoneRepository) {
+        return options.zoneRepository;
+    }
+
+    const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
+    if (databaseUrl) {
+        return new PostgresZoneRepository(createPgPool(databaseUrl, 'transfers'));
+    }
+
+    return new InMemoryZoneRepository();
 }

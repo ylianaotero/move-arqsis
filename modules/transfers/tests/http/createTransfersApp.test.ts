@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTransfersApp } from '../../src/http/createTransfersServer';
 import { createTransfersModule, type TransfersModule } from '../../src/bootstrap/transfersModule';
+import { ZoneType } from '../../src/domain/Zone';
+import { validZoneBody, VALID_BOUNDARY_VERTICES } from '../shared/zoneFixtures';
 
 let server: Server;
 let baseUrl: string;
@@ -168,6 +170,106 @@ describe('createTransfersApp vehicles (F10)', () => {
 
         expect(response.status).toBe(405);
         expect(response.headers.get('allow')).toBe('GET, POST');
+    });
+});
+
+describe('createTransfersApp zones (F9)', () => {
+    it('creates, lists, gets, updates and deletes zones', async () => {
+        const createResponse = await fetch(`${baseUrl}/transfers/zones`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(validZoneBody()),
+        });
+        const created = await createResponse.json();
+
+        expect(createResponse.status).toBe(201);
+        expect(created).toMatchObject({
+            name: 'Zona roja centro',
+            type: ZoneType.Red,
+            boundaryVertices: VALID_BOUNDARY_VERTICES,
+        });
+        expect(created.id).toEqual(expect.any(String));
+        expect(created.createdAt).toEqual(expect.any(String));
+        expect(created.updatedAt).toEqual(expect.any(String));
+
+        const listResponse = await fetch(`${baseUrl}/transfers/zones`);
+        const list = await listResponse.json();
+
+        expect(listResponse.status).toBe(200);
+        expect(list).toHaveLength(1);
+        expect(list[0]).toMatchObject({ id: created.id, name: 'Zona roja centro' });
+
+        const getResponse = await fetch(`${baseUrl}/transfers/zones/${created.id}`);
+        const found = await getResponse.json();
+
+        expect(getResponse.status).toBe(200);
+        expect(found).toMatchObject({ id: created.id, type: ZoneType.Red });
+
+        const updateResponse = await fetch(`${baseUrl}/transfers/zones/${created.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(
+                validZoneBody({
+                    name: 'Zona preferente puerto',
+                    type: ZoneType.Preferential,
+                })
+            ),
+        });
+        const updated = await updateResponse.json();
+
+        expect(updateResponse.status).toBe(200);
+        expect(updated).toMatchObject({
+            id: created.id,
+            name: 'Zona preferente puerto',
+            type: ZoneType.Preferential,
+        });
+
+        const deleteResponse = await fetch(`${baseUrl}/transfers/zones/${created.id}`, {
+            method: 'DELETE',
+        });
+
+        expect(deleteResponse.status).toBe(204);
+        const emptyList = await (await fetch(`${baseUrl}/transfers/zones`)).json();
+        expect(emptyList).toEqual([]);
+    });
+
+    it('returns 400 when boundary has fewer than three points', async () => {
+        const response = await fetch(`${baseUrl}/transfers/zones`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(
+                validZoneBody({
+                    boundaryVertices: [
+                        { longitude: -56.18, latitude: -34.9 },
+                        { longitude: -56.19, latitude: -34.9 },
+                    ],
+                })
+            ),
+        });
+        const body = await response.json();
+
+        expect(response.status).toBe(400);
+        expect(body.details).toContain('boundaryVertices must contain at least three points.');
+    });
+
+    it('returns 404 when a zone does not exist', async () => {
+        const response = await fetch(`${baseUrl}/transfers/zones/missing-id`);
+
+        expect(response.status).toBe(404);
+    });
+
+    it('returns 405 for unsupported methods on zones collection', async () => {
+        const response = await fetch(`${baseUrl}/transfers/zones`, { method: 'PATCH' });
+
+        expect(response.status).toBe(405);
+        expect(response.headers.get('allow')).toBe('GET, POST');
+    });
+
+    it('does not treat /transfers/zones as a transfer id route', async () => {
+        const response = await fetch(`${baseUrl}/transfers/zones`);
+
+        expect(response.status).toBe(200);
+        expect(Array.isArray(await response.json())).toBe(true);
     });
 });
 

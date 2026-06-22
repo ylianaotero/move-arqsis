@@ -11,10 +11,11 @@ import {
 import { errorHandler } from './middleware/errorHandler';
 import { createTransfersRouter } from './transfersRouter';
 import { createVehiclesRouter } from './vehiclesRouter';
+import { createZonesRouter } from './zonesRouter';
 
 const MAX_BODY_SIZE = '1mb';
 
-/** Builds the transfers HTTP app: health probe, transfer listing and vehicle CRUD (F10). */
+/** Builds the transfers HTTP app: health probe, transfers, vehicles and zones. */
 export function createTransfersApp(module: TransfersModule): Express {
     const app = express();
     app.use(express.json({ limit: MAX_BODY_SIZE }));
@@ -24,6 +25,7 @@ export function createTransfersApp(module: TransfersModule): Express {
     });
 
     app.use('/transfers/vehicles', createVehiclesRouter(module));
+    app.use('/transfers/zones', createZonesRouter(module));
     app.use('/transfers', createTransfersRouter(module));
 
     app.use((_req: Request, res: Response) => {

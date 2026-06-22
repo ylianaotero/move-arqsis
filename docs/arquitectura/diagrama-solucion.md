@@ -63,7 +63,7 @@ flowchart TB
 | Flecha **continua** | Comunicación síncrona implementada (HTTP o persistencia propia) |
 | Flecha **punteada** | Planificado, evento asíncrono o acceso acotado al mismo motor |
 | **core** | Servicio desplegable que agrupa los módulos `bookings` y `catalog` (ADR 002) |
-| **BD1** | Una instancia PostgreSQL; esquemas separados `core` y `transfers` (propiedad por servicio). Tablas en `transfers`: traslados, vehículos (F10), zonas (F9, planificado) |
+| **BD1** | Una instancia PostgreSQL; esquemas separados `core` y `transfers`. Tablas en `transfers`: traslados, vehículos (F10), zonas (F9) |
 | **postgres-telemetry** | Instancia PostgreSQL dedicada; schema `telemetry` con `gps_positions` y `alerts` (F14–F16, planificado) |
 | **RabbitMQ** | Solo eventos cross-container (`bookings.created`); operador y rechazos quedan en bus local de `core` |
 
@@ -408,12 +408,13 @@ duplicada (ver [ADR 002](../adrs/002-service-based-architecture.md)).
 | PATCH    | `/transfers/:transferId`                      | Finalizar traslado (`{ status: "completed", driverId, vehicleId }`); libera el vehículo (`available: true`)                                                                                                                              | F17         |
 | GET/POST | `/transfers/vehicles`                         | CRUD vehículos (F10)                                                                                                                                                                                                                     | F10         |
 | GET/PUT/DELETE | `/transfers/vehicles/:vehicleId`          | Detalle, actualización y baja de vehículo                                                                                                                                                                                                | F10         |
+| GET/POST | `/transfers/zones`                            | CRUD zonas geográficas (`boundaryVertices`: `{ longitude, latitude }[]`, tipo `red` / `preferential`)                                                                                                                                    | F9          |
+| GET/PUT/DELETE | `/transfers/zones/:zoneId`                | Detalle, actualización y baja de zona                                                                                                                                                                                                    | F9          |
 
-### Endpoints planificados (fase 2 — GPS y zonas)
+### Endpoints planificados (fase 2 — GPS)
 
 | Método   | Ruta                                          | Descripción                                                                                                                                                                                                                              | Requisito   |
 | -------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| GET/POST | `/transfers/zones`                            | CRUD zonas geográficas (polígono GeoJSON, tipo red/preferencial)                                                                                                                                                                         | F9          |
 | GET      | `/transfers`                                  | Listado con filtros: `status`, `vehicleId`, `driverId`, `categoryId`, `hasActiveAlerts`; lookup telemetry: `?status=in_progress&deviceId=`                                                                                              | F18         |
 | POST     | `/telemetry/gps`                              | Ingesta posición GPS (`deviceId`, `latitude`, `longitude`, `recordedAt`); enriquecida server-side con `transferId`                                                                                                                    | F14         |
 | GET      | `/telemetry/alerts`                           | Consulta alertas activas (para F18 y operador)                                                                                                                                                                                           | F16 / F18   |
