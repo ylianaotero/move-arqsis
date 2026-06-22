@@ -11,6 +11,7 @@ beforeEach(async () => {
     const app = createGatewayApp({
         core: 'http://127.0.0.1:3000',
         transfers: 'http://127.0.0.1:3100',
+        telemetry: 'http://127.0.0.1:3200',
     });
     server = createServer(app);
     await new Promise<void>((resolve) => {
@@ -49,6 +50,7 @@ describe('createGatewayApp', () => {
             createGatewayApp({
                 core: `http://127.0.0.1:${corePort}`,
                 transfers: 'http://127.0.0.1:3100',
+                telemetry: 'http://127.0.0.1:3200',
             })
         );
         const gatewayPort = await listen(gatewayServer);
