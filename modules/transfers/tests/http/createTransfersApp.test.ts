@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTransfersApp } from '../../src/http/createTransfersServer';
 import { createTransfersModule, type TransfersModule } from '../../src/bootstrap/transfersModule';
 import { ZoneType } from '../../src/domain/Zone';
-import { validZoneBody, VALID_BOUNDARY_VERTICES } from '../shared/zoneFixtures';
+import { VALID_BOUNDARY_VERTICES, VALID_POLYGON, validZoneBody } from '../shared/zoneFixtures';
 
 let server: Server;
 let baseUrl: string;
@@ -187,6 +187,7 @@ describe('createTransfersApp zones (F9)', () => {
             name: 'Zona roja centro',
             type: ZoneType.Red,
             boundaryVertices: VALID_BOUNDARY_VERTICES,
+            polygon: VALID_POLYGON,
         });
         expect(created.id).toEqual(expect.any(String));
         expect(created.createdAt).toEqual(expect.any(String));

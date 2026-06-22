@@ -102,6 +102,7 @@ function serializeZone(zone: Zone): object {
         name: zone.name,
         type: zone.type,
         boundaryVertices: geoJsonPolygonToBoundaryVertices(zone.polygon),
+        polygon: zone.polygon,
         createdAt: zone.createdAt.toISOString(),
         updatedAt: zone.updatedAt.toISOString(),
     };

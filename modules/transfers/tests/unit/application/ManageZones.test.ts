@@ -10,6 +10,7 @@ import {
 } from '../../../src/domain/zoneBoundary';
 import { TransfersNotFoundError, TransfersValidationError } from '../../../src/domain/errors';
 import { createFakeClock } from '../../doubles/fakeClock';
+import { noopEventPublisher } from '../../doubles/noopEventPublisher';
 import { VALID_BOUNDARY_VERTICES, VALID_POLYGON } from '../../shared/zoneFixtures';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
@@ -31,6 +32,7 @@ beforeEach(() => {
         clock: createFakeClock(NOW),
         idGenerator: { next: () => `zone-${++sequence}` },
         zoneRepository: repository,
+        eventPublisher: noopEventPublisher,
     });
 });
 

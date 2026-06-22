@@ -75,11 +75,13 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
         clock,
         idGenerator,
         vehicleRepository,
+        eventPublisher: crossContainerEventPublisher,
     });
     const manageZones = new ManageZones({
         clock,
         idGenerator,
         zoneRepository,
+        eventPublisher: crossContainerEventPublisher,
     });
     const assignVehicleAndDriver = new AssignVehicleAndDriver({
         transferRepository: repository,
@@ -89,11 +91,14 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
     });
     const startTransfer = new StartTransfer({
         transferRepository: repository,
+        vehicleRepository,
+        eventPublisher: crossContainerEventPublisher,
         clock,
     });
     const completeTransfer = new CompleteTransfer({
         transferRepository: repository,
         vehicleRepository,
+        eventPublisher: crossContainerEventPublisher,
         clock,
     });
 

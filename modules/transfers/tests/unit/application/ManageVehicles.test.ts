@@ -7,6 +7,7 @@ import {
     TransfersValidationError,
 } from '../../../src/domain/errors';
 import { createFakeClock } from '../../doubles/fakeClock';
+import { noopEventPublisher } from '../../doubles/noopEventPublisher';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
 
@@ -30,6 +31,7 @@ beforeEach(() => {
         clock: createFakeClock(NOW),
         idGenerator: { next: () => `veh-${++sequence}` },
         vehicleRepository: repository,
+        eventPublisher: noopEventPublisher,
     });
 });
 
@@ -137,6 +139,7 @@ describe('ManageVehicles', () => {
             clock: createFakeClock(later),
             idGenerator: { next: () => `veh-${++sequence}` },
             vehicleRepository: repository,
+            eventPublisher: noopEventPublisher,
         });
 
         const updated = await useCase.update({

@@ -10,6 +10,7 @@ import {
 import { InMemoryTransferRepository } from '../../../src/infrastructure/InMemoryTransferRepository';
 import { InMemoryVehicleRepository } from '../../../src/infrastructure/InMemoryVehicleRepository';
 import { sampleTransfer } from '../../shared/transferRepository.contract';
+import { noopEventPublisher } from '../../doubles/noopEventPublisher';
 
 const SCHEDULED_AT = new Date('2026-06-15T14:00:00.000Z');
 const COMPLETED_AT = new Date('2026-06-16T12:00:00.000Z');
@@ -52,6 +53,7 @@ async function buildUseCase(options: {
     const useCase = new CompleteTransfer({
         transferRepository,
         vehicleRepository,
+        eventPublisher: noopEventPublisher,
         clock: { now: () => COMPLETED_AT },
     });
 

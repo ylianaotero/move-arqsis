@@ -1,4 +1,5 @@
-import type { Clock, IdGenerator } from '@move/shared/application';
+import type { Clock, EventPublisher, IdGenerator } from '@move/shared/application';
+import { TRANSFER_VEHICLE_UPSERTED } from '@move/shared/domain';
 
 import type { Vehicle } from '../domain/Vehicle';
 import { TransfersConflictError, TransfersNotFoundError, TransfersValidationError } from '../domain/errors';
@@ -8,6 +9,7 @@ export interface ManageVehiclesDeps {
     clock: Clock;
     idGenerator: IdGenerator;
     vehicleRepository: VehicleRepository;
+    eventPublisher: EventPublisher;
 }
 
 export interface CreateVehicleInput {
@@ -65,6 +67,7 @@ export class ManageVehicles {
         };
 
         await this.deps.vehicleRepository.save(vehicle);
+        await this.publishVehicleUpserted(vehicle);
         return vehicle;
     }
 
@@ -88,6 +91,7 @@ export class ManageVehicles {
         vehicle.updatedAt = this.deps.clock.now();
 
         await this.deps.vehicleRepository.save(vehicle);
+        await this.publishVehicleUpserted(vehicle);
         return vehicle;
     }
 
@@ -143,6 +147,21 @@ export class ManageVehicles {
     private validateId(id: string, fieldName: string): void {
         if (!id?.trim()) {
             throw new TransfersValidationError([`${fieldName} is required.`]);
+        }
+    }
+
+    private async publishVehicleUpserted(vehicle: Vehicle): Promise<void> {
+        try {
+            await this.deps.eventPublisher.publish({
+                topic: TRANSFER_VEHICLE_UPSERTED,
+                payload: {
+                    vehicleId: vehicle.id,
+                    gpsDeviceId: vehicle.gpsDeviceId,
+                },
+                occurredAt: vehicle.updatedAt,
+            });
+        } catch (error) {
+            console.error('[transfers] failed to publish transfers.vehicle.upserted', error);
         }
     }
 }

@@ -1,4 +1,5 @@
-import type { Clock, IdGenerator } from '@move/shared/application';
+import type { Clock, EventPublisher, IdGenerator } from '@move/shared/application';
+import { TRANSFER_ZONE_DELETED, TRANSFER_ZONE_UPSERTED } from '@move/shared/domain';
 
 import { TransfersNotFoundError, TransfersValidationError } from '../domain/errors';
 import {
@@ -13,6 +14,7 @@ export interface ManageZonesDeps {
     clock: Clock;
     idGenerator: IdGenerator;
     zoneRepository: ZoneRepository;
+    eventPublisher: EventPublisher;
 }
 
 export interface CreateZoneInput {
@@ -59,6 +61,7 @@ export class ManageZones {
         };
 
         await this.deps.zoneRepository.save(zone);
+        await this.publishZoneUpserted(zone);
         return zone;
     }
 
@@ -73,14 +76,26 @@ export class ManageZones {
         zone.updatedAt = this.deps.clock.now();
 
         await this.deps.zoneRepository.save(zone);
+        await this.publishZoneUpserted(zone);
         return zone;
     }
 
     async delete(zoneId: string): Promise<void> {
         this.validateId(zoneId, 'zoneId');
-        const deleted = await this.deps.zoneRepository.delete(zoneId.trim());
+        const trimmedId = zoneId.trim();
+        const deleted = await this.deps.zoneRepository.delete(trimmedId);
         if (!deleted) {
             throw new TransfersNotFoundError('Zone does not exist.');
+        }
+
+        try {
+            await this.deps.eventPublisher.publish({
+                topic: TRANSFER_ZONE_DELETED,
+                payload: { zoneId: trimmedId },
+                occurredAt: this.deps.clock.now(),
+            });
+        } catch (error) {
+            console.error('[transfers] failed to publish transfers.zone.deleted', error);
         }
     }
 
@@ -105,6 +120,23 @@ export class ManageZones {
     private validateId(id: string, fieldName: string): void {
         if (!id?.trim()) {
             throw new TransfersValidationError([`${fieldName} is required.`]);
+        }
+    }
+
+    private async publishZoneUpserted(zone: Zone): Promise<void> {
+        try {
+            await this.deps.eventPublisher.publish({
+                topic: TRANSFER_ZONE_UPSERTED,
+                payload: {
+                    zoneId: zone.id,
+                    name: zone.name,
+                    type: zone.type,
+                    polygon: zone.polygon,
+                },
+                occurredAt: zone.updatedAt,
+            });
+        } catch (error) {
+            console.error('[transfers] failed to publish transfers.zone.upserted', error);
         }
     }
 }
