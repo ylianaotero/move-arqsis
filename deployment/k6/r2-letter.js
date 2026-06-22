@@ -4,9 +4,9 @@
  * - Carga máxima de fondo: 100 reservas/min + 50 conductores en simultáneo
  *
  * Conductores: POST /telemetry/gps cada 10 s (vía gateway por defecto).
- * Sin vehículo/traslado activo por VU → 403 esperado (dispositivo no registrado).
+ * Sin vehículo/traslado activo por VU → 403. Tras `npm run seed:volume` (default --gps-drivers 50) → 201.
  *
- * Uso (con seed previo: npm run seed:volume):
+ * Uso (con seed previo: npm run seed:volume — incluye flota k6-gps-vu-* + proyección telemetry):
  *   k6 run deployment/k6/r2-letter.js
  *   BASE_URL=http://localhost:8080 k6 run deployment/k6/r2-letter.js
  *   GPS_BASE_URL=http://localhost:8080 BASE_URL=http://localhost:3000 k6 run deployment/k6/r2-letter.js

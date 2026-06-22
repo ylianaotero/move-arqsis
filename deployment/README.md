@@ -164,29 +164,36 @@ La cola F19 se consulta con `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION
 
 Ningún servicio debería leer las tablas internas de otro: propiedad de schema por servicio desplegable (`core` vs `transfers`; ver ADR 002 y ADR 005).
 
-## Seed de volumen (pruebas R2)
+## Seed de volumen (pruebas R2 + flota GPS)
 
-Script para cargar reservas sintéticas en Postgres y medir listados F7/F19 con datos representativos (`EXPLAIN ANALYZE`, k6). Los ids usan el prefijo `loadtest` por defecto; no mezcla con datos de smoke manual salvo que cambies el prefijo.
+Script para cargar datos sintéticos: **reservas** (listados F7/F19), **vehículos**, **traslados `in_progress`** y **proyección telemetry** alineada con k6 (`k6-gps-vu-1` … `k6-gps-vu-N`). Los ids usan el prefijo `loadtest` por defecto.
 
-Requisitos: Postgres levantado (Docker dev en `5432` o `DATABASE_URL` apuntando a tu instancia con migraciones aplicadas).
+Requisitos: Postgres levantado (Docker dev en `5432`). Para ingestas GPS reales en k6, también `TELEMETRY_DATABASE_URL` (Docker telemetry en `5433`).
 
 ```bash
-# Prueba rápida (~10k reservas)
+# Prueba rápida (~10k reservas + 50 conductores GPS)
 DATABASE_URL=postgres://move:move@localhost:5432/move \
+TELEMETRY_DATABASE_URL=postgres://move:move@localhost:5433/move_telemetry \
   npm run seed:volume -- --bookings 10000 --customers 500
 
-# Volumen serio para R2 (~50k, default)
-DATABASE_URL=postgres://move:move@localhost:5432/move npm run seed:volume
+# Volumen serio para R2 (~50k, default) + flota GPS (50 VUs k6)
+DATABASE_URL=postgres://move:move@localhost:5432/move \
+TELEMETRY_DATABASE_URL=postgres://move:move@localhost:5433/move_telemetry \
+  npm run seed:volume
+
+# Solo reservas (sin flota GPS)
+npm run seed:volume -- --gps-drivers 0
 
 # Ver parámetros sin escribir
 npm run seed:volume -- --dry-run
 
-# Borrar solo datos de carga
+# Borrar datos de carga (reservas, transfers, vehicles, proyección telemetry)
 DATABASE_URL=postgres://move:move@localhost:5432/move \
+TELEMETRY_DATABASE_URL=postgres://move:move@localhost:5433/move_telemetry \
   npm run seed:volume -- --clean --bookings 1
 ```
 
-Opciones: `--bookings`, `--customers`, `--goods-min`, `--goods-max`, `--f19-percent`, `--batch`, `--prefix`.
+Opciones: `--bookings`, `--customers`, `--gps-drivers` (default 50, alineado con `DRIVER_GPS_VUS` en k6), `--goods-min`, `--goods-max`, `--f19-percent`, `--batch`, `--prefix`.
 
 Ids útiles tras el seed:
 
@@ -228,7 +235,7 @@ Requiere [k6](https://k6.io/docs/get-started/installation/) instalado localmente
 
 Perfil según letra: **100 reservas/min** de fondo + **50 conductores** concurrentes (`POST /telemetry/gps` cada 10 s vía gateway) mientras se miden listados y detalle.
 
-Requiere **telemetry** levantado (Docker Compose o `npm run telemetry:dev` + gateway). Sin dispositivos registrados por VU, las ingestas devuelven `403` — eso es esperado en R2 puro; el escenario acepta `201` y `403`.
+Requiere **telemetry** levantado (Docker Compose o `npm run telemetry:dev` + gateway). Tras `npm run seed:volume` con `TELEMETRY_DATABASE_URL`, los VUs 1–50 reciben **201** en GPS; sin seed, **403** (dispositivo no registrado).
 
 ```bash
 # Requiere seed previo (~50k reservas)
