@@ -2,8 +2,8 @@ import type { ActiveTransferSummary } from '../application/ports/ActiveTransferL
 import type { ZoneSummary } from '../application/ports/ZoneCatalog';
 
 /**
- * In-memory read model fed by RabbitMQ events from transfers.
- * HTTP adapters fall back here first, then to transfers on cache miss.
+ * In-memory CQRS read model for telemetry (devices, active transfers, zones).
+ * Seeded once from transfers HTTP at bootstrap; kept current via RabbitMQ events.
  */
 export class TelemetryReadModel {
     private readonly registeredGpsDeviceIds = new Set<string>();

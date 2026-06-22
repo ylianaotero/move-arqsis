@@ -9,18 +9,16 @@ import type { AlertRepository } from '../application/ports/AlertRepository';
 import type { GpsDeviceRegistry } from '../application/ports/GpsDeviceRegistry';
 import type { GpsPositionRepository } from '../application/ports/GpsPositionRepository';
 import type { ZoneCatalog } from '../application/ports/ZoneCatalog';
-import { HttpActiveTransferLookup } from '../infrastructure/HttpActiveTransferLookup';
-import { HttpGpsDeviceRegistry } from '../infrastructure/HttpGpsDeviceRegistry';
-import { HttpZoneCatalog } from '../infrastructure/HttpZoneCatalog';
 import { InMemoryAlertRepository } from '../infrastructure/InMemoryAlertRepository';
 import { InMemoryGpsPositionRepository } from '../infrastructure/InMemoryGpsPositionRepository';
-import {
-    ProjectingActiveTransferLookup,
-    ProjectingGpsDeviceRegistry,
-    ProjectingZoneCatalog,
-} from '../infrastructure/ProjectingAdapters';
 import { PostgresAlertRepository } from '../infrastructure/PostgresAlertRepository';
 import { PostgresGpsPositionRepository } from '../infrastructure/PostgresGpsPositionRepository';
+import {
+    ReadModelActiveTransferLookup,
+    ReadModelGpsDeviceRegistry,
+    ReadModelZoneCatalog,
+} from '../infrastructure/ReadModelAdapters';
+import { seedTelemetryReadModelFromTransfers } from '../infrastructure/seedTelemetryReadModelFromTransfers';
 import { TelemetryReadModel } from '../infrastructure/TelemetryReadModel';
 import { registerTelemetryProjectionHandlers } from '../infrastructure/TelemetryProjectionUpdater';
 
@@ -48,25 +46,15 @@ export function createTelemetryModule(options: CreateTelemetryModuleOptions = {}
     const idGenerator = new UuidGenerator();
     const readModel = options.readModel ?? new TelemetryReadModel();
 
-    const transfersBaseUrl =
-        options.transfersBaseUrl ?? process.env.TRANSFERS_URL ?? 'http://localhost:3100';
-
     const gpsPositionRepository =
         options.gpsPositionRepository ?? createGpsPositionRepository(options);
     const alertRepository = options.alertRepository ?? createAlertRepository(options);
 
-    const httpGpsDeviceRegistry = new HttpGpsDeviceRegistry(transfersBaseUrl);
-    const httpZoneCatalog = new HttpZoneCatalog(transfersBaseUrl);
-    const httpActiveTransferLookup = new HttpActiveTransferLookup(transfersBaseUrl);
-
     const gpsDeviceRegistry =
-        options.gpsDeviceRegistry ??
-        new ProjectingGpsDeviceRegistry(readModel, httpGpsDeviceRegistry);
-    const zoneCatalog =
-        options.zoneCatalog ?? new ProjectingZoneCatalog(readModel, httpZoneCatalog);
+        options.gpsDeviceRegistry ?? new ReadModelGpsDeviceRegistry(readModel);
+    const zoneCatalog = options.zoneCatalog ?? new ReadModelZoneCatalog(readModel);
     const activeTransferLookup =
-        options.activeTransferLookup ??
-        new ProjectingActiveTransferLookup(readModel, httpActiveTransferLookup);
+        options.activeTransferLookup ?? new ReadModelActiveTransferLookup(readModel);
 
     const gpsSituationDetector = new DetectGpsSituations({
         clock,
@@ -95,12 +83,19 @@ export function createTelemetryModule(options: CreateTelemetryModuleOptions = {}
 
 export interface CreateTelemetryRuntimeOptions extends CreateTelemetryModuleOptions {
     eventSubscriber?: EventSubscriber;
+    /** Skip HTTP catch-up from transfers (tests / local without transfers). */
+    skipBootstrapSync?: boolean;
 }
 
 export async function bootstrapTelemetryRuntime(
     options: CreateTelemetryRuntimeOptions = {}
 ): Promise<{ module: TelemetryModule; eventSubscriber?: EventSubscriber }> {
     const readModel = options.readModel ?? new TelemetryReadModel();
+    const transfersBaseUrl =
+        options.transfersBaseUrl ?? process.env.TRANSFERS_URL ?? 'http://localhost:3100';
+    const skipBootstrapSync =
+        options.skipBootstrapSync ?? process.env.TELEMETRY_SKIP_BOOTSTRAP_SYNC === '1';
+
     const rabbitMqUrl = resolveRabbitMqUrl();
     const eventSubscriber =
         options.eventSubscriber ??
@@ -110,6 +105,17 @@ export async function bootstrapTelemetryRuntime(
         registerTelemetryProjectionHandlers(eventSubscriber, readModel);
         if (eventSubscriber instanceof RabbitMqEventSubscriber) {
             await eventSubscriber.start();
+        }
+    }
+
+    if (!skipBootstrapSync) {
+        try {
+            await seedTelemetryReadModelFromTransfers(readModel, transfersBaseUrl);
+        } catch (error) {
+            console.warn(
+                'Telemetry bootstrap sync from transfers failed — read model may be incomplete until RabbitMQ events arrive.',
+                error
+            );
         }
     }
 

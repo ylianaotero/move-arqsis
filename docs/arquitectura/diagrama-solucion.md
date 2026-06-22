@@ -66,7 +66,7 @@ flowchart TB
 | **core** | Servicio desplegable que agrupa los módulos `bookings` y `catalog` (ADR 002) |
 | **BD1** | Una instancia PostgreSQL; esquemas separados `core` y `transfers`. Tablas en `transfers`: traslados, vehículos (F10), zonas (F9) |
 | **postgres-telemetry** | Instancia PostgreSQL dedicada; schema `telemetry` con `gps_positions` y `alerts` (F14–F16, planificado) |
-| **RabbitMQ** | Eventos cross-container: `bookings.created` (core→transfers); `transfers.started`, `transfers.completed`, `transfers.zone.*`, `transfers.vehicle.upserted` (transfers→telemetry). Ver [plan-evolucion-telemetry.md](plan-evolucion-telemetry.md) |
+| **RabbitMQ** | Eventos cross-container: `bookings.created` (core→transfers); `transfers.started`, `transfers.completed`, `transfers.zone.*`, `transfers.vehicle.upserted` (transfers→telemetry). Bootstrap: catch-up HTTP único al arrancar telemetry; luego solo eventos. |
 
 ### Diferencias respecto al diagrama viejo
 

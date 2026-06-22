@@ -27,3 +27,4 @@ export type {
 export { createTelemetryApp, createTelemetryServer } from './http/createTelemetryServer';
 export { TelemetryReadModel } from './infrastructure/TelemetryReadModel';
 export { registerTelemetryProjectionHandlers } from './infrastructure/TelemetryProjectionUpdater';
+export { seedTelemetryReadModelFromTransfers } from './infrastructure/seedTelemetryReadModelFromTransfers';
