@@ -2,6 +2,7 @@
 #   - api       -> HTTP gateway
 #   - core      -> bookings + catalog
 #   - transfers -> transfers service
+#   - telemetry -> GPS ingest + alerts (postgres-telemetry)
 #   - postgres  -> BD1 (PostgreSQL)
 #   - migrate   -> aplica migraciones SQL y termina (one-shot)
 #
@@ -43,11 +44,13 @@ services:
       - PORT=8080
       - CORE_URL=http://core:3000
       - TRANSFERS_URL=http://transfers:3100
+      - TELEMETRY_URL=http://telemetry:3200
     ports:
       - "8080:8080"
     depends_on:
       - core
       - transfers
+      - telemetry
 
   core:
     build:
@@ -112,13 +115,53 @@ services:
       timeout: 3s
       retries: 10
 
-  # --- Fase 2: telemetría ---
-  # mongodb:
-  #   image: mongo:7
-  #   ports:
-  #     - "27017:27017"
-  #   volumes:
-  #     - mongo-data:/data/db
+  postgres-telemetry:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: move
+      POSTGRES_PASSWORD: move
+      POSTGRES_DB: move_telemetry
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-telemetry-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U move -d move_telemetry"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  migrate-telemetry:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.migrate-telemetry
+    environment:
+      TELEMETRY_DATABASE_URL: postgres://move:move@postgres-telemetry:5432/move_telemetry
+    depends_on:
+      postgres-telemetry:
+        condition: service_healthy
+    restart: "no"
+
+  telemetry:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.telemetry
+    environment:
+      - PORT=3200
+      - TELEMETRY_DATABASE_URL=postgres://move:move@postgres-telemetry:5432/move_telemetry
+      - TRANSFERS_URL=http://transfers:3100
+      - CORE_URL=http://core:3000
+      - PG_POOL_MAX=5
+    ports:
+      - "3200:3200"
+    depends_on:
+      migrate-telemetry:
+        condition: service_completed_successfully
+      transfers:
+        condition: service_started
+      core:
+        condition: service_started
 
 volumes:
   postgres-data:
+  postgres-telemetry-data:

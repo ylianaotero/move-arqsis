@@ -7,5 +7,5 @@
     "module": "commonjs",
     "moduleResolution": "node"
   },
-  "include": ["migrate.ts"]
+  "include": ["migrate.ts", "migrate-telemetry.ts"]
 }
