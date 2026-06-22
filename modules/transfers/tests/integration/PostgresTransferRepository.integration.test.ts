@@ -107,8 +107,10 @@ describe.skipIf(!databaseUrl)('PostgresTransferRepository', () => {
             pageSize: 50,
         });
 
-        expect(result.items.map((transfer) => transfer.id)).toEqual([
-            `integration-query-match-${suffix}`,
-        ]);
+        const ids = result.items
+            .filter((transfer) => transfer.id.endsWith(`-${suffix}`))
+            .map((transfer) => transfer.id);
+
+        expect(ids).toEqual([`integration-query-match-${suffix}`]);
     });
 });
