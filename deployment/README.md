@@ -7,14 +7,18 @@ Topología de despliegue de la arquitectura *service based* (ver [ADR 002](../do
 | `api`       | Gateway HTTP (punto de entrada externo) | 8080   | `deployment/Dockerfile.api`     |
 | `core`      | `CoreModule` (`bookings` + `catalog`) | 3000   | `deployment/Dockerfile.core`    |
 | `transfers` | `transfers`           | 3100   | `deployment/Dockerfile.transfers` |
+| `telemetry` | GPS + alertas (F14–F16) | 3200 | `deployment/Dockerfile.telemetry` |
+| `postgres-telemetry` | PostgreSQL dedicado telemetry | 5433 | imagen oficial `postgres:16-alpine` |
 | `postgres`  | PostgreSQL compartida (`core` + `transfers`) | 5432   | imagen oficial `postgres:16-alpine` |
 | `rabbitmq`  | Broker de eventos entre servicios | 5672 / 15672 (UI) | imagen oficial `rabbitmq:3-management-alpine` |
 | `redis`     | Caché de catálogo y preregistros (R2/R1) | 6379 | imagen oficial `redis:7-alpine` |
-| `migrate`   | Migraciones SQL (one-shot) | —      | `deployment/Dockerfile.migrate` |
+| `migrate`   | Migraciones SQL `move` (one-shot) | —      | `deployment/Dockerfile.migrate` |
+| `migrate-telemetry` | Migraciones SQL `move_telemetry` (one-shot) | — | `deployment/Dockerfile.migrate-telemetry` |
+| `gps-simulator` | Simulador GPS (siempre con el stack) | — | `deployment/Dockerfile.gps-simulator` |
 
 Cada servicio de aplicación corre en **su propio contenedor/proceso** (R7/R8). La persistencia relacional usa **PostgreSQL** ([ADR 005](../docs/adrs/005-almacenamiento-y-motores.md)): `core` y `transfers` reciben `DATABASE_URL` y comparten la instancia `postgres` con **schemas separados por servicio desplegable** (`core` para `bookings`+`catalog`, `transfers` — las tablas se crean en el Paso 2 de migraciones).
 
-Al levantar con Docker, el servicio `migrate` corre **una vez**, aplica los `.sql` pendientes en `deployment/migrations/` y termina; `core` y `transfers` arrancan solo después (`depends_on: service_completed_successfully`).
+Al levantar con Docker, **`migrate`** y **`migrate-telemetry`** son contenedores **efímeros** (una BD cada uno): corren una vez, aplican `.sql` pendientes, terminan con **exit 0** y **no se reinician** (`restart: "no"`). `core` y `transfers` esperan a `migrate`; `telemetry` espera a `migrate-telemetry` (`depends_on: service_completed_successfully`).
 
 Migraciones SQL (orden lexicográfico):
 
@@ -113,7 +117,19 @@ curl "http://localhost:8080/transfers"
 docker compose -f deployment/docker-compose.yml up --build -d
 ```
 
-Postgres queda en `localhost:5432` (`move` / `move` / base `move`). RabbitMQ en `localhost:5672` (UI de gestión en `http://localhost:15672`, usuario/contraseña `move`/`move`).
+Postgres queda en `localhost:5432` (`move` / `move` / base `move`). Telemetry en `localhost:5433` (`move_telemetry`). RabbitMQ en `localhost:5672` (UI de gestión en `http://localhost:15672`, usuario/contraseña `move`/`move`).
+
+### Simulador GPS
+
+Sube con el stack (`gps-simulator`). Descubre traslados `in_progress` y publica posiciones cada 10 s vía `http://api:8080`. Sin traslados activos, los logs muestran `idle`.
+
+```bash
+docker compose -f deployment/docker-compose.yml up --build -d
+```
+
+Alternativa en el host: `npm run demo:gps` (misma lógica, `BASE_URL=http://localhost:8080`).
+
+**Flujo manual (Postman):** carpeta **Telemetry** en `docs/postman/MOVE API.postman_collection.json`. Guion: zona (F9) → vehículo con `gpsDeviceId` → reserva → F12 assign → F13 start → ver GPS/alertas (o esperar el simulador del compose).
 
 Para correr migraciones en local (con Postgres levantado):
 
@@ -146,7 +162,7 @@ En la UI de Rabbit (`15672`) podés inspeccionar el exchange `move.domain.events
 
 ## Comunicación entre servicios
 
-**HTTP síncrono:** el gateway `api` reenvía requests del cliente a `core` o `transfers`.
+**HTTP síncrono:** el gateway `api` reenvía requests del cliente a `core`, `transfers` o `telemetry` (`/telemetry/gps`, `/telemetry/alerts`).
 
 **Eventos asíncronos (cross-container):** solo `bookings.created` cruza RabbitMQ cuando `RABBITMQ_URL` está definida:
 

@@ -72,9 +72,23 @@ function parseActiveTransferListQuery(query: Request['query']): ListActiveTransf
         vehicleId: parseOptionalQueryString(query.vehicleId),
         driverId: parseOptionalQueryString(query.driverId),
         categoryId: parseOptionalQueryString(query.categoryId),
+        hasActiveAlerts: parseOptionalQueryBoolean(query.hasActiveAlerts),
         page: parseOptionalQueryPage(query.page),
         pageSize: parseOptionalQueryPageSize(query.pageSize),
     };
+}
+
+function parseOptionalQueryBoolean(value: unknown): boolean | undefined {
+    if (value === undefined) {
+        return undefined;
+    }
+    if (value === 'true') {
+        return true;
+    }
+    if (value === 'false') {
+        return false;
+    }
+    throw new TransfersValidationError(['hasActiveAlerts must be "true" or "false".']);
 }
 
 function parseOptionalQueryString(value: unknown): string | undefined {
@@ -150,6 +164,8 @@ function serializeActiveTransferListItem(item: ActiveTransferListItem): object {
         status: item.status,
         vehicle: item.vehicle,
         driver: item.driver,
+        hasActiveAlerts: item.hasActiveAlerts,
+        activeAlerts: item.activeAlerts,
     };
 }
 

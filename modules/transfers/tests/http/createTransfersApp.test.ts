@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTransfersApp } from '../../src/http/createTransfersServer';
 import { createTransfersModule, type TransfersModule } from '../../src/bootstrap/transfersModule';
 import { ZoneType } from '../../src/domain/Zone';
+import { StubActiveAlertsLookup } from '../doubles/stubActiveAlertsLookup';
 import { VALID_BOUNDARY_VERTICES, VALID_POLYGON, validZoneBody } from '../shared/zoneFixtures';
 
 let server: Server;
@@ -691,6 +692,19 @@ describe('createTransfersApp complete transfer (F17)', () => {
 });
 
 describe('createTransfersApp active transfers (F18)', () => {
+    async function restartServer(module: TransfersModule): Promise<void> {
+        await new Promise<void>((resolve, reject) => {
+            server.close((error) => (error ? reject(error) : resolve()));
+        });
+        transfersModule = module;
+        server = createServer(createTransfersApp(transfersModule));
+        await new Promise<void>((resolve) => {
+            server.listen(0, '127.0.0.1', resolve);
+        });
+        const address = server.address() as AddressInfo;
+        baseUrl = `http://127.0.0.1:${address.port}`;
+    }
+
     async function seedAssignAndStart(
         bookingId: string,
         overrides: {
@@ -772,9 +786,49 @@ describe('createTransfersApp active transfers (F18)', () => {
                         type: 'van',
                     },
                     driver: { id: driverId },
+                    hasActiveAlerts: false,
+                    activeAlerts: [],
                 }),
             ])
         );
+    });
+
+    it('filters active transfers by hasActiveAlerts', async () => {
+        const alertsLookup = new StubActiveAlertsLookup();
+        await restartServer(createTransfersModule({ activeAlertsLookup: alertsLookup }));
+
+        const { transfer } = await seedAssignAndStart('booking-f18-alerts');
+        await seedAssignAndStart('booking-f18-no-alerts', { driverId: 'driver-clean' });
+
+        alertsLookup.setAlerts([
+            {
+                id: 'alert-f18',
+                transferId: transfer.id,
+                type: 'red_zone_entry',
+                description: 'Red zone',
+                triggeredAt: new Date('2026-06-01T12:10:00Z'),
+            },
+        ]);
+
+        const withAlerts = await (
+            await fetch(`${baseUrl}/transfers?active=true&hasActiveAlerts=true`)
+        ).json();
+        expect(withAlerts.totalItems).toBe(1);
+        expect(withAlerts.items[0].id).toBe(transfer.id);
+        expect(withAlerts.items[0].hasActiveAlerts).toBe(true);
+        expect(withAlerts.items[0].activeAlerts).toHaveLength(1);
+
+        const withoutAlerts = await (
+            await fetch(`${baseUrl}/transfers?active=true&hasActiveAlerts=false`)
+        ).json();
+        expect(withoutAlerts.items.every((item: { hasActiveAlerts: boolean }) => !item.hasActiveAlerts)).toBe(
+            true
+        );
+    });
+
+    it('rejects invalid hasActiveAlerts query', async () => {
+        const response = await fetch(`${baseUrl}/transfers?active=true&hasActiveAlerts=maybe`);
+        expect(response.status).toBe(400);
     });
 
     it('filters active transfers by vehicleId, driverId and categoryId', async () => {

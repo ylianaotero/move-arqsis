@@ -4,7 +4,7 @@
 #   - transfers -> transfers service
 #   - telemetry -> GPS ingest + alerts (postgres-telemetry)
 #   - postgres  -> BD1 (PostgreSQL)
-#   - migrate   -> aplica migraciones SQL y termina (one-shot)
+#   - migrate / migrate-telemetry -> migraciones one-shot (una por BD); exit 0, restart: "no"
 #
 #   docker compose -f deployment/docker-compose.yml up --build
 
@@ -83,6 +83,7 @@ services:
       - DATABASE_URL=postgres://move:move@postgres:5432/move
       - PG_POOL_MAX=5
       - RABBITMQ_URL=amqp://move:move@rabbitmq:5672
+      - TELEMETRY_URL=http://telemetry:3200
     ports:
       - "3100:3100"
     depends_on:
@@ -163,6 +164,18 @@ services:
         condition: service_started
       rabbitmq:
         condition: service_healthy
+
+  gps-simulator:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.gps-simulator
+    environment:
+      - BASE_URL=http://api:8080
+      - MOVEMENT_MODE=drift
+      - LOG_LEVEL=info
+    depends_on:
+      - api
+    restart: unless-stopped
 
 volumes:
   postgres-data:

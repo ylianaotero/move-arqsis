@@ -3391,7 +3391,9 @@
                       "    pm.expect(item).to.have.property('destination');",
                       "    pm.expect(item).to.have.property('status');",
                       "    pm.expect(item).to.have.property('vehicle');",
-                      "    pm.expect(item).to.have.property('driver');",
+                      "  pm.expect(item).to.have.property('driver');",
+                      "    pm.expect(item).to.have.property('hasActiveAlerts');",
+                      "    pm.expect(item).to.have.property('activeAlerts');",
                       "  });",
                       "}"
                     ]
@@ -3410,10 +3412,48 @@
                     { "key": "pageSize", "value": "50" },
                     { "key": "vehicleId", "value": "{{vehicleId}}", "disabled": true },
                     { "key": "driverId", "value": "driver-laura", "disabled": true },
-                    { "key": "categoryId", "value": "56", "disabled": true }
+                    { "key": "categoryId", "value": "56", "disabled": true },
+                    { "key": "hasActiveAlerts", "value": "true", "disabled": true }
                   ]
                 },
-                "description": "F18: traslados activos (assigned + in_progress) para monitoreo operador. Filtros opcionales: vehicleId, driverId, categoryId. Alertas activas pendientes de telemetry (F14–F16)."
+                "description": "F18: traslados activos (assigned + in_progress) para monitoreo operador. Filtros opcionales: vehicleId, driverId, categoryId, hasActiveAlerts. Cada ítem incluye hasActiveAlerts y activeAlerts (telemetry F14–F16)."
+              },
+              "response": []
+            },
+            {
+              "name": "GET /transfers?active=true&hasActiveAlerts=true (F18 v2)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('only transfers with alerts', () => {",
+                      "  pm.expect(body.items).to.be.an('array');",
+                      "  body.items.forEach((item) => {",
+                      "    pm.expect(item.hasActiveAlerts).to.eql(true);",
+                      "    pm.expect(item.activeAlerts.length).to.be.above(0);",
+                      "  });",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers?active=true&hasActiveAlerts=true",
+                  "host": ["{{transfersBaseUrl}}"],
+                  "path": ["transfers"],
+                  "query": [
+                    { "key": "active", "value": "true" },
+                    { "key": "hasActiveAlerts", "value": "true" }
+                  ]
+                },
+                "description": "F18 v2: solo traslados activos con alertas activas en telemetry. Requiere traslados in_progress con alertas (POST /telemetry/gps o gps-simulator)."
               },
               "response": []
             }
@@ -3569,7 +3609,7 @@
                     { "key": "status", "value": "active" }
                   ]
                 },
-                "description": "F16: alertas activas de un traslado. Usado por operador y (futuro) F18 v2 `hasActiveAlerts`. Requiere `transferId` de un traslado `in_progress` con alertas generadas."
+                "description": "F16: alertas activas de un traslado. Usado por operador y F18 (`hasActiveAlerts`). Requiere `transferId` de un traslado `in_progress` con alertas generadas."
               },
               "response": []
             }

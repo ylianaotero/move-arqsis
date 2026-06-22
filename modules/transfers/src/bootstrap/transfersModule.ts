@@ -18,9 +18,11 @@ import { StartTransfer } from '../application/StartTransfer';
 import type { TransferRepository } from '../application/ports/TransferRepository';
 import type { VehicleRepository } from '../application/ports/VehicleRepository';
 import type { ZoneRepository } from '../application/ports/ZoneRepository';
+import type { ActiveAlertsLookup } from '../application/ports/ActiveAlertsLookup';
 import { InMemoryTransferRepository } from '../infrastructure/InMemoryTransferRepository';
 import { InMemoryVehicleRepository } from '../infrastructure/InMemoryVehicleRepository';
 import { InMemoryZoneRepository } from '../infrastructure/InMemoryZoneRepository';
+import { HttpActiveAlertsLookup } from '../infrastructure/HttpActiveAlertsLookup';
 import { PostgresTransferRepository } from '../infrastructure/PostgresTransferRepository';
 import { PostgresVehicleRepository } from '../infrastructure/PostgresVehicleRepository';
 import { PostgresZoneRepository } from '../infrastructure/PostgresZoneRepository';
@@ -46,6 +48,8 @@ export interface CreateTransfersModuleOptions {
     transferRepository?: TransferRepository;
     vehicleRepository?: VehicleRepository;
     zoneRepository?: ZoneRepository;
+    /** F18 v2: telemetry active alerts. Defaults to HTTP when `TELEMETRY_URL` is set. */
+    activeAlertsLookup?: ActiveAlertsLookup;
 }
 
 /**
@@ -70,7 +74,11 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
         idGenerator,
         clock,
     });
-    const queryTransfers = new QueryTransfers({ repository, vehicleRepository });
+    const queryTransfers = new QueryTransfers({
+        repository,
+        vehicleRepository,
+        activeAlertsLookup: createActiveAlertsLookup(options),
+    });
     const manageVehicles = new ManageVehicles({
         clock,
         idGenerator,
@@ -157,4 +165,17 @@ function createZoneRepository(options: CreateTransfersModuleOptions): ZoneReposi
     }
 
     return new InMemoryZoneRepository();
+}
+
+function createActiveAlertsLookup(options: CreateTransfersModuleOptions): ActiveAlertsLookup | undefined {
+    if (options.activeAlertsLookup) {
+        return options.activeAlertsLookup;
+    }
+
+    const telemetryUrl = process.env.TELEMETRY_URL?.trim();
+    if (!telemetryUrl) {
+        return undefined;
+    }
+
+    return new HttpActiveAlertsLookup(telemetryUrl);
 }

@@ -10,7 +10,7 @@ Decisiones de fondo en `[docs/adrs/](../adrs)`.
 ## 0. Diagrama de componentes (despliegue)
 
 Vista al estilo del diagrama de componentes de la cátedra: **actor → API → módulos → datos**.
-Refleja lo **implementado hoy** (Docker Compose) y lo **planificado** (auth, payments, telemetry).
+Refleja lo **implementado hoy** (Docker Compose) y lo **planificado** (auth, payments).
 
 ```mermaid
 flowchart TB
@@ -40,7 +40,7 @@ flowchart TB
     apiGw -->|"HTTP /bookings · /catalog"| coreBox
     apiGw -->|"HTTP /transfers"| modTransfers
     apiGw -.->|"HTTP · fase 2"| modPayments
-    apiGw -.->|"HTTP /telemetry"| modTelemetry
+    apiGw -->|"HTTP /telemetry"| modTelemetry
 
     modBookings -->|"schema core"| bd1[("PostgreSQL · BD1")]
     modCatalog -.->|"schema core"| bd1
@@ -49,11 +49,11 @@ flowchart TB
     modBookings -.->|"bookings.created"| rabbit[("RabbitMQ")]
     rabbit -.-> modTransfers
     modTransfers -.->|"transfers.started · completed · zone/vehicle"| rabbit
-    rabbit -.-> modTelemetry
+    rabbit --> modTelemetry
 
     modPayments -.-> bd2[("BD2 · fase 2")]
-    modTelemetry -.-> pgTelemetry[("PostgreSQL telemetry")]
-    modTelemetry -.->|"RabbitMQ read model"| rabbit
+    modTelemetry --> pgTelemetry[("PostgreSQL telemetry")]
+    modTelemetry -->|"RabbitMQ read model"| rabbit
     modTransfers -.->|"HTTP alertas activas F18"| modTelemetry
 ```
 
@@ -78,7 +78,7 @@ flowchart TB
 | `bookings` y `catalog` como cajas independientes desplegables | Agrupados en **core** (misma JVM/proceso); la API sigue exponiendo `/bookings` y `/catalog` |
 | Sin broker | **RabbitMQ** entre `core` y `transfers` para `bookings.created` |
 | BD1 genérica | **PostgreSQL** con schemas `core` / `transfers` |
-| `payments` / `telemetry` en el mismo plano | Siguen en el diagrama; marcados como **fase 2** (aún no desplegados). Telemetry usa **PostgreSQL dedicado**, no MongoDB (ADR 005) |
+| `payments` en fase 2 | **telemetry** desplegado (gateway + servicio + postgres-telemetry). **payments** y auth siguen planificados |
 | Capa de auth + BD Usuarios | Previstos en **API**; no implementados aún (línea punteada) |
 
 ---
@@ -87,7 +87,7 @@ flowchart TB
 
 El repo es un monorepo. Cada servicio desplegable corre en **su propio contenedor/proceso** y sirve
 su propio HTTP: `core` (compone los módulos de negocio `bookings` y `catalog`, carpetas dentro de
-`modules/core/`), `transfers`, y a futuro `payments`/`telemetry`. `api` es el **único punto de
+`modules/core/`), `transfers`, `telemetry`, y a futuro `payments`. `api` es el **único punto de
 entrada externo**: un gateway que vive en otro contenedor y **consume a los demás servicios por red**
 (HTTP), reenviando cada prefijo al servicio dueño. Por eso `api` **no depende en tiempo de
 compilación** de `core`/`transfers`; los llama por URL (`CORE_URL`, `TRANSFERS_URL`). `core` por su
@@ -412,7 +412,7 @@ duplicada (ver [ADR 002](../adrs/002-service-based-architecture.md)).
 | GET      | `/bookings/:bookingId`                        | Detalle completo de una reserva (incluye `goods`; `cost` y `flight` como `null` hasta F5; `assignedResources` se proyecta desde `transfers.assigned` cuando hay asignación)                                                               | F7          |
 | POST     | `/bookings/:bookingId/classify`               | Operador asigna categorías MOVE a bienes no reconocidos                                                                                                                                                                                  | F19         |
 | POST     | `/bookings/:bookingId/reject`                 | Operador rechaza la reserva; publica `bookings.rejected`                                                                                                                                                                                 | F19         |
-| GET      | `/transfers`                                  | Lista traslados                                                                                                                                                                                                                          | —           |
+| GET      | `/transfers`                                  | Lista traslados. Con `?active=true` → traslados activos paginados (`assigned` + `in_progress`) con vehículo/conductor, `hasActiveAlerts` y `activeAlerts` desde telemetry (F18) | F18         |
 | GET      | `/transfers/:transferId`                      | Detalle de un traslado                                                                                                                                                                                                                   | F12 / F18   |
 | PATCH    | `/transfers/:transferId`                      | Asignar vehículo y conductor (`{ vehicleId, driverId }`) al traslado que cumple la reserva                                                                                                                                                | F12         |
 | PATCH    | `/transfers/:transferId`                      | Iniciar traslado (`{ status: "in_progress", driverId, vehicleId }`); valida que conductor y vehículo coincidan con la asignación                                                                                                        | F13         |
@@ -421,14 +421,12 @@ duplicada (ver [ADR 002](../adrs/002-service-based-architecture.md)).
 | GET/PUT/DELETE | `/transfers/vehicles/:vehicleId`          | Detalle, actualización y baja de vehículo                                                                                                                                                                                                | F10         |
 | GET/POST | `/transfers/zones`                            | CRUD zonas geográficas. **GET** devuelve representación dual: `boundaryVertices` (`{ longitude, latitude }[]`) y `polygon` (GeoJSON). **POST/PUT** reciben solo `boundaryVertices`. | F9          |
 | GET/PUT/DELETE | `/transfers/zones/:zoneId`                | Detalle, actualización y baja de zona                                                                                                                                                                                                    | F9          |
-
-### Endpoints planificados (fase 2 — GPS)
-
-| Método   | Ruta                                          | Descripción                                                                                                                                                                                                                              | Requisito   |
-| -------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| GET      | `/transfers`                                  | Listado con filtros: `status`, `vehicleId`, `driverId`, `categoryId`, `hasActiveAlerts`; lookup telemetry: `?status=in_progress&deviceId=`                                                                                              | F18         |
 | POST     | `/telemetry/gps`                              | Ingesta posición GPS (`deviceId`, `latitude`, `longitude`, `recordedAt`); enriquecida server-side con `transferId`                                                                                                                    | F14         |
-| GET      | `/telemetry/alerts`                           | Consulta alertas activas (para F18 y operador)                                                                                                                                                                                           | F16 / F18   |
+| GET      | `/telemetry/alerts`                           | Consulta alertas (`transferId`, `status` opcionales)                                                                                                                                                                                   | F16         |
+
+### Endpoints planificados (fase 2)
+
+Auth en gateway y módulo `payments` (F6) — ver diagrama de componentes §0.
 
 ### Rendimiento R2 (listados)
 
@@ -437,9 +435,9 @@ Medición con seed `npm run seed:volume` (~50k reservas; cliente `loadtest-custo
 
 | Escenario                      | SQL (EXPLAIN)                               | k6 p95 (carga letra)                           | Objetivo |
 | ------------------------------ | ------------------------------------------- | ---------------------------------------------- | -------- |
-| Listado cliente (`customerId`) | ~0.5 ms, `idx_bookings_customer_created_at` | **~9 ms** (core) / **~17 ms** (gateway stress) | < 500 ms |
-| Cola clasificación operador    | ~1 ms, `idx_bookings_status_created_at`     | **~7 ms** (core) / **~17 ms** (gateway stress) | < 500 ms |
-| Detalle por id                 | PK + goods                                  | **~7 ms** (core) / **~14 ms** (gateway stress) | < 300 ms |
+| Listado cliente (`customerId`) | ~0.5 ms, `idx_bookings_customer_created_at` | **~15 ms** (gateway, perfil letra + GPS) | < 500 ms |
+| Cola clasificación operador    | ~1 ms, `idx_bookings_status_created_at`     | **~13 ms** (gateway, perfil letra + GPS) | < 500 ms |
+| Detalle por id                 | PK + goods                                  | **~11 ms** (gateway, perfil letra + GPS) | < 300 ms |
 
 
 Perfil k6 (`npm run bench:r2:k6`): **100 reservas/min** de fondo + **50 VUs** conductores (`POST /telemetry/gps` cada 10 s) + lectores concurrentes. Stress: `npm run bench:r2:k6:stress` (5 min, más VUs).

@@ -8,6 +8,7 @@ import { TransferStatus } from '../../../src/domain/Transfer';
 import type { Vehicle } from '../../../src/domain/Vehicle';
 import { InMemoryTransferRepository } from '../../../src/infrastructure/InMemoryTransferRepository';
 import { InMemoryVehicleRepository } from '../../../src/infrastructure/InMemoryVehicleRepository';
+import { StubActiveAlertsLookup } from '../../doubles/stubActiveAlertsLookup';
 import { sampleTransfer } from '../../shared/transferRepository.contract';
 
 function vehicle(overrides: Partial<Vehicle> = {}): Vehicle {
@@ -66,6 +67,8 @@ describe('QueryTransfers.listActive', () => {
             status: TransferStatus.InProgress,
             vehicle: { id: 'van-1', licensePlate: 'VAN-12', type: 'van' },
             driver: { id: 'driver-laura' },
+            hasActiveAlerts: false,
+            activeAlerts: [],
         });
     });
 
@@ -112,6 +115,96 @@ describe('QueryTransfers.listActive', () => {
         await expect(useCase.listActive({ page: 0 })).rejects.toBeInstanceOf(
             TransfersValidationError
         );
+    });
+
+    it('enriches active transfers with telemetry alerts', async () => {
+        await transferRepository.save(
+            sampleTransfer({
+                id: 'with-alert',
+                bookingId: 'b-alert',
+                status: TransferStatus.InProgress,
+                driverId: 'driver-1',
+            })
+        );
+        await transferRepository.save(
+            sampleTransfer({
+                id: 'clean',
+                bookingId: 'b-clean',
+                status: TransferStatus.Assigned,
+                driverId: 'driver-2',
+            })
+        );
+
+        useCase = new QueryTransfers({
+            repository: transferRepository,
+            vehicleRepository,
+            activeAlertsLookup: new StubActiveAlertsLookup([
+                {
+                    id: 'alert-1',
+                    transferId: 'with-alert',
+                    type: 'red_zone_entry',
+                    description: 'Entered red zone',
+                    triggeredAt: new Date('2026-06-01T12:10:00Z'),
+                },
+            ]),
+        });
+
+        const result = await useCase.listActive({});
+
+        expect(result.items.find((item) => item.id === 'with-alert')).toMatchObject({
+            hasActiveAlerts: true,
+            activeAlerts: [
+                {
+                    id: 'alert-1',
+                    type: 'red_zone_entry',
+                    description: 'Entered red zone',
+                    triggeredAt: '2026-06-01T12:10:00.000Z',
+                },
+            ],
+        });
+        expect(result.items.find((item) => item.id === 'clean')).toMatchObject({
+            hasActiveAlerts: false,
+            activeAlerts: [],
+        });
+    });
+
+    it('filters by hasActiveAlerts', async () => {
+        await transferRepository.save(
+            sampleTransfer({
+                id: 'with-alert',
+                bookingId: 'b-alert',
+                status: TransferStatus.InProgress,
+            })
+        );
+        await transferRepository.save(
+            sampleTransfer({
+                id: 'clean',
+                bookingId: 'b-clean',
+                status: TransferStatus.Assigned,
+            })
+        );
+
+        useCase = new QueryTransfers({
+            repository: transferRepository,
+            vehicleRepository,
+            activeAlertsLookup: new StubActiveAlertsLookup([
+                {
+                    id: 'alert-1',
+                    transferId: 'with-alert',
+                    type: 'prolonged_stop',
+                    description: 'Stopped too long',
+                    triggeredAt: new Date('2026-06-01T12:10:00Z'),
+                },
+            ]),
+        });
+
+        const withAlerts = await useCase.listActive({ hasActiveAlerts: true });
+        expect(withAlerts.totalItems).toBe(1);
+        expect(withAlerts.items.map((item) => item.id)).toEqual(['with-alert']);
+
+        const withoutAlerts = await useCase.listActive({ hasActiveAlerts: false });
+        expect(withoutAlerts.totalItems).toBe(1);
+        expect(withoutAlerts.items.map((item) => item.id)).toEqual(['clean']);
     });
 });
 
