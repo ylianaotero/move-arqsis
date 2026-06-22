@@ -226,16 +226,18 @@ LIMIT 50;
 
 Requiere [k6](https://k6.io/docs/get-started/installation/) instalado localmente.
 
-Perfil según letra: **100 reservas/min** de fondo + **50 conductores** concurrentes (stub vía `GET /transfers` hasta telemetría) mientras se miden listados y detalle.
+Perfil según letra: **100 reservas/min** de fondo + **50 conductores** concurrentes (`POST /telemetry/gps` cada 10 s vía gateway) mientras se miden listados y detalle.
+
+Requiere **telemetry** levantado (Docker Compose o `npm run telemetry:dev` + gateway). Sin dispositivos registrados por VU, las ingestas devuelven `403` — eso es esperado en R2 puro; el escenario acepta `201` y `403`.
 
 ```bash
 # Requiere seed previo (~50k reservas)
 npm run seed:volume
 
-# Core directo (2 min, carga máxima letra)
+# Core directo para lecturas; GPS vía gateway :8080 (default GPS_BASE_URL)
 npm run bench:r2:k6
 
-# Vía gateway (más realista)
+# Todo vía gateway (recomendado con Docker)
 npm run bench:r2:k6:gateway
 
 # Stress (5 min, más VUs lectores)
@@ -247,6 +249,6 @@ k6 run deployment/k6/r2-read.js
 k6 run deployment/k6/r2-mixed.js
 ```
 
-Variables: `BASE_URL`, `TRANSFERS_URL`, `CUSTOMER_ID`, `BOOKING_ID`, `DURATION`, `BOOKINGS_PER_MINUTE` (default 100), `DRIVER_GPS_VUS` (default 50), `CUSTOMER_LIST_VUS`, `OPERATOR_QUEUE_VUS`, `BOOKING_DETAIL_VUS`.
+Variables: `BASE_URL`, `GPS_BASE_URL` (default `http://localhost:8080` si `BASE_URL` no es gateway), `CUSTOMER_ID`, `BOOKING_ID`, `DURATION`, `BOOKINGS_PER_MINUTE` (default 100), `DRIVER_GPS_VUS` (default 50), `GPS_INTERVAL_SECONDS` (default 10), `CUSTOMER_LIST_VUS`, `OPERATOR_QUEUE_VUS`, `BOOKING_DETAIL_VUS`.
 
 Objetivos R2: listados (cliente y cola operador) p95 &lt; 500 ms, detalle por id p95 &lt; 300 ms.

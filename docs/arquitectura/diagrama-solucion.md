@@ -442,7 +442,7 @@ Medición con seed `npm run seed:volume` (~50k reservas; cliente `loadtest-custo
 | Detalle por id                 | PK + goods                                  | **~7 ms** (core) / **~14 ms** (gateway stress) | < 300 ms |
 
 
-Perfil k6 (`npm run bench:r2:k6`): **100 reservas/min** de fondo + **50 VUs** conductores (stub GPS) + lectores concurrentes. Stress: `npm run bench:r2:k6:stress` (5 min, más VUs).
+Perfil k6 (`npm run bench:r2:k6`): **100 reservas/min** de fondo + **50 VUs** conductores (`POST /telemetry/gps` cada 10 s) + lectores concurrentes. Stress: `npm run bench:r2:k6:stress` (5 min, más VUs).
 
 Scripts en `deployment/k6/`; ver `deployment/README.md`.
 
