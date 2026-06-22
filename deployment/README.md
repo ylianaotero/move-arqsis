@@ -25,8 +25,13 @@ Migraciones SQL (orden lexicográfico):
 | `003_catalog.sql` | `core.categories`, `core.category_rules`, `core.pre_registered_goods` |
 | `004_seed_categories.sql` | 248 categorías del CSV de la cátedra |
 | `005_transfers.sql` | `transfers.transfers` |
-| `006_bookings_status_index.sql` | Índice F19 `(status, created_at DESC)` en `core.bookings` |
-| `007_bookings_created_at_index.sql` | Índice listado global `(created_at DESC, id DESC)` |
+| `006_bookings_status_index.sql` | Índice F19 `(status, created_at DESC)` en `core.bookings`(R2) |
+| `006_vehicles.sql` | Tabla `transfers.vehicles` (F10) |
+| `007_bookings_created_at_index.sql` | Índice listado global `(created_at DESC, id DESC)` en `core.bookings` (R2) |
+| `007_transfer_assignment.sql` | Campos F12 en `transfers.transfers` (`vehicle_id`, `driver_id`, snapshot booking, índice de agenda por vehículo) |
+| `008_transfer_started_at.sql` | Columna `started_at` (F13) |
+| `009_driver_schedule_index.sql` | Índice de agenda por conductor (F12/F13) |
+| `010_transfer_completed_at.sql` | Columna `completed_at` (F17) |
 
 Para regenerar el seed tras cambiar el CSV: `npm run generate:categories-seed`.
 

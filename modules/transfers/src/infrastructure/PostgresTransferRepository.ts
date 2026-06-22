@@ -1,6 +1,10 @@
 import type pg from 'pg';
 
+import { buildQueryPage, pageOffset } from '@move/shared/application';
+
 import type { TransferRepository } from '../application/ports/TransferRepository';
+import type { TransferQueryFilter, TransferQueryPage } from '../application/ports/TransferQueryFilter';
+import { ACTIVE_TRANSFER_STATUSES } from '../domain/activeTransfers';
 import {
     TransferStatus,
     type Transfer,
@@ -114,6 +118,69 @@ export class PostgresTransferRepository implements TransferRepository {
             `
         );
         return result.rows.map(mapTransferRow);
+    }
+
+    async query(filter: TransferQueryFilter): Promise<TransferQueryPage> {
+        const whereClauses: string[] = [];
+        const params: unknown[] = [];
+
+        if (filter.active === true) {
+            params.push(ACTIVE_TRANSFER_STATUSES);
+            whereClauses.push(`status = ANY($${params.length}::text[])`);
+        }
+
+        if (filter.vehicleId !== undefined) {
+            params.push(filter.vehicleId);
+            whereClauses.push(`vehicle_id = $${params.length}`);
+        }
+
+        if (filter.driverId !== undefined) {
+            params.push(filter.driverId);
+            whereClauses.push(`driver_id = $${params.length}`);
+        }
+
+        if (filter.categoryId !== undefined) {
+            params.push(JSON.stringify([{ categoryId: filter.categoryId }]));
+            whereClauses.push(`goods @> $${params.length}::jsonb`);
+        }
+
+        const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+
+        const countResult = await this.pool.query<{ count: string }>(
+            `SELECT COUNT(*)::text AS count FROM transfers ${whereSql}`,
+            params
+        );
+        const totalItems = Number.parseInt(countResult.rows[0]?.count ?? '0', 10);
+        const offset = pageOffset(filter.page, filter.pageSize);
+
+        params.push(offset, filter.pageSize);
+        const offsetParam = params.length - 1;
+        const limitParam = params.length;
+
+        const result = await this.pool.query<TransferRow>(
+            `
+            SELECT
+                id, booking_id, customer_id, status, created_at,
+                scheduled_at, origin, destination, goods,
+                vehicle_id, driver_id, assigned_at, started_at, completed_at
+            FROM transfers
+            ${whereSql}
+            ORDER BY started_at DESC NULLS LAST,
+                     assigned_at DESC NULLS LAST,
+                     created_at DESC,
+                     id DESC
+            OFFSET $${offsetParam}
+            LIMIT $${limitParam}
+            `,
+            params
+        );
+
+        return buildQueryPage(
+            result.rows.map(mapTransferRow),
+            filter.page,
+            filter.pageSize,
+            totalItems
+        );
     }
 
     async findScheduleConflicts(

@@ -77,4 +77,38 @@ describe.skipIf(!databaseUrl)('PostgresTransferRepository', () => {
             `integration-transfer-old-${suffix}`,
         ]);
     });
+
+    it('queries active transfers with category filter', async () => {
+        const suffix = Date.now();
+
+        await repository.save(
+            sampleTransfer({
+                id: `integration-query-match-${suffix}`,
+                bookingId: `integration-booking-query-match-${suffix}`,
+                status: TransferStatus.InProgress,
+                vehicleId: 'van-query',
+                driverId: 'driver-query',
+                goods: [{ description: 'monitor', categoryId: '56' }],
+            })
+        );
+        await repository.save(
+            sampleTransfer({
+                id: `integration-query-other-${suffix}`,
+                bookingId: `integration-booking-query-other-${suffix}`,
+                status: TransferStatus.Completed,
+                goods: [{ description: 'monitor', categoryId: '56' }],
+            })
+        );
+
+        const result = await repository.query({
+            active: true,
+            categoryId: '56',
+            page: 1,
+            pageSize: 50,
+        });
+
+        expect(result.items.map((transfer) => transfer.id)).toEqual([
+            `integration-query-match-${suffix}`,
+        ]);
+    });
 });
