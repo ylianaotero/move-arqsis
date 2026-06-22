@@ -1,4 +1,4 @@
-import type { TelemetryReadModel } from './TelemetryReadModel';
+import type { TelemetryProjection } from '../application/ports/TelemetryProjection';
 
 interface VehicleHttpResponse {
     id: string;
@@ -15,7 +15,6 @@ interface TransferHttpResponse {
 
 interface ZoneHttpResponse {
     id: string;
-    name: string;
     type: 'red' | 'preferential';
     polygon: {
         type: 'Polygon';
@@ -24,25 +23,24 @@ interface ZoneHttpResponse {
 }
 
 /**
- * One-shot fetch from transfers HTTP when telemetry starts.
- * After bootstrap, the read model is updated only via RabbitMQ events.
+ * One-shot catch-up from transfers HTTP when telemetry starts.
+ * After bootstrap, the projection is updated only via RabbitMQ events.
  */
-export async function seedTelemetryReadModelFromTransfers(
-    readModel: TelemetryReadModel,
+export async function seedTelemetryProjectionFromTransfers(
+    projection: TelemetryProjection,
     transfersBaseUrl: string
 ): Promise<void> {
     const base = transfersBaseUrl.replace(/\/$/, '');
 
     const vehicles = await fetchVehicles(`${base}/transfers/vehicles`);
     for (const vehicle of vehicles) {
-        readModel.registerDevice(vehicle.gpsDeviceId);
+        await projection.registerDevice(vehicle.gpsDeviceId);
     }
 
     const zones = await fetchZones(`${base}/transfers/zones`);
-    readModel.seedZones(
+    await projection.seedZones(
         zones.map((zone) => ({
             id: zone.id,
-            name: zone.name,
             type: zone.type,
             polygon: zone.polygon,
         }))
@@ -64,8 +62,8 @@ export async function seedTelemetryReadModelFromTransfers(
             ...new Set((transfer.goods ?? []).map((good) => good.categoryId)),
         ];
 
-        readModel.registerDevice(vehicle.gpsDeviceId);
-        readModel.setActiveTransfer(vehicle.gpsDeviceId, {
+        await projection.registerDevice(vehicle.gpsDeviceId);
+        await projection.setActiveTransfer(vehicle.gpsDeviceId, {
             id: transfer.id,
             vehicleId: transfer.vehicleId,
             categoryIds,

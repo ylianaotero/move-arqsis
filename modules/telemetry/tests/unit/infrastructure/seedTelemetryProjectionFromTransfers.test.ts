@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { TelemetryReadModel } from '../../../src/infrastructure/TelemetryReadModel';
-import { seedTelemetryReadModelFromTransfers } from '../../../src/infrastructure/seedTelemetryReadModelFromTransfers';
+import { InMemoryTelemetryProjection } from '../../../src/infrastructure/InMemoryTelemetryProjection';
+import { seedTelemetryProjectionFromTransfers } from '../../../src/infrastructure/seedTelemetryProjectionFromTransfers';
 
-describe('seedTelemetryReadModelFromTransfers', () => {
+describe('seedTelemetryProjectionFromTransfers', () => {
     afterEach(() => {
         vi.restoreAllMocks();
     });
 
     it('seeds devices, zones and in-progress transfers from transfers HTTP', async () => {
-        const readModel = new TelemetryReadModel();
+        const projection = new InMemoryTelemetryProjection();
 
         vi.stubGlobal(
             'fetch',
@@ -24,7 +24,6 @@ describe('seedTelemetryReadModelFromTransfers', () => {
                     return jsonResponse([
                         {
                             id: 'zone-1',
-                            name: 'Puerto',
                             type: 'red',
                             polygon: {
                                 type: 'Polygon',
@@ -64,18 +63,18 @@ describe('seedTelemetryReadModelFromTransfers', () => {
             })
         );
 
-        await seedTelemetryReadModelFromTransfers(readModel, 'http://transfers:3100');
+        await seedTelemetryProjectionFromTransfers(projection, 'http://transfers:3100');
 
-        expect(readModel.isDeviceRegistered('gps-001')).toBe(true);
-        expect(readModel.isDeviceRegistered('gps-002')).toBe(true);
-        expect(readModel.listZones()).toHaveLength(1);
-        expect(readModel.findActiveTransferByDeviceId('gps-001')).toEqual({
+        expect(await projection.isDeviceRegistered('gps-001')).toBe(true);
+        expect(await projection.isDeviceRegistered('gps-002')).toBe(true);
+        expect(await projection.listZones()).toHaveLength(1);
+        expect(await projection.findActiveTransferByDeviceId('gps-001')).toEqual({
             id: 'transfer-1',
             vehicleId: 'vehicle-1',
             categoryIds: ['56'],
             generatesAlerts: true,
         });
-        expect(readModel.findActiveTransferByDeviceId('gps-002')).toBeNull();
+        expect(await projection.findActiveTransferByDeviceId('gps-002')).toBeNull();
     });
 });
 

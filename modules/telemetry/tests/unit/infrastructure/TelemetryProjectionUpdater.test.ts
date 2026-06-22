@@ -8,7 +8,7 @@ import {
     TRANSFER_ZONE_UPSERTED,
 } from '@move/shared/domain';
 
-import { TelemetryReadModel } from '../../../src/infrastructure/TelemetryReadModel';
+import { InMemoryTelemetryProjection } from '../../../src/infrastructure/InMemoryTelemetryProjection';
 import { registerTelemetryProjectionHandlers } from '../../../src/infrastructure/TelemetryProjectionUpdater';
 
 function createSubscriber() {
@@ -28,10 +28,10 @@ function createSubscriber() {
 }
 
 describe('TelemetryProjectionUpdater', () => {
-    it('keeps active transfers and zones in the read model', async () => {
-        const readModel = new TelemetryReadModel();
+    it('keeps active transfers and zones in the projection', async () => {
+        const projection = new InMemoryTelemetryProjection();
         const subscriber = createSubscriber();
-        registerTelemetryProjectionHandlers(subscriber, readModel);
+        registerTelemetryProjectionHandlers(subscriber, projection);
 
         await subscriber.publish(TRANSFER_VEHICLE_UPSERTED, {
             vehicleId: 'vehicle-1',
@@ -64,14 +64,19 @@ describe('TelemetryProjectionUpdater', () => {
             startedAt: '2026-06-17T12:00:00.000Z',
         });
 
-        expect(readModel.isDeviceRegistered('gps-001')).toBe(true);
-        expect(readModel.findActiveTransferByDeviceId('gps-001')).toEqual({
+        expect(await projection.isDeviceRegistered('gps-001')).toBe(true);
+        expect(await projection.findActiveTransferByDeviceId('gps-001')).toEqual({
             id: 'transfer-1',
             vehicleId: 'vehicle-1',
             categoryIds: ['56'],
             generatesAlerts: true,
         });
-        expect(readModel.listZones()).toHaveLength(1);
+        const zones = await projection.listZones();
+        expect(zones).toHaveLength(1);
+        expect(zones[0]).toMatchObject({
+            id: 'zone-1',
+            type: 'red',
+        });
 
         await subscriber.publish(TRANSFER_COMPLETED, {
             transferId: 'transfer-1',
@@ -79,9 +84,9 @@ describe('TelemetryProjectionUpdater', () => {
             gpsDeviceId: 'gps-001',
             completedAt: '2026-06-17T13:00:00.000Z',
         });
-        expect(readModel.findActiveTransferByDeviceId('gps-001')).toBeNull();
+        expect(await projection.findActiveTransferByDeviceId('gps-001')).toBeNull();
 
         await subscriber.publish(TRANSFER_ZONE_DELETED, { zoneId: 'zone-1' });
-        expect(readModel.listZones()).toHaveLength(0);
+        expect(await projection.listZones()).toHaveLength(0);
     });
 });

@@ -25,6 +25,8 @@ export type {
 } from './bootstrap/telemetryModule';
 
 export { createTelemetryApp, createTelemetryServer } from './http/createTelemetryServer';
-export { TelemetryReadModel } from './infrastructure/TelemetryReadModel';
+export type { TelemetryProjection, ProjectedZone } from './application/ports/TelemetryProjection';
+export { InMemoryTelemetryProjection } from './infrastructure/InMemoryTelemetryProjection';
+export { PostgresTelemetryProjection } from './infrastructure/PostgresTelemetryProjection';
 export { registerTelemetryProjectionHandlers } from './infrastructure/TelemetryProjectionUpdater';
-export { seedTelemetryReadModelFromTransfers } from './infrastructure/seedTelemetryReadModelFromTransfers';
+export { seedTelemetryProjectionFromTransfers } from './infrastructure/seedTelemetryProjectionFromTransfers';

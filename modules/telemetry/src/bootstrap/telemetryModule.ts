@@ -8,24 +8,26 @@ import type { ActiveTransferLookup } from '../application/ports/ActiveTransferLo
 import type { AlertRepository } from '../application/ports/AlertRepository';
 import type { GpsDeviceRegistry } from '../application/ports/GpsDeviceRegistry';
 import type { GpsPositionRepository } from '../application/ports/GpsPositionRepository';
+import type { TelemetryProjection } from '../application/ports/TelemetryProjection';
 import type { ZoneCatalog } from '../application/ports/ZoneCatalog';
 import { InMemoryAlertRepository } from '../infrastructure/InMemoryAlertRepository';
 import { InMemoryGpsPositionRepository } from '../infrastructure/InMemoryGpsPositionRepository';
+import { InMemoryTelemetryProjection } from '../infrastructure/InMemoryTelemetryProjection';
 import { PostgresAlertRepository } from '../infrastructure/PostgresAlertRepository';
 import { PostgresGpsPositionRepository } from '../infrastructure/PostgresGpsPositionRepository';
+import { PostgresTelemetryProjection } from '../infrastructure/PostgresTelemetryProjection';
 import {
-    ReadModelActiveTransferLookup,
-    ReadModelGpsDeviceRegistry,
-    ReadModelZoneCatalog,
-} from '../infrastructure/ReadModelAdapters';
-import { seedTelemetryReadModelFromTransfers } from '../infrastructure/seedTelemetryReadModelFromTransfers';
-import { TelemetryReadModel } from '../infrastructure/TelemetryReadModel';
+    ProjectionActiveTransferLookup,
+    ProjectionGpsDeviceRegistry,
+    ProjectionZoneCatalog,
+} from '../infrastructure/ProjectionAdapters';
+import { seedTelemetryProjectionFromTransfers } from '../infrastructure/seedTelemetryProjectionFromTransfers';
 import { registerTelemetryProjectionHandlers } from '../infrastructure/TelemetryProjectionUpdater';
 
 export interface TelemetryModule {
     recordGpsPosition: RecordGpsPosition;
     queryAlerts: QueryAlerts;
-    readModel: TelemetryReadModel;
+    projection: TelemetryProjection;
 }
 
 export interface CreateTelemetryModuleOptions {
@@ -36,7 +38,7 @@ export interface CreateTelemetryModuleOptions {
     gpsDeviceRegistry?: GpsDeviceRegistry;
     zoneCatalog?: ZoneCatalog;
     activeTransferLookup?: ActiveTransferLookup;
-    readModel?: TelemetryReadModel;
+    projection?: TelemetryProjection;
     prolongedStopMinutes?: number;
     prolongedStopRadiusMeters?: number;
 }
@@ -44,17 +46,17 @@ export interface CreateTelemetryModuleOptions {
 export function createTelemetryModule(options: CreateTelemetryModuleOptions = {}): TelemetryModule {
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
-    const readModel = options.readModel ?? new TelemetryReadModel();
+    const projection = resolveProjection(options);
 
     const gpsPositionRepository =
         options.gpsPositionRepository ?? createGpsPositionRepository(options);
     const alertRepository = options.alertRepository ?? createAlertRepository(options);
 
     const gpsDeviceRegistry =
-        options.gpsDeviceRegistry ?? new ReadModelGpsDeviceRegistry(readModel);
-    const zoneCatalog = options.zoneCatalog ?? new ReadModelZoneCatalog(readModel);
+        options.gpsDeviceRegistry ?? new ProjectionGpsDeviceRegistry(projection);
+    const zoneCatalog = options.zoneCatalog ?? new ProjectionZoneCatalog(projection);
     const activeTransferLookup =
-        options.activeTransferLookup ?? new ReadModelActiveTransferLookup(readModel);
+        options.activeTransferLookup ?? new ProjectionActiveTransferLookup(projection);
 
     const gpsSituationDetector = new DetectGpsSituations({
         clock,
@@ -78,19 +80,18 @@ export function createTelemetryModule(options: CreateTelemetryModuleOptions = {}
 
     const queryAlerts = new QueryAlerts({ alertRepository });
 
-    return { recordGpsPosition, queryAlerts, readModel };
+    return { recordGpsPosition, queryAlerts, projection };
 }
 
 export interface CreateTelemetryRuntimeOptions extends CreateTelemetryModuleOptions {
     eventSubscriber?: EventSubscriber;
-    /** Skip HTTP catch-up from transfers (tests / local without transfers). */
     skipBootstrapSync?: boolean;
 }
 
 export async function bootstrapTelemetryRuntime(
     options: CreateTelemetryRuntimeOptions = {}
 ): Promise<{ module: TelemetryModule; eventSubscriber?: EventSubscriber }> {
-    const readModel = options.readModel ?? new TelemetryReadModel();
+    const projection = resolveProjection(options);
     const transfersBaseUrl =
         options.transfersBaseUrl ?? process.env.TRANSFERS_URL ?? 'http://localhost:3100';
     const skipBootstrapSync =
@@ -102,7 +103,7 @@ export async function bootstrapTelemetryRuntime(
         (rabbitMqUrl ? new RabbitMqEventSubscriber(rabbitMqUrl, 'move.telemetry') : undefined);
 
     if (eventSubscriber) {
-        registerTelemetryProjectionHandlers(eventSubscriber, readModel);
+        registerTelemetryProjectionHandlers(eventSubscriber, projection);
         if (eventSubscriber instanceof RabbitMqEventSubscriber) {
             await eventSubscriber.start();
         }
@@ -110,17 +111,33 @@ export async function bootstrapTelemetryRuntime(
 
     if (!skipBootstrapSync) {
         try {
-            await seedTelemetryReadModelFromTransfers(readModel, transfersBaseUrl);
+            await seedTelemetryProjectionFromTransfers(projection, transfersBaseUrl);
         } catch (error) {
             console.warn(
-                'Telemetry bootstrap sync from transfers failed — read model may be incomplete until RabbitMQ events arrive.',
+                'Telemetry bootstrap sync from transfers failed — projection may be incomplete until RabbitMQ events arrive.',
                 error
             );
         }
     }
 
-    const module = createTelemetryModule({ ...options, readModel });
+    const module = createTelemetryModule({ ...options, projection });
     return { module, eventSubscriber };
+}
+
+function resolveProjection(options: CreateTelemetryModuleOptions): TelemetryProjection {
+    if (options.projection) {
+        return options.projection;
+    }
+
+    const databaseUrl =
+        options.telemetryDatabaseUrl ??
+        process.env.TELEMETRY_DATABASE_URL ??
+        process.env.DATABASE_URL;
+    if (databaseUrl) {
+        return new PostgresTelemetryProjection(createPgPool(databaseUrl, 'telemetry'));
+    }
+
+    return new InMemoryTelemetryProjection();
 }
 
 function createGpsPositionRepository(

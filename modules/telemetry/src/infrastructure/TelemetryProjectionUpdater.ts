@@ -12,39 +12,39 @@ import {
 } from '@move/shared/domain';
 import type { DomainEvent, EventSubscriber } from '@move/shared/application';
 
-import type { TelemetryReadModel } from './TelemetryReadModel';
+import type { TelemetryProjection } from '../application/ports/TelemetryProjection';
 
-/** Updates the telemetry read model from transfers domain events. */
+/** Updates the telemetry projection from transfers domain events. */
 export function registerTelemetryProjectionHandlers(
     subscriber: EventSubscriber,
-    readModel: TelemetryReadModel
+    projection: TelemetryProjection
 ): void {
     subscriber.subscribe<TransferStartedPayload>(TRANSFER_STARTED, async (event) => {
-        applyTransferStarted(readModel, event);
+        await applyTransferStarted(projection, event);
     });
     subscriber.subscribe<TransferCompletedPayload>(TRANSFER_COMPLETED, async (event) => {
-        applyTransferCompleted(readModel, event);
+        await applyTransferCompleted(projection, event);
     });
     subscriber.subscribe<TransferVehicleUpsertedPayload>(
         TRANSFER_VEHICLE_UPSERTED,
         async (event) => {
-            applyVehicleUpserted(readModel, event);
+            await applyVehicleUpserted(projection, event);
         }
     );
     subscriber.subscribe<TransferZoneUpsertedPayload>(TRANSFER_ZONE_UPSERTED, async (event) => {
-        applyZoneUpserted(readModel, event);
+        await applyZoneUpserted(projection, event);
     });
     subscriber.subscribe<TransferZoneDeletedPayload>(TRANSFER_ZONE_DELETED, async (event) => {
-        applyZoneDeleted(readModel, event);
+        await applyZoneDeleted(projection, event);
     });
 }
 
-function applyTransferStarted(
-    readModel: TelemetryReadModel,
+async function applyTransferStarted(
+    projection: TelemetryProjection,
     event: DomainEvent<TransferStartedPayload>
-): void {
-    readModel.registerDevice(event.payload.gpsDeviceId);
-    readModel.setActiveTransfer(event.payload.gpsDeviceId, {
+): Promise<void> {
+    await projection.registerDevice(event.payload.gpsDeviceId);
+    await projection.setActiveTransfer(event.payload.gpsDeviceId, {
         id: event.payload.transferId,
         vehicleId: event.payload.vehicleId,
         categoryIds: event.payload.categoryIds,
@@ -52,35 +52,34 @@ function applyTransferStarted(
     });
 }
 
-function applyTransferCompleted(
-    readModel: TelemetryReadModel,
+async function applyTransferCompleted(
+    projection: TelemetryProjection,
     event: DomainEvent<TransferCompletedPayload>
-): void {
-    readModel.clearActiveTransfer(event.payload.gpsDeviceId);
+): Promise<void> {
+    await projection.clearActiveTransfer(event.payload.gpsDeviceId);
 }
 
-function applyVehicleUpserted(
-    readModel: TelemetryReadModel,
+async function applyVehicleUpserted(
+    projection: TelemetryProjection,
     event: DomainEvent<TransferVehicleUpsertedPayload>
-): void {
-    readModel.registerDevice(event.payload.gpsDeviceId);
+): Promise<void> {
+    await projection.registerDevice(event.payload.gpsDeviceId);
 }
 
-function applyZoneUpserted(
-    readModel: TelemetryReadModel,
+async function applyZoneUpserted(
+    projection: TelemetryProjection,
     event: DomainEvent<TransferZoneUpsertedPayload>
-): void {
-    readModel.upsertZone({
+): Promise<void> {
+    await projection.upsertZone({
         id: event.payload.zoneId,
-        name: event.payload.name,
         type: event.payload.type,
         polygon: event.payload.polygon,
     });
 }
 
-function applyZoneDeleted(
-    readModel: TelemetryReadModel,
+async function applyZoneDeleted(
+    projection: TelemetryProjection,
     event: DomainEvent<TransferZoneDeletedPayload>
-): void {
-    readModel.deleteZone(event.payload.zoneId);
+): Promise<void> {
+    await projection.deleteZone(event.payload.zoneId);
 }
