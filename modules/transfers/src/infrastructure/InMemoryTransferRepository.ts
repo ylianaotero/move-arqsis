@@ -1,10 +1,11 @@
 import type { TransferRepository } from '../application/ports/TransferRepository';
+import { ACTIVE_TRANSFER_STATUS_SET } from '../domain/activeTransfers';
 import { TransferStatus, type Transfer } from '../domain/Transfer';
 
-const ACTIVE_STATUSES = new Set<TransferStatus>([
-    TransferStatus.Assigned,
-    TransferStatus.InProgress,
-]);
+import type { TransferQueryFilter, TransferQueryPage } from '../application/ports/TransferQueryFilter';
+import { buildQueryPage, slicePage } from '@move/shared/application';
+import { compareActiveTransferMonitorOrder } from '../domain/transferQuery';
+import { matchesTransferQueryFilter } from './transferQueryMatching';
 
 function sameSchedule(left: Date, right: Date): boolean {
     return left.getTime() === right.getTime();
@@ -32,6 +33,19 @@ export class InMemoryTransferRepository implements TransferRepository {
         );
     }
 
+    async query(filter: TransferQueryFilter): Promise<TransferQueryPage> {
+        const filtered = Array.from(this.transfers.values())
+            .filter((transfer) => matchesTransferQueryFilter(transfer, filter))
+            .sort(compareActiveTransferMonitorOrder);
+
+        return buildQueryPage(
+            slicePage(filtered, filter.page, filter.pageSize),
+            filter.page,
+            filter.pageSize,
+            filtered.length
+        );
+    }
+
     async findScheduleConflicts(
         resource: 'vehicle' | 'driver',
         resourceId: string,
@@ -44,7 +58,7 @@ export class InMemoryTransferRepository implements TransferRepository {
             return (
                 assignedResourceId === resourceId &&
                 transfer.id !== excludeTransferId &&
-                ACTIVE_STATUSES.has(transfer.status) &&
+                ACTIVE_TRANSFER_STATUS_SET.has(transfer.status) &&
                 sameSchedule(transfer.scheduledAt, scheduledAt)
             );
         });

@@ -3364,9 +3364,62 @@
               "response": []
             }
           ]
+        },
+        {
+          "name": "F18 Consultar traslados en curso",
+          "item": [
+            {
+              "name": "GET /transfers?active=true (F18)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('paginated items', () => {",
+                      "  pm.expect(body.items).to.be.an('array');",
+                      "  pm.expect(body.page).to.be.a('number');",
+                      "  pm.expect(body.totalItems).to.be.a('number');",
+                      "});",
+                      "if (body.items?.length) {",
+                      "  const item = body.items[0];",
+                      "  pm.test('monitor fields', () => {",
+                      "    pm.expect(item).to.have.property('origin');",
+                      "    pm.expect(item).to.have.property('destination');",
+                      "    pm.expect(item).to.have.property('status');",
+                      "    pm.expect(item).to.have.property('vehicle');",
+                      "    pm.expect(item).to.have.property('driver');",
+                      "  });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers?active=true&pageSize=50",
+                  "host": ["{{transfersBaseUrl}}"],
+                  "path": ["transfers"],
+                  "query": [
+                    { "key": "active", "value": "true" },
+                    { "key": "pageSize", "value": "50" },
+                    { "key": "vehicleId", "value": "{{vehicleId}}", "disabled": true },
+                    { "key": "driverId", "value": "driver-laura", "disabled": true },
+                    { "key": "categoryId", "value": "56", "disabled": true }
+                  ]
+                },
+                "description": "F18: traslados activos (assigned + in_progress) para monitoreo operador. Filtros opcionales: vehicleId, driverId, categoryId. Alertas activas pendientes de telemetry (F14–F16)."
+              },
+              "response": []
+            }
+          ]
         }
       ],
-      "description": "Módulo transfers. Vehículos (F10), asignación (F12), inicio (F13) y finalización (F17)."
+      "description": "Módulo transfers. Vehículos (F10), asignación (F12), inicio (F13), finalización (F17) y consulta operativa (F18)."
     }
   ],
           "event": [
