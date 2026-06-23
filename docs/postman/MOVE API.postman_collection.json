@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "25822767-a5cd-4dca-8b8f-e736f91f71b6",
     "name": "MOVE API",
-    "description": "Colección maestra de la API de MOVE. Las carpetas se organizan por módulo/recurso (igual que los routers: /catalog, /bookings, /transfers, /telemetry).\n\n**URLs:** `baseUrl` apunta a **core** directo (`http://localhost:3000` con `npm run core:dev`). Con Docker Compose usar `gatewayUrl` / `transfersBaseUrl` / `telemetryBaseUrl` (`http://localhost:8080`) — el gateway reenvía `/bookings`, `/catalog`, `/transfers` y `/telemetry`.\n\n**Listados F7 (cliente):** `GET /bookings?customerId=...&pageSize=50` → `{ items, page, pageSize, totalItems, totalPages }`.\n\n**Listados operador (sin customerId):** `GET /bookings?pageSize=50` → todas las reservas paginadas (más recientes primero). F19: añadir `status=REQUIRES_MANUAL_CLASSIFICATION` (FIFO, paginado).\n\n**Demo GPS (F14–F16):** Transfers (vehículo con `gpsDeviceId` → assign → `in_progress`) + carpeta **Telemetry** o `npm run demo:gps`.\n\nLevantar stack: `docker compose -f deployment/docker-compose.yml up --build` o `npm run api:dev` + servicios. Seed R2: `npm run seed:volume`.",
+    "description": "Colección maestra de la API de MOVE. Las carpetas se organizan por módulo/recurso (igual que los routers: /catalog, /bookings, /transfers, /telemetry).\n\n**URLs:** `baseUrl` apunta a **core** directo (`http://localhost:3000` con `npm run core:dev`). Con Docker Compose usar `gatewayUrl` / `transfersBaseUrl` / `telemetryBaseUrl` (`http://localhost:8080`) — el gateway reenvía `/bookings`, `/catalog`, `/transfers` y `/telemetry`.\n\n**Listados F7 (cliente):** `GET /bookings?customerId=...&pageSize=50` → `{ items, page, pageSize, totalItems, totalPages }`.\n\n**Listados operador (sin customerId):** `GET /bookings?pageSize=50` → todas las reservas paginadas (más recientes primero). F19: añadir `status=REQUIRES_MANUAL_CLASSIFICATION` (FIFO, paginado).\n\n**Demo GPS (F14–F16):** Transfers (vehículo con `gpsDeviceId` → assign → `in_progress`) + carpeta **Telemetry** o `npm run demo:gps`.\n\nLevantar stack: `docker compose -f deployment/docker-compose.yml up --build` o `npm run api:dev` + servicios. Seed R2: `npm run seed:volume`.\n\n**Reglas F8 (vehículo):** `PUT /catalog/categories/:id/rules` incluye `requiresRefrigeration` y `allowedVehicleTypes`. Al crear una reserva (`READY_FOR_PAYMENT`), core publica `bookings.created` con snapshot F8; transfers valida F12 sin consultar catalog.\n\n**Demo F12 + F8:** carpeta **Transfers → F12 → F12 validación reglas F8 (E2E)** (requiere RabbitMQ y migraciones 014/015). Ejecutar **Vehículos (F10)** antes del happy path si `vehicleId` no está seteado.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "33095968",
     "_collection_link": "https://go.postman.co/collection/33095968-25822767-a5cd-4dca-8b8f-e736f91f71b6?source=collection_link"
@@ -13,18 +13,18 @@
       "item": [
         {
           "name": "GET /health",
-  "event": [
-    {
+          "event": [
+            {
               "listen": "test",
-      "script": {
-        "type": "text/javascript",
-        "exec": [
+              "script": {
+                "type": "text/javascript",
+                "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('health ok', () => pm.expect(pm.response.json()).to.have.property('status', 'ok'));"
-        ]
-      }
-    }
-  ],
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [],
@@ -179,11 +179,11 @@
     },
     {
       "name": "Catalog",
-  "item": [
-    {
-          "name": "Categorías MOVE",
       "item": [
         {
+          "name": "Categorías MOVE",
+          "item": [
+            {
               "name": "GET listar categorías MOVE",
               "event": [
                 {
@@ -196,15 +196,15 @@
                   }
                 }
               ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
                   "raw": "{{baseUrl}}/catalog/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
                     "catalog",
                     "categories"
                   ]
@@ -268,12 +268,12 @@
             },
             {
               "name": "GET listar categorías MOVE con reglas",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));"
                     ]
                   }
@@ -369,35 +369,37 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status 201', () => pm.response.to.have.status(201));"
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "pm.collectionVariables.set('adminCategoryId', body.id);"
                     ]
                   }
                 }
               ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
                   "raw": "{\n  \"nameEs\": \"Instrumentos musicales\",\n  \"nameEn\": \"Musical instruments\",\n  \"description\": \"guitarras y pianos\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
                     }
                   }
-            },
-            "url": {
+                },
+                "url": {
                   "raw": "{{baseUrl}}/catalog/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "catalog",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "catalog",
                     "categories"
                   ]
                 },
@@ -650,7 +652,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n    \"id\": \"56\",\n    \"nameEs\": \"Monitores de Computadora\",\n    \"nameEn\": \"Computer Monitors\",\n    \"description\": \"Envío de monitores y pantallas para computadora: monitores LED, IPS, OLED y 4K pantallas para gaming con alta tasa de refresco (144Hz, 240Hz), monitores ultrawide, monitores con panel táctil, pantallas para diseño gráfico de amplio gamut de color, soportes articulados para monitor y cables DisplayPort y HDMI.\",\n    \"source\": \"csv\",\n    \"rule\": {\n        \"categoryId\": \"56\",\n        \"requiresMonitoring\": true,\n        \"generatesAlerts\": false,\n        \"costSurchargePercent\": 15,\n        \"createdAt\": \"2026-06-08T20:23:24.611Z\",\n        \"updatedAt\": \"2026-06-08T20:23:24.611Z\"\n    }\n}"
+                  "body": "{\n    \"id\": \"56\",\n    \"nameEs\": \"Monitores de Computadora\",\n    \"nameEn\": \"Computer Monitors\",\n    \"description\": \"Envío de monitores y pantallas para computadora: monitores LED, IPS, OLED y 4K pantallas para gaming con alta tasa de refresco (144Hz, 240Hz), monitores ultrawide, monitores con panel táctil, pantallas para diseño gráfico de amplio gamut de color, soportes articulados para monitor y cables DisplayPort y HDMI.\",\n    \"source\": \"csv\",\n    \"rule\": {\n        \"categoryId\": \"56\",\n        \"requiresMonitoring\": true,\n        \"generatesAlerts\": false,\n        \"costSurchargePercent\": 15,\n        \"requiresRefrigeration\": false,\n        \"allowedVehicleTypes\": [\"van\"],\n        \"createdAt\": \"2026-06-08T20:23:24.611Z\",\n        \"updatedAt\": \"2026-06-08T20:23:24.611Z\"\n    }\n}"
                 }
               ]
             },
@@ -777,7 +779,12 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status 200', () => pm.response.to.have.status(200));"
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('has F8 vehicle rule fields', () => {",
+                      "  pm.expect(body).to.have.property('requiresRefrigeration').that.is.a('boolean');",
+                      "  pm.expect(body).to.have.property('allowedVehicleTypes').that.is.an('array');",
+                      "});"
                     ]
                   }
                 }
@@ -852,7 +859,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n    \"categoryId\": \"56\",\n    \"requiresMonitoring\": true,\n    \"generatesAlerts\": false,\n    \"costSurchargePercent\": 15,\n    \"createdAt\": \"2026-06-08T20:16:15.815Z\",\n    \"updatedAt\": \"2026-06-08T20:16:15.815Z\"\n}"
+                  "body": "    {\n        \"categoryId\": \"56\",\n        \"requiresMonitoring\": true,\n        \"generatesAlerts\": false,\n        \"costSurchargePercent\": 15,\n        \"requiresRefrigeration\": false,\n        \"allowedVehicleTypes\": [\n            \"van\"\n        ],\n        \"createdAt\": \"2026-06-08T20:16:15.815Z\",\n        \"updatedAt\": \"2026-06-08T20:16:15.815Z\"\n    }"
                 }
               ]
             },
@@ -864,7 +871,12 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status 200', () => pm.response.to.have.status(200));"
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('returns F8 vehicle rule fields', () => {",
+                      "  pm.expect(body.requiresRefrigeration).to.eql(false);",
+                      "  pm.expect(body.allowedVehicleTypes).to.eql(['van']);",
+                      "});"
                     ]
                   }
                 }
@@ -879,7 +891,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"requiresMonitoring\": true,\n  \"generatesAlerts\": false,\n  \"costSurchargePercent\": 15\n}",
+                  "raw": "{\n  \"requiresMonitoring\": true,\n  \"generatesAlerts\": false,\n  \"costSurchargePercent\": 15,\n  \"requiresRefrigeration\": false,\n  \"allowedVehicleTypes\": [\n    \"van\"\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -898,7 +910,7 @@
                     "rules"
                   ]
                 },
-                "description": "Crea o actualiza la regla asociada a la categoría."
+                "description": "Crea o actualiza la regla F8 de la categoría. `allowedVehicleTypes` admite `auto`, `van`, `truck`; `[]` = sin restricción de tipo. `requiresRefrigeration` es obligatorio. Las reglas se proyectan en `bookings.created` y validan F12 en transfers."
               },
               "response": [
                 {
@@ -913,7 +925,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"requiresMonitoring\": true,\n  \"generatesAlerts\": false,\n  \"costSurchargePercent\": 15\n}",
+                      "raw": "{\n  \"requiresMonitoring\": true,\n  \"generatesAlerts\": false,\n  \"costSurchargePercent\": 15,\n  \"requiresRefrigeration\": false,\n  \"allowedVehicleTypes\": [\n    \"van\"\n  ]\n}",
                       "options": {
                         "raw": {
                           "language": "json"
@@ -967,7 +979,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n    \"categoryId\": \"56\",\n    \"requiresMonitoring\": true,\n    \"generatesAlerts\": false,\n    \"costSurchargePercent\": 15,\n    \"createdAt\": \"2026-06-08T20:16:15.815Z\",\n    \"updatedAt\": \"2026-06-08T20:16:15.815Z\"\n}"
+                  "body": "    {\n        \"categoryId\": \"56\",\n        \"requiresMonitoring\": true,\n        \"generatesAlerts\": false,\n        \"costSurchargePercent\": 15,\n        \"requiresRefrigeration\": false,\n        \"allowedVehicleTypes\": [\n            \"van\"\n        ],\n        \"createdAt\": \"2026-06-08T20:16:15.815Z\",\n        \"updatedAt\": \"2026-06-08T20:16:15.815Z\"\n    }"
                 }
               ]
             },
@@ -979,7 +991,9 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status 204', () => pm.response.to.have.status(204));"
+                      "pm.test('deleted or category already used', () => {",
+                      "  pm.expect(pm.response.code).to.be.oneOf([204, 409]);",
+                      "});"
                     ]
                   }
                 }
@@ -1119,27 +1133,28 @@
                 }
               ]
             }
-          ]
+          ],
+          "description": "F8 — categorías MOVE y reglas por categoría (monitoreo, alertas, recargo, **refrigeración** y **tipos de vehículo** para F12)."
         },
         {
           "name": "Preregistro de bienes (F3)",
           "item": [
             {
               "name": "POST preregistrar bien frecuente",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 201', () => pm.response.to.have.status(201));",
-                  "const body = pm.response.json();",
-                  "pm.test('returns generated id', () => pm.expect(body.id).to.be.a('string').and.not.empty);",
-                  "pm.test('category is Computer Monitors', () => pm.expect(body.categoryId).to.eql('56'));",
-                  "pm.collectionVariables.set('preRegisteredGoodId', body.id);"
-                ]
-              }
-            }
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "pm.test('returns generated id', () => pm.expect(body.id).to.be.a('string').and.not.empty);",
+                      "pm.test('category is Computer Monitors', () => pm.expect(body.categoryId).to.eql('56'));",
+                      "pm.collectionVariables.set('preRegisteredGoodId', body.id);"
+                    ]
+                  }
+                }
               ],
               "request": {
                 "method": "POST",
@@ -1231,10 +1246,10 @@
                   "cookie": [],
                   "body": "{\n    \"id\": \"bd674dc6-22e0-4513-b3ab-ba8f571a2a35\",\n    \"companyId\": \"company-1\",\n    \"description\": \"Monitor HP 24 pulgadas\",\n    \"categoryId\": \"56\",\n    \"categoryName\": \"Monitores de Computadora\",\n    \"value\": 500,\n    \"size\": 2,\n    \"origin\": \"Depósito central\",\n    \"destination\": \"Pocitos\",\n    \"createdAt\": \"2026-06-05T16:18:51.554Z\",\n    \"updatedAt\": \"2026-06-05T16:18:51.554Z\"\n}"
                 }
-          ]
-        },
-        {
-          "name": "GET listar bienes preregistrados",
+              ]
+            },
+            {
+              "name": "GET listar bienes preregistrados",
               "event": [
                 {
                   "listen": "test",
@@ -1247,23 +1262,23 @@
                   }
                 }
               ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "catalog",
-                "companies",
-                "{{companyId}}",
-                "goods"
-              ]
-            },
-            "description": "Lista los bienes preregistrados de la empresa."
-          },
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "companies",
+                    "{{companyId}}",
+                    "goods"
+                  ]
+                },
+                "description": "Lista los bienes preregistrados de la empresa."
+              },
               "response": [
                 {
                   "name": "GET listar bienes preregistrados",
@@ -1323,13 +1338,13 @@
             },
             {
               "name": "GET obtener bien preregistrado",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "pm.test('id matches collection variable', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('preRegisteredGoodId')));"
                     ]
                   }
@@ -1354,23 +1369,23 @@
                 "description": "Obtiene el bien preregistrado guardado por el POST anterior."
               },
               "response": [
-        {
-          "name": "GET obtener bien preregistrado",
+                {
+                  "name": "GET obtener bien preregistrado",
                   "originalRequest": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "catalog",
-                "companies",
-                "{{companyId}}",
-                "goods",
-                "{{preRegisteredGoodId}}"
-              ]
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "catalog",
+                        "companies",
+                        "{{companyId}}",
+                        "goods",
+                        "{{preRegisteredGoodId}}"
+                      ]
                     }
                   },
                   "status": "OK",
@@ -1413,13 +1428,13 @@
             },
             {
               "name": "PUT actualizar bien preregistrado",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "pm.test('description updated', () => pm.expect(pm.response.json().description).to.eql('Monitor Dell 27 pulgadas'));"
                     ]
                   }
@@ -1453,32 +1468,32 @@
                 "description": "Actualiza el bien preregistrado guardado."
               },
               "response": [
-        {
-          "name": "PUT actualizar bien preregistrado",
+                {
+                  "name": "PUT actualizar bien preregistrado",
                   "originalRequest": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"description\": \"Monitor Dell 27 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 650,\n  \"size\": 3,\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Cordón\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "catalog",
-                "companies",
-                "{{companyId}}",
-                "goods",
-                "{{preRegisteredGoodId}}"
-              ]
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"description\": \"Monitor Dell 27 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 650,\n  \"size\": 3,\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Cordón\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "catalog",
+                        "companies",
+                        "{{companyId}}",
+                        "goods",
+                        "{{preRegisteredGoodId}}"
+                      ]
                     }
                   },
                   "status": "OK",
@@ -1521,12 +1536,12 @@
             },
             {
               "name": "DELETE bien preregistrado",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
                       "pm.test('status 204', () => pm.response.to.have.status(204));"
                     ]
                   }
@@ -1594,14 +1609,14 @@
                   "cookie": [],
                   "body": ""
                 }
+              ]
+            }
           ]
-        }
-      ]
-    },
-    {
-          "name": "Validaciones",
-      "item": [
+        },
         {
+          "name": "Validaciones",
+          "item": [
+            {
               "name": "POST preregistro con categoría inexistente (400)",
               "event": [
                 {
@@ -1615,24 +1630,24 @@
                   }
                 }
               ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
                   "raw": "{\n  \"description\": \"Bien frecuente\",\n  \"categoryId\": \"999999\"\n}"
-            },
-            "url": {
+                },
+                "url": {
                   "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
                     "catalog",
                     "companies",
                     "{{companyId}}",
@@ -1706,6 +1721,95 @@
                   "body": "{\n    \"error\": \"Invalid catalog data: categoryId does not exist in the MOVE catalog.\",\n    \"details\": [\n        \"categoryId does not exist in the MOVE catalog.\"\n    ]\n}"
                 }
               ]
+            },
+            {
+              "name": "PUT reglas con tipo de vehículo inválido (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 400', () => pm.response.to.have.status(400));",
+                      "pm.test('invalid vehicle type', () => {",
+                      "  const details = pm.response.json().details || [];",
+                      "  pm.expect(details.some(d => d.includes('auto, van, truck'))).to.be.true;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"requiresMonitoring\": true,\n  \"generatesAlerts\": false,\n  \"costSurchargePercent\": 10,\n  \"requiresRefrigeration\": false,\n  \"allowedVehicleTypes\": [\n    \"bus\"\n  ]\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/catalog/categories/56/rules",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "categories",
+                    "56",
+                    "rules"
+                  ]
+                },
+                "description": "F8: tipos de vehículo deben ser auto, van o truck."
+              },
+              "response": []
+            },
+            {
+              "name": "PUT reglas sin requiresRefrigeration (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 400', () => pm.response.to.have.status(400));",
+                      "pm.test('requiresRefrigeration required', () => {",
+                      "  pm.expect(pm.response.json().details).to.include('requiresRefrigeration must be a boolean.');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"requiresMonitoring\": true,\n  \"generatesAlerts\": false,\n  \"costSurchargePercent\": 10,\n  \"allowedVehicleTypes\": []\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/catalog/categories/56/rules",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "categories",
+                    "56",
+                    "rules"
+                  ]
+                },
+                "description": "F8: requiresRefrigeration es obligatorio en el body del PUT."
+              },
+              "response": []
             }
           ]
         }
@@ -1720,19 +1824,20 @@
           "item": [
             {
               "name": "POST reserva particular clasificada",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 201', () => pm.response.to.have.status(201));",
-                  "const body = pm.response.json();",
-                  "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
-                  "pm.test('classified as Computer Monitors', () => pm.expect(body.inferredCategoryId).to.eql('56'));"
-                ]
-              }
-            }
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
+                      "pm.test('classified as Computer Monitors', () => pm.expect(body.inferredCategoryId).to.eql('56'));",
+                      "pm.collectionVariables.set('bookingId', body.id);"
+                    ]
+                  }
+                }
               ],
               "request": {
                 "method": "POST",
@@ -1755,31 +1860,31 @@
                     "bookings"
                   ]
                 },
-                "description": "Crea una reserva particular y clasifica el bien por descripción."
+                "description": "Crea una reserva particular y clasifica el bien por descripción. Al quedar READY_FOR_PAYMENT, core publica bookings.created (requiere RabbitMQ) y transfers abre el traslado."
               },
               "response": [
                 {
                   "name": "POST reserva particular clasificada",
                   "originalRequest": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
                       "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": \"Centro\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/bookings",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "bookings"
-              ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
                     }
                   },
                   "status": "Created",
@@ -1822,15 +1927,15 @@
             },
             {
               "name": "POST reserva particular requiere operador",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 201', () => pm.response.to.have.status(201));",
-                  "const body = pm.response.json();",
-                  "pm.test('requires manual classification', () => pm.expect(body.status).to.eql('REQUIRES_MANUAL_CLASSIFICATION'));",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "pm.test('requires manual classification', () => pm.expect(body.status).to.eql('REQUIRES_MANUAL_CLASSIFICATION'));",
                       "pm.test('no inferred category', () => pm.expect(body.inferredCategoryId).to.eql(null));",
                       "pm.collectionVariables.set('bookingId', body.id);"
                     ]
@@ -1927,8 +2032,8 @@
         },
         {
           "name": "Operador (F19)",
-      "item": [
-        {
+          "item": [
+            {
               "name": "GET todas las reservas (operador, paginado)",
               "event": [
                 {
@@ -1971,7 +2076,7 @@
               },
               "response": []
             },
-        {
+            {
               "name": "GET reservas pendientes de clasificación (operador)",
               "event": [
                 {
@@ -2039,24 +2144,24 @@
                   }
                 }
               ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
                   "raw": "{\n  \"assignments\": [\n    { \"goodIndex\": 0, \"categoryId\": \"56\" }\n  ]\n}"
-            },
-            "url": {
+                },
+                "url": {
                   "raw": "{{baseUrl}}/bookings/{{bookingId}}/classify",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
                     "bookings",
                     "{{bookingId}}",
                     "classify"
@@ -2149,23 +2254,24 @@
           "item": [
             {
               "name": "POST empresa con bien preregistrado",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 201', () => pm.response.to.have.status(201));",
-                  "const body = pm.response.json();",
-                  "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
-                  "pm.test('uses pre-registered category', () => pm.expect(body.goods[0].categoryId).to.eql('56'));",
-                  "pm.test('preloads value and size', () => {",
-                  "  pm.expect(body.goods[0].value).to.eql(650);",
-                  "  pm.expect(body.goods[0].size).to.eql(3);",
-                  "});"
-                ]
-              }
-            }
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
+                      "pm.test('uses pre-registered category', () => pm.expect(body.goods[0].categoryId).to.eql('56'));",
+                      "pm.test('preloads value and size', () => {",
+                      "  pm.expect(body.goods[0].value).to.eql(650);",
+                      "  pm.expect(body.goods[0].size).to.eql(3);",
+                      "});",
+                      "pm.collectionVariables.set('bookingId', body.id);"
+                    ]
+                  }
+                }
               ],
               "request": {
                 "method": "POST",
@@ -2188,31 +2294,31 @@
                     "bookings"
                   ]
                 },
-                "description": "Usa el bien preregistrado creado en F3. Antes de correr este request, ejecutar el POST de preregistro (Catalog)."
+                "description": "Usa el bien preregistrado creado en F3. Antes de correr este request, ejecutar el POST de preregistro (Catalog). Al quedar READY_FOR_PAYMENT, core publica bookings.created (requiere RabbitMQ) y transfers abre el traslado."
               },
               "response": [
                 {
                   "name": "POST empresa con bien preregistrado",
                   "originalRequest": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
                       "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\"\n  ]\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/bookings",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "bookings"
-              ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
                     }
                   },
                   "status": "Created",
@@ -2255,18 +2361,18 @@
             },
             {
               "name": "POST empresa con bien tipeado sin goodId (400)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 400', () => pm.response.to.have.status(400));",
-                  "const body = pm.response.json();",
-                  "pm.test('requires string good id', () => pm.expect(body.details).to.include('goods[1] must be a preregistered good id (string), not an object.'));"
-                ]
-              }
-            }
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 400', () => pm.response.to.have.status(400));",
+                      "const body = pm.response.json();",
+                      "pm.test('requires string good id', () => pm.expect(body.details).to.include('goods[1] must be a preregistered good id (string), not an object.'));"
+                    ]
+                  }
+                }
               ],
               "request": {
                 "method": "POST",
@@ -2295,25 +2401,25 @@
                 {
                   "name": "POST empresa mezclando preregistrado y tipeado",
                   "originalRequest": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
                       "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\",\n    { \"description\": \"un perfume\" }\n  ]\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/bookings",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "bookings"
-              ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
                     }
                   },
                   "status": "Created",
@@ -2356,18 +2462,18 @@
             },
             {
               "name": "POST empresa solo descripción sin goodId (400)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 400', () => pm.response.to.have.status(400));",
-                  "const body = pm.response.json();",
-                  "pm.test('requires string good id', () => pm.expect(body.details).to.include('goods[0] must be a preregistered good id (string), not an object.'));"
-                ]
-              }
-            }
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 400', () => pm.response.to.have.status(400));",
+                      "const body = pm.response.json();",
+                      "pm.test('requires string good id', () => pm.expect(body.details).to.include('goods[0] must be a preregistered good id (string), not an object.'));"
+                    ]
+                  }
+                }
               ],
               "request": {
                 "method": "POST",
@@ -2396,27 +2502,27 @@
                 {
                   "name": "POST empresa con bien tipeado no clasificable",
                   "originalRequest": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
                       "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus\" }\n  ]\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/bookings",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "bookings"
-              ]
-            }
-          },
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
+                    }
+                  },
                   "status": "Created",
                   "code": 201,
                   "_postman_previewlanguage": "Text",
@@ -2462,17 +2568,17 @@
           "item": [
             {
               "name": "POST booking con fecha pasada (400)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 400', () => pm.response.to.have.status(400));",
-                  "pm.test('invalid booking', () => pm.expect(pm.response.json().error).to.contain('Invalid booking'));"
-                ]
-              }
-            }
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 400', () => pm.response.to.have.status(400));",
+                      "pm.test('invalid booking', () => pm.expect(pm.response.json().error).to.contain('Invalid booking'));"
+                    ]
+                  }
+                }
               ],
               "request": {
                 "method": "POST",
@@ -2501,23 +2607,23 @@
                 {
                   "name": "POST booking con fecha pasada (400)",
                   "originalRequest": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
                       "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": \"Centro\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"2020-01-01T00:00:00.000Z\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
-            },
-            "url": {
+                    },
+                    "url": {
                       "raw": "{{baseUrl}}/bookings",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
                         "bookings"
                       ]
                     }
@@ -2562,13 +2668,13 @@
             },
             {
               "name": "POST empresa mezclando goodId y descripción (400)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 400', () => pm.response.to.have.status(400));",
                       "pm.test('good id must be string', () => pm.expect(pm.response.json().details).to.include('goods[0] must be a preregistered good id (string), not an object.'));"
                     ]
                   }
@@ -2601,27 +2707,27 @@
                 {
                   "name": "POST empresa mezclando goodId y descripción (400)",
                   "originalRequest": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\", \"description\": \"un monitor\" }\n  ]\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/bookings",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "bookings"
-              ]
-            }
-          },
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\", \"description\": \"un monitor\" }\n  ]\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
+                    }
+                  },
                   "status": "Bad Request",
                   "code": 400,
                   "_postman_previewlanguage": "Text",
@@ -2703,12 +2809,12 @@
             },
             {
               "name": "GET /bookings consultar reservas del cliente (F7)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
                       "pm.test('devuelve pagina con metadatos', () => {",
@@ -2721,19 +2827,19 @@
                       "if (body.page < body.totalPages) {",
                       "  pm.collectionVariables.set('bookingListPage', String(body.page + 1));",
                       "}"
-                ]
-              }
-            }
+                    ]
+                  }
+                }
               ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
                   "raw": "{{baseUrl}}/bookings?customerId={{customerId}}&pageSize=50&status=READY_FOR_PAYMENT&dateFrom=2026-01-01T00:00:00.000Z&dateTo=2026-12-31T23:59:59.000Z&createdFrom=2026-01-01T00:00:00.000Z&createdTo=2026-12-31T23:59:59.000Z",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
                     "bookings"
                   ],
                   "query": [
@@ -2786,12 +2892,12 @@
             },
             {
               "name": "GET /bookings página siguiente (F7, page=2)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
                       "pm.test('devuelve pagina con metadatos', () => {",
@@ -2804,19 +2910,19 @@
                       "if (body.page < body.totalPages) {",
                       "  pm.collectionVariables.set('bookingListPage', String(body.page + 1));",
                       "}"
-                ]
-              }
-            }
+                    ]
+                  }
+                }
               ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
                   "raw": "{{baseUrl}}/bookings?customerId={{customerId}}&pageSize=50&page={{bookingListPage}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
                     "bookings"
                   ],
                   "query": [
@@ -2843,26 +2949,26 @@
             },
             {
               "name": "GET /bookings/:bookingId detalle de una reserva (F7)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
+                    ]
+                  }
+                }
               ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
                   "raw": "{{baseUrl}}/bookings/{{bookingId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
                     "bookings",
                     "{{bookingId}}"
                   ]
@@ -2873,27 +2979,27 @@
             },
             {
               "name": "DELETE /bookings método no permitido (405)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 405', () => pm.response.to.have.status(405));",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 405', () => pm.response.to.have.status(405));",
                       "pm.test('allow GET, POST', () => pm.expect(pm.response.headers.get('allow')).to.eql('GET, POST'));"
                     ]
                   }
                 }
               ],
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
                   "raw": "{{baseUrl}}/bookings",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
                     "bookings"
                   ]
                 },
@@ -3066,8 +3172,13 @@
                 },
                 "url": {
                   "raw": "{{transfersBaseUrl}}/transfers/vehicles",
-                  "host": ["{{transfersBaseUrl}}"],
-                  "path": ["transfers", "vehicles"]
+                  "host": [
+                    "{{transfersBaseUrl}}"
+                  ],
+                  "path": [
+                    "transfers",
+                    "vehicles"
+                  ]
                 },
                 "description": "F10: alta de vehículo. Guarda el id en `vehicleId`. Usar `transfersBaseUrl` (gateway `:8080` por defecto) o `gatewayUrl`; servicio directo: `http://localhost:3100`."
               },
@@ -3092,8 +3203,13 @@
                 "header": [],
                 "url": {
                   "raw": "{{transfersBaseUrl}}/transfers/vehicles",
-                  "host": ["{{transfersBaseUrl}}"],
-                  "path": ["transfers", "vehicles"]
+                  "host": [
+                    "{{transfersBaseUrl}}"
+                  ],
+                  "path": [
+                    "transfers",
+                    "vehicles"
+                  ]
                 },
                 "description": "F10: lista todos los vehículos registrados (servicio transfers, no `/catalog`)."
               },
@@ -3117,8 +3233,14 @@
                 "header": [],
                 "url": {
                   "raw": "{{transfersBaseUrl}}/transfers/vehicles/{{vehicleId}}",
-                  "host": ["{{transfersBaseUrl}}"],
-                  "path": ["transfers", "vehicles", "{{vehicleId}}"]
+                  "host": [
+                    "{{transfersBaseUrl}}"
+                  ],
+                  "path": [
+                    "transfers",
+                    "vehicles",
+                    "{{vehicleId}}"
+                  ]
                 },
                 "description": "F10: detalle de un vehículo por id."
               },
@@ -3151,8 +3273,14 @@
                 },
                 "url": {
                   "raw": "{{transfersBaseUrl}}/transfers/vehicles/{{vehicleId}}",
-                  "host": ["{{transfersBaseUrl}}"],
-                  "path": ["transfers", "vehicles", "{{vehicleId}}"]
+                  "host": [
+                    "{{transfersBaseUrl}}"
+                  ],
+                  "path": [
+                    "transfers",
+                    "vehicles",
+                    "{{vehicleId}}"
+                  ]
                 },
                 "description": "F10: actualiza un vehículo existente."
               },
@@ -3176,8 +3304,14 @@
                 "header": [],
                 "url": {
                   "raw": "{{transfersBaseUrl}}/transfers/vehicles/{{vehicleId}}",
-                  "host": ["{{transfersBaseUrl}}"],
-                  "path": ["transfers", "vehicles", "{{vehicleId}}"]
+                  "host": [
+                    "{{transfersBaseUrl}}"
+                  ],
+                  "path": [
+                    "transfers",
+                    "vehicles",
+                    "{{vehicleId}}"
+                  ]
                 },
                 "description": "F10: elimina un vehículo."
               },
@@ -3190,14 +3324,72 @@
           "name": "F12 Asignar vehículo y conductor",
           "item": [
             {
+              "name": "GET /transfers (listar)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "const bookingId = pm.collectionVariables.get('bookingId');",
+                      "const requireMatch = bookingId && bookingId !== 'reemplazar-con-id-de-reserva';",
+                      "const transfers = body.transfers || [];",
+                      "let match = requireMatch ? transfers.find(t => t.bookingId === bookingId) : null;",
+                      "if (!match && !requireMatch && transfers.length) {",
+                      "  match = transfers[0];",
+                      "}",
+                      "if (match) {",
+                      "  pm.collectionVariables.unset('transferLookupRetries');",
+                      "  pm.collectionVariables.set('transferId', match.id);",
+                      "  pm.test('transfer resolved', () => pm.expect(match.id).to.be.a('string').and.not.empty);",
+                      "} else if (requireMatch) {",
+                      "  const retries = Number(pm.collectionVariables.get('transferLookupRetries') || 0);",
+                      "  if (retries < 8) {",
+                      "    pm.collectionVariables.set('transferLookupRetries', String(retries + 1));",
+                      "    postman.setNextRequest(pm.info.requestName);",
+                      "  } else {",
+                      "    pm.collectionVariables.unset('transferLookupRetries');",
+                      "    pm.test('transfer found for booking', () => {",
+                      "      throw new Error('Transfer not found for bookingId after retries (RabbitMQ delay?)');",
+                      "    });",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers",
+                  "host": [
+                    "{{transfersBaseUrl}}"
+                  ],
+                  "path": [
+                    "transfers"
+                  ]
+                },
+                "description": "Lista traslados. Si `bookingId` está seteado, guarda el transfer de esa reserva (reintenta hasta 8 veces por delay de RabbitMQ). Sin bookingId, usa el primero."
+              },
+              "response": []
+            },
+            {
               "name": "GET /transfers/:transferId",
               "request": {
                 "method": "GET",
                 "header": [],
                 "url": {
                   "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
-                  "host": ["{{transfersBaseUrl}}"],
-                  "path": ["transfers", "{{transferId}}"]
+                  "host": [
+                    "{{transfersBaseUrl}}"
+                  ],
+                  "path": [
+                    "transfers",
+                    "{{transferId}}"
+                  ]
                 },
                 "description": "Detalle del traslado asociado a una reserva (usar id obtenido de GET /transfers)."
               },
@@ -3220,46 +3412,27 @@
               ],
               "request": {
                 "method": "PATCH",
-                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"driverId\": \"driver-laura\"\n}"
                 },
                 "url": {
                   "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
-                  "host": ["{{transfersBaseUrl}}"],
-                  "path": ["transfers", "{{transferId}}"]
+                  "host": [
+                    "{{transfersBaseUrl}}"
+                  ],
+                  "path": [
+                    "transfers",
+                    "{{transferId}}"
+                  ]
                 },
-                "description": "F12: asignar vehículo y conductor al traslado (cumple la reserva vía bookingId en el transfer). Listar GET /transfers para obtener transferId."
-              },
-              "response": []
-            },
-            {
-              "name": "GET /transfers (listar)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status 200', () => pm.response.to.have.status(200));",
-                      "const body = pm.response.json();",
-                      "if (body.transfers?.length) {",
-                      "  pm.collectionVariables.set('transferId', body.transfers[0].id);",
-                      "}"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{transfersBaseUrl}}/transfers",
-                  "host": ["{{transfersBaseUrl}}"],
-                  "path": ["transfers"]
-                },
-                "description": "Lista traslados; guarda transferId del primero en variable de colección."
+                "description": "F12: asignar vehículo y conductor. Valida capacidad, conflictos de agenda y reglas F8 del snapshot embebido en el transfer (desde bookings.created). Ejecutar GET /transfers antes para obtener transferId. Si la regla exige van, el vehículo debe ser van o truck."
               },
               "response": []
             },
@@ -3283,14 +3456,561 @@
                 "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/bookings/{{bookingId}}",
-                  "host": ["{{baseUrl}}"],
-                  "path": ["bookings", "{{bookingId}}"]
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bookings",
+                    "{{bookingId}}"
+                  ]
                 },
                 "description": "F7: verifica que assignedResources se proyectó tras transfers.assigned (requiere RabbitMQ entre core y transfers)."
               },
               "response": []
+            },
+            {
+              "name": "F12 validación reglas F8 (E2E)",
+              "description": "Flujo completo: configurar reglas F8 → reserva cat. 56 → transfer vía evento → assign rechazado (auto) → assign OK (van). Requiere RabbitMQ, migraciones 014/015 y categoría 56.",
+              "item": [
+                {
+                  "name": "1 PUT reglas F8 restrictivas (van)",
+                  "event": [
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.collectionVariables.set('runSuffix', String(Date.now()).slice(-6));",
+                          "pm.collectionVariables.unset('transferLookupRetries');"
+                        ]
+                      }
+                    },
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('status 200', () => pm.response.to.have.status(200));",
+                          "const body = pm.response.json();",
+                          "pm.test('returns F8 vehicle rule fields', () => {",
+                          "  pm.expect(body.requiresRefrigeration).to.eql(false);",
+                          "  pm.expect(body.allowedVehicleTypes).to.eql(['van']);",
+                          "});"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"requiresMonitoring\": true,\n  \"generatesAlerts\": false,\n  \"costSurchargePercent\": 15,\n  \"requiresRefrigeration\": false,\n  \"allowedVehicleTypes\": [\n    \"van\"\n  ]\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/catalog/categories/56/rules",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "catalog",
+                        "categories",
+                        "56",
+                        "rules"
+                      ]
+                    },
+                    "description": "Exige mínimo van para categoría 56 (jerarquía auto < van < truck)."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "2 POST booking para F12 (cat. 56)",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('status 201', () => pm.response.to.have.status(201));",
+                          "const body = pm.response.json();",
+                          "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
+                          "pm.collectionVariables.set('bookingId', body.id);",
+                          "pm.collectionVariables.unset('transferLookupRetries');"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": \"Centro\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
+                    },
+                    "description": "Reserva clasificada como categoría 56. Esperar unos segundos si transfers aún no creó el traslado."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "3 GET transfer por bookingId",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('status 200', () => pm.response.to.have.status(200));",
+                          "const body = pm.response.json();",
+                          "const bookingId = pm.collectionVariables.get('bookingId');",
+                          "const requireMatch = bookingId && bookingId !== 'reemplazar-con-id-de-reserva';",
+                          "const transfers = body.transfers || [];",
+                          "let match = requireMatch ? transfers.find(t => t.bookingId === bookingId) : null;",
+                          "if (!match && !requireMatch && transfers.length) {",
+                          "  match = transfers[0];",
+                          "}",
+                          "if (match) {",
+                          "  pm.collectionVariables.unset('transferLookupRetries');",
+                          "  pm.collectionVariables.set('transferId', match.id);",
+                          "  pm.test('transfer resolved', () => pm.expect(match.id).to.be.a('string').and.not.empty);",
+                          "} else if (requireMatch) {",
+                          "  const retries = Number(pm.collectionVariables.get('transferLookupRetries') || 0);",
+                          "  if (retries < 8) {",
+                          "    pm.collectionVariables.set('transferLookupRetries', String(retries + 1));",
+                          "    postman.setNextRequest(pm.info.requestName);",
+                          "  } else {",
+                          "    pm.collectionVariables.unset('transferLookupRetries');",
+                          "    pm.test('transfer found for booking', () => {",
+                          "      throw new Error('Transfer not found for bookingId after retries (RabbitMQ delay?)');",
+                          "    });",
+                          "  }",
+                          "}"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{transfersBaseUrl}}/transfers",
+                      "host": [
+                        "{{transfersBaseUrl}}"
+                      ],
+                      "path": [
+                        "transfers"
+                      ]
+                    },
+                    "description": "Espera el transfer del bookingId del paso 2 (reintentos automáticos vía Collection Runner/Newman)."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "4 POST vehículo auto (no cumple van)",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('status 201', () => pm.response.to.have.status(201));",
+                          "const body = pm.response.json();",
+                          "pm.collectionVariables.set('autoVehicleId', body.id);"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"licensePlate\": \"AUTO{{runSuffix}}\",\n  \"type\": \"auto\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-auto-{{runSuffix}}\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
+                    },
+                    "url": {
+                      "raw": "{{transfersBaseUrl}}/transfers/vehicles",
+                      "host": [
+                        "{{transfersBaseUrl}}"
+                      ],
+                      "path": [
+                        "transfers",
+                        "vehicles"
+                      ]
+                    },
+                    "description": "Vehículo auto: no cumple regla allowedVehicleTypes van."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "5 PATCH assign auto (400)",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('status 400', () => pm.response.to.have.status(400));",
+                          "pm.test('vehicle type rejected', () => {",
+                          "  const details = pm.response.json().details || [];",
+                          "  pm.expect(details.some(d => d.includes('minimum required type'))).to.be.true;",
+                          "});"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"vehicleId\": \"{{autoVehicleId}}\",\n  \"driverId\": \"driver-f12-e2e\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
+                      "host": [
+                        "{{transfersBaseUrl}}"
+                      ],
+                      "path": [
+                        "transfers",
+                        "{{transferId}}"
+                      ]
+                    },
+                    "description": "F12 debe rechazar auto cuando la regla exige van."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "6 POST vehículo van (cumple)",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('status 201', () => pm.response.to.have.status(201));",
+                          "const body = pm.response.json();",
+                          "pm.collectionVariables.set('vehicleId', body.id);"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"licensePlate\": \"VAN{{runSuffix}}\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-van-{{runSuffix}}\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
+                    },
+                    "url": {
+                      "raw": "{{transfersBaseUrl}}/transfers/vehicles",
+                      "host": [
+                        "{{transfersBaseUrl}}"
+                      ],
+                      "path": [
+                        "transfers",
+                        "vehicles"
+                      ]
+                    },
+                    "description": "Vehículo van: cumple jerarquía mínima van."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "7 PATCH assign van (200)",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('status 200', () => pm.response.to.have.status(200));",
+                          "const body = pm.response.json();",
+                          "pm.test('assigned', () => pm.expect(body.status).to.eql('assigned'));"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"driverId\": \"driver-f12-e2e\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
+                      "host": [
+                        "{{transfersBaseUrl}}"
+                      ],
+                      "path": [
+                        "transfers",
+                        "{{transferId}}"
+                      ]
+                    },
+                    "description": "F12 acepta van cuando la regla lo exige."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "8 PUT reglas F8 con refrigeración",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('status 200', () => pm.response.to.have.status(200));"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"requiresMonitoring\": true,\n  \"generatesAlerts\": false,\n  \"costSurchargePercent\": 15,\n  \"requiresRefrigeration\": true,\n  \"allowedVehicleTypes\": []\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/catalog/categories/56/rules",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "catalog",
+                        "categories",
+                        "56",
+                        "rules"
+                      ]
+                    },
+                    "description": "Regla con refrigeración OR. El snapshot se congela al publicar bookings.created; los pasos 9–11 crean una reserva nueva con este snapshot."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "9 POST booking refrigeración (nueva reserva)",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('status 201', () => pm.response.to.have.status(201));",
+                          "const body = pm.response.json();",
+                          "pm.collectionVariables.set('bookingId', body.id);",
+                          "pm.collectionVariables.unset('transferLookupRetries');"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"customerId\": \"cust-2\",\n  \"origin\": \"Centro\",\n  \"destination\": \"Cordón\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor para frio\" }\n  ]\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings"
+                      ]
+                    },
+                    "description": "Nueva reserva cat. 56 con snapshot requiresRefrigeration: true del paso 8."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "10 GET transfer refrigeración",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('status 200', () => pm.response.to.have.status(200));",
+                          "const body = pm.response.json();",
+                          "const bookingId = pm.collectionVariables.get('bookingId');",
+                          "const requireMatch = bookingId && bookingId !== 'reemplazar-con-id-de-reserva';",
+                          "const transfers = body.transfers || [];",
+                          "let match = requireMatch ? transfers.find(t => t.bookingId === bookingId) : null;",
+                          "if (!match && !requireMatch && transfers.length) {",
+                          "  match = transfers[0];",
+                          "}",
+                          "if (match) {",
+                          "  pm.collectionVariables.unset('transferLookupRetries');",
+                          "  pm.collectionVariables.set('transferId', match.id);",
+                          "  pm.test('transfer resolved', () => pm.expect(match.id).to.be.a('string').and.not.empty);",
+                          "} else if (requireMatch) {",
+                          "  const retries = Number(pm.collectionVariables.get('transferLookupRetries') || 0);",
+                          "  if (retries < 8) {",
+                          "    pm.collectionVariables.set('transferLookupRetries', String(retries + 1));",
+                          "    postman.setNextRequest(pm.info.requestName);",
+                          "  } else {",
+                          "    pm.collectionVariables.unset('transferLookupRetries');",
+                          "    pm.test('transfer found for booking', () => {",
+                          "      throw new Error('Transfer not found for bookingId after retries (RabbitMQ delay?)');",
+                          "    });",
+                          "  }",
+                          "}"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{transfersBaseUrl}}/transfers",
+                      "host": [
+                        "{{transfersBaseUrl}}"
+                      ],
+                      "path": [
+                        "transfers"
+                      ]
+                    },
+                    "description": "Obtiene el transfer requested de la reserva con snapshot refrigerado."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "11 POST van disponible sin refrigerar",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('status 201', () => pm.response.to.have.status(201));",
+                          "pm.collectionVariables.set('vehicleId', pm.response.json().id);"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"licensePlate\": \"VNR{{runSuffix}}\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-vnr-{{runSuffix}}\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
+                    },
+                    "url": {
+                      "raw": "{{transfersBaseUrl}}/transfers/vehicles",
+                      "host": [
+                        "{{transfersBaseUrl}}"
+                      ],
+                      "path": [
+                        "transfers",
+                        "vehicles"
+                      ]
+                    },
+                    "description": "Van disponible sin refrigeración para probar el rechazo F12."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "12 PATCH assign van sin refrigerar (400)",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('status 400', () => pm.response.to.have.status(400));",
+                          "pm.test('refrigeration required', () => {",
+                          "  const details = pm.response.json().details || [];",
+                          "  pm.expect(details.some(d => d.toLowerCase().includes('refrigerated'))).to.be.true;",
+                          "});"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"driverId\": \"driver-f12-ref\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
+                      "host": [
+                        "{{transfersBaseUrl}}"
+                      ],
+                      "path": [
+                        "transfers",
+                        "{{transferId}}"
+                      ]
+                    },
+                    "description": "Van del paso 6 tiene refrigerated: false; F12 rechaza por OR de refrigeración en el snapshot."
+                  },
+                  "response": []
+                }
+              ]
             }
-          ]
+          ],
+          "description": "F12 — asignar vehículo y conductor. Requiere transfer en status requested (vía bookings.created + RabbitMQ). Valida reglas F8 del snapshot. Happy path: GET listar → GET detalle → PATCH assign → GET booking assignedResources."
         },
         {
           "name": "F13 Iniciar traslado",
@@ -3313,15 +4033,25 @@
               ],
               "request": {
                 "method": "PATCH",
-                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"status\": \"in_progress\",\n  \"driverId\": \"driver-laura\",\n  \"vehicleId\": \"{{vehicleId}}\"\n}"
                 },
                 "url": {
                   "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
-                  "host": ["{{transfersBaseUrl}}"],
-                  "path": ["transfers", "{{transferId}}"]
+                  "host": [
+                    "{{transfersBaseUrl}}"
+                  ],
+                  "path": [
+                    "transfers",
+                    "{{transferId}}"
+                  ]
                 },
                 "description": "F13: iniciar traslado asignado. Requiere F12 previo. El conductor y el vehículo deben coincidir con la asignación."
               },
@@ -3350,15 +4080,25 @@
               ],
               "request": {
                 "method": "PATCH",
-                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"status\": \"completed\",\n  \"driverId\": \"driver-laura\",\n  \"vehicleId\": \"{{vehicleId}}\"\n}"
                 },
                 "url": {
                   "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
-                  "host": ["{{transfersBaseUrl}}"],
-                  "path": ["transfers", "{{transferId}}"]
+                  "host": [
+                    "{{transfersBaseUrl}}"
+                  ],
+                  "path": [
+                    "transfers",
+                    "{{transferId}}"
+                  ]
                 },
                 "description": "F17: finalizar traslado en curso. Requiere F13 previo. Libera el vehículo (available: true). Si el vehículo ya no existe en catálogo, el traslado se completa igual."
               },
@@ -3405,15 +4145,41 @@
                 "header": [],
                 "url": {
                   "raw": "{{transfersBaseUrl}}/transfers?active=true&pageSize=50",
-                  "host": ["{{transfersBaseUrl}}"],
-                  "path": ["transfers"],
+                  "host": [
+                    "{{transfersBaseUrl}}"
+                  ],
+                  "path": [
+                    "transfers"
+                  ],
                   "query": [
-                    { "key": "active", "value": "true" },
-                    { "key": "pageSize", "value": "50" },
-                    { "key": "vehicleId", "value": "{{vehicleId}}", "disabled": true },
-                    { "key": "driverId", "value": "driver-laura", "disabled": true },
-                    { "key": "categoryId", "value": "56", "disabled": true },
-                    { "key": "hasActiveAlerts", "value": "true", "disabled": true }
+                    {
+                      "key": "active",
+                      "value": "true"
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "50"
+                    },
+                    {
+                      "key": "vehicleId",
+                      "value": "{{vehicleId}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "driverId",
+                      "value": "driver-laura",
+                      "disabled": true
+                    },
+                    {
+                      "key": "categoryId",
+                      "value": "56",
+                      "disabled": true
+                    },
+                    {
+                      "key": "hasActiveAlerts",
+                      "value": "true",
+                      "disabled": true
+                    }
                   ]
                 },
                 "description": "F18: traslados activos (assigned + in_progress) para monitoreo operador. Filtros opcionales: vehicleId, driverId, categoryId, hasActiveAlerts. Cada ítem incluye hasActiveAlerts y activeAlerts (proyección local alimentada por eventos telemetry.alert.*)."
@@ -3446,11 +4212,21 @@
                 "header": [],
                 "url": {
                   "raw": "{{transfersBaseUrl}}/transfers?active=true&hasActiveAlerts=true",
-                  "host": ["{{transfersBaseUrl}}"],
-                  "path": ["transfers"],
+                  "host": [
+                    "{{transfersBaseUrl}}"
+                  ],
+                  "path": [
+                    "transfers"
+                  ],
                   "query": [
-                    { "key": "active", "value": "true" },
-                    { "key": "hasActiveAlerts", "value": "true" }
+                    {
+                      "key": "active",
+                      "value": "true"
+                    },
+                    {
+                      "key": "hasActiveAlerts",
+                      "value": "true"
+                    }
                   ]
                 },
                 "description": "F18 v2: solo traslados activos con alertas activas en telemetry. Requiere traslados in_progress con alertas (POST /telemetry/gps o gps-simulator)."
@@ -3505,8 +4281,13 @@
                 },
                 "url": {
                   "raw": "{{telemetryBaseUrl}}/telemetry/gps",
-                  "host": ["{{telemetryBaseUrl}}"],
-                  "path": ["telemetry", "gps"]
+                  "host": [
+                    "{{telemetryBaseUrl}}"
+                  ],
+                  "path": [
+                    "telemetry",
+                    "gps"
+                  ]
                 },
                 "description": "F14: ingesta de posición GPS. Requiere dispositivo registrado (vehículo con `gpsDeviceId` en transfers) y traslado `in_progress` para enriquecer `transferId` y evaluar alertas F15.\n\n**Prerequisitos:** `Transfers` → crear vehículo → reserva (Bookings) → `GET /transfers` (guarda `transferId`) → F12 assign → F13 start.\n\nAlternativa: `npm run demo:gps` con el stack levantado."
               },
@@ -3539,8 +4320,13 @@
                 },
                 "url": {
                   "raw": "{{telemetryBaseUrl}}/telemetry/gps",
-                  "host": ["{{telemetryBaseUrl}}"],
-                  "path": ["telemetry", "gps"]
+                  "host": [
+                    "{{telemetryBaseUrl}}"
+                  ],
+                  "path": [
+                    "telemetry",
+                    "gps"
+                  ]
                 },
                 "description": "F14: rechaza dispositivos no vinculados a un vehículo (proyección telemetry)."
               },
@@ -3571,8 +4357,13 @@
                 "header": [],
                 "url": {
                   "raw": "{{telemetryBaseUrl}}/telemetry/alerts",
-                  "host": ["{{telemetryBaseUrl}}"],
-                  "path": ["telemetry", "alerts"]
+                  "host": [
+                    "{{telemetryBaseUrl}}"
+                  ],
+                  "path": [
+                    "telemetry",
+                    "alerts"
+                  ]
                 },
                 "description": "F16: lista alertas (activas y resueltas). Tras ingesta GPS dentro de zona roja (F9 + F15) o detención prolongada, aparecen entradas `status: active`; al salir de la zona o reanudar movimiento se auto-resuelven (`status: resolved`)."
               },
@@ -3602,11 +4393,22 @@
                 "header": [],
                 "url": {
                   "raw": "{{telemetryBaseUrl}}/telemetry/alerts?transferId={{transferId}}&status=active",
-                  "host": ["{{telemetryBaseUrl}}"],
-                  "path": ["telemetry", "alerts"],
+                  "host": [
+                    "{{telemetryBaseUrl}}"
+                  ],
+                  "path": [
+                    "telemetry",
+                    "alerts"
+                  ],
                   "query": [
-                    { "key": "transferId", "value": "{{transferId}}" },
-                    { "key": "status", "value": "active" }
+                    {
+                      "key": "transferId",
+                      "value": "{{transferId}}"
+                    },
+                    {
+                      "key": "status",
+                      "value": "active"
+                    }
                   ]
                 },
                 "description": "F16: alertas activas de un traslado. Usado por operador y F18 (`hasActiveAlerts`). Requiere `transferId` de un traslado `in_progress` con alertas generadas."
@@ -3619,12 +4421,12 @@
       "description": "Módulo telemetry (F14–F16). Ingesta GPS y consulta de alertas vía gateway (`telemetryBaseUrl`, default `:8080`).\n\n**Guion demo:**\n1. Bookings → reserva clasificada (crea traslado vía RabbitMQ).\n2. Transfers → vehículo con `gpsDeviceId` → `GET /transfers` → F12 assign → F13 start.\n3. (Opcional F15) crear zona roja (F9 API) y ajustar `demoLat`/`demoLng` dentro del polígono.\n4. Telemetry → POST GPS (o `npm run demo:gps`).\n5. GET alerts → verificar `red_zone_entry` o `prolonged_stop`.\n6. Transfers → F18 `?active=true` para vista operador."
     }
   ],
-          "event": [
-            {
+  "event": [
+    {
       "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
+      "script": {
+        "type": "text/javascript",
+        "exec": [
           "const future = new Date();",
           "future.setFullYear(future.getFullYear() + 1);",
           "pm.collectionVariables.set('futureDate', future.toISOString());"
@@ -3704,6 +4506,14 @@
     {
       "key": "demoLng",
       "value": "-56.165"
+    },
+    {
+      "key": "autoVehicleId",
+      "value": ""
+    },
+    {
+      "key": "runSuffix",
+      "value": ""
     }
   ]
 }

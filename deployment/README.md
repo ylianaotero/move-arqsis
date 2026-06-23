@@ -36,6 +36,8 @@ Migraciones SQL (orden lexicográfico):
 | `008_transfer_started_at.sql` | Columna `started_at` (F13) |
 | `009_driver_schedule_index.sql` | Índice de agenda por conductor (F12/F13) |
 | `010_transfer_completed_at.sql` | Columna `completed_at` (F17) |
+| `014_category_rules_vehicle.sql` | Reglas F8: `requires_refrigeration`, `allowed_vehicle_types` |
+| `015_transfer_categories.sql` | Snapshot `categories` en transfers (desde `bookings.created`) |
 
 Para regenerar el seed tras cambiar el CSV: `npm run generate:categories-seed`.
 

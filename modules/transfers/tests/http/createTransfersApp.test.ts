@@ -5,11 +5,27 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTransfersApp } from '../../src/http/createTransfersServer';
 import { createTransfersModule, type TransfersModule } from '../../src/bootstrap/transfersModule';
 import { ZoneType } from '../../src/domain/Zone';
+import type { BookingCategorySnapshot } from '@move/shared/domain';
 import { VALID_BOUNDARY_VERTICES, VALID_POLYGON, validZoneBody } from '../shared/zoneFixtures';
 
 let server: Server;
 let baseUrl: string;
 let transfersModule: TransfersModule;
+
+function defaultCategories(
+    categoryId = '56',
+    overrides: Partial<BookingCategorySnapshot> = {}
+): BookingCategorySnapshot[] {
+    return [
+        {
+            categoryId,
+            requiresRefrigeration: false,
+            allowedVehicleTypes: [],
+            generatesAlerts: false,
+            ...overrides,
+        },
+    ];
+}
 
 function validVehicleBody(overrides: Record<string, unknown> = {}): object {
     return {
@@ -285,8 +301,7 @@ describe('createTransfersApp assignment (F12)', () => {
             bookingId,
             customerId: 'customer-1',
             companyId: null,
-            categoryIds: ['56'],
-            generatesAlerts: false,
+            categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
             origin: 'Centro',
             destination: 'Pocitos',
@@ -444,8 +459,7 @@ describe('createTransfersApp start transfer (F13)', () => {
             bookingId,
             customerId: 'customer-1',
             companyId: null,
-            categoryIds: ['56'],
-            generatesAlerts: false,
+            categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
             origin: 'Centro',
             destination: 'Pocitos',
@@ -525,8 +539,7 @@ describe('createTransfersApp start transfer (F13)', () => {
             bookingId: 'booking-f13-not-assigned',
             customerId: 'customer-1',
             companyId: null,
-            categoryIds: ['56'],
-            generatesAlerts: false,
+            categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
             origin: 'Centro',
             destination: 'Pocitos',
@@ -574,8 +587,7 @@ describe('createTransfersApp complete transfer (F17)', () => {
             bookingId,
             customerId: 'customer-1',
             companyId: null,
-            categoryIds: ['56'],
-            generatesAlerts: false,
+            categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
             origin: 'Centro',
             destination: 'Pocitos',
@@ -634,8 +646,7 @@ describe('createTransfersApp complete transfer (F17)', () => {
             bookingId: 'booking-f17-not-started',
             customerId: 'customer-1',
             companyId: null,
-            categoryIds: ['56'],
-            generatesAlerts: false,
+            categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
             origin: 'Centro',
             destination: 'Pocitos',
@@ -704,7 +715,7 @@ describe('createTransfersApp active transfers (F18)', () => {
             bookingId,
             customerId: 'customer-1',
             companyId: null,
-            categoryIds: ['56'],
+            categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
             origin: 'Centro',
             destination: 'Aeropuerto',
@@ -747,7 +758,7 @@ describe('createTransfersApp active transfers (F18)', () => {
             bookingId: 'booking-f18-completed',
             customerId: 'customer-1',
             companyId: null,
-            categoryIds: ['56'],
+            categories: defaultCategories('56'),
             date: '2026-06-16T14:00:00.000Z',
             origin: 'Pocitos',
             destination: 'Centro',

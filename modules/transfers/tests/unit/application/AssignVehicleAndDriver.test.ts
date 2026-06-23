@@ -276,4 +276,42 @@ describe('AssignVehicleAndDriver (F12)', () => {
             useCase.execute({ transferId: 'missing', vehicleId: 'van-1', driverId: 'driver-1' })
         ).rejects.toBeInstanceOf(TransfersNotFoundError);
     });
+
+    it('rejects vehicle that does not meet category type hierarchy', async () => {
+        const { useCase } = await buildUseCase({
+            transfers: [
+                sampleTransfer({
+                    categories: [
+                        {
+                            categoryId: '56',
+                            requiresRefrigeration: false,
+                            allowedVehicleTypes: ['van'],
+                            generatesAlerts: false,
+                        },
+                    ],
+                }),
+            ],
+            vehicles: [
+                {
+                    id: 'auto-1',
+                    licensePlate: 'AUTO001',
+                    type: 'auto',
+                    capacity: 500,
+                    available: true,
+                    gpsDeviceId: 'gps-auto',
+                    customCharacteristics: {},
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                },
+            ],
+        });
+
+        await expect(
+            useCase.execute({
+                transferId: 'transfer-1',
+                vehicleId: 'auto-1',
+                driverId: 'driver-laura',
+            })
+        ).rejects.toBeInstanceOf(TransfersValidationError);
+    });
 });

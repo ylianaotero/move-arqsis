@@ -7,6 +7,7 @@ import {
     TransfersValidationError,
 } from '../domain/errors';
 import { TransferStatus, totalGoodsLoad, type Transfer } from '../domain/Transfer';
+import { validateVehicleForBookingCategories } from '../domain/vehicleCategoryRules';
 import type { TransferRepository } from './ports/TransferRepository';
 import type { VehicleRepository } from './ports/VehicleRepository';
 
@@ -71,6 +72,14 @@ export class AssignVehicleAndDriver {
             throw new TransfersValidationError([
                 `Vehicle capacity (${vehicle.capacity}) is insufficient for goods load (${requiredLoad}).`,
             ]);
+        }
+
+        const categoryRuleErrors = validateVehicleForBookingCategories(
+            transfer.categories,
+            vehicle
+        );
+        if (categoryRuleErrors.length > 0) {
+            throw new TransfersValidationError(categoryRuleErrors);
         }
 
         const vehicleConflicts = await this.deps.transferRepository.findScheduleConflicts(

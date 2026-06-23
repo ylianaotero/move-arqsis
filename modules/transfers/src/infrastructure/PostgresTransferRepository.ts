@@ -1,5 +1,6 @@
 import type pg from 'pg';
 
+import type { BookingCategorySnapshot } from '@move/shared/domain';
 import { buildQueryPage, pageOffset } from '@move/shared/application';
 
 import type { TransferRepository } from '../application/ports/TransferRepository';
@@ -27,7 +28,15 @@ interface TransferRow {
     started_at: Date | null;
     completed_at: Date | null;
     generates_alerts: boolean;
+    categories: BookingCategorySnapshot[];
 }
+
+const TRANSFER_COLUMNS = `
+    id, booking_id, customer_id, status, created_at,
+    scheduled_at, origin, destination, goods,
+    vehicle_id, driver_id, assigned_at, started_at, completed_at,
+    generates_alerts, categories
+`;
 
 export class PostgresTransferRepository implements TransferRepository {
     constructor(private readonly pool: pg.Pool) {}
@@ -39,9 +48,9 @@ export class PostgresTransferRepository implements TransferRepository {
                 id, booking_id, customer_id, status, created_at,
                 scheduled_at, origin, destination, goods,
                 vehicle_id, driver_id, assigned_at, started_at, completed_at,
-                generates_alerts
+                generates_alerts, categories
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
             ON CONFLICT (id) DO UPDATE SET
                 booking_id = EXCLUDED.booking_id,
                 customer_id = EXCLUDED.customer_id,
@@ -56,7 +65,8 @@ export class PostgresTransferRepository implements TransferRepository {
                 assigned_at = EXCLUDED.assigned_at,
                 started_at = EXCLUDED.started_at,
                 completed_at = EXCLUDED.completed_at,
-                generates_alerts = EXCLUDED.generates_alerts
+                generates_alerts = EXCLUDED.generates_alerts,
+                categories = EXCLUDED.categories
             `,
             [
                 transfer.id,
@@ -74,6 +84,7 @@ export class PostgresTransferRepository implements TransferRepository {
                 transfer.startedAt,
                 transfer.completedAt,
                 transfer.generatesAlerts,
+                JSON.stringify(transfer.categories),
             ]
         );
     }
@@ -81,11 +92,7 @@ export class PostgresTransferRepository implements TransferRepository {
     async findById(id: string): Promise<Transfer | null> {
         const result = await this.pool.query<TransferRow>(
             `
-            SELECT
-                id, booking_id, customer_id, status, created_at,
-                scheduled_at, origin, destination, goods,
-                vehicle_id, driver_id, assigned_at, started_at, completed_at,
-                generates_alerts
+            SELECT ${TRANSFER_COLUMNS}
             FROM transfers
             WHERE id = $1
             `,
@@ -98,11 +105,7 @@ export class PostgresTransferRepository implements TransferRepository {
     async findByBookingId(bookingId: string): Promise<Transfer | null> {
         const result = await this.pool.query<TransferRow>(
             `
-            SELECT
-                id, booking_id, customer_id, status, created_at,
-                scheduled_at, origin, destination, goods,
-                vehicle_id, driver_id, assigned_at, started_at, completed_at,
-                generates_alerts
+            SELECT ${TRANSFER_COLUMNS}
             FROM transfers
             WHERE booking_id = $1
             `,
@@ -115,11 +118,7 @@ export class PostgresTransferRepository implements TransferRepository {
     async list(): Promise<Transfer[]> {
         const result = await this.pool.query<TransferRow>(
             `
-            SELECT
-                id, booking_id, customer_id, status, created_at,
-                scheduled_at, origin, destination, goods,
-                vehicle_id, driver_id, assigned_at, started_at, completed_at,
-                generates_alerts
+            SELECT ${TRANSFER_COLUMNS}
             FROM transfers
             ORDER BY created_at DESC
             `
@@ -166,10 +165,7 @@ export class PostgresTransferRepository implements TransferRepository {
 
         const result = await this.pool.query<TransferRow>(
             `
-            SELECT
-                id, booking_id, customer_id, status, created_at,
-                scheduled_at, origin, destination, goods,
-                vehicle_id, driver_id, assigned_at, started_at, completed_at
+            SELECT ${TRANSFER_COLUMNS}
             FROM transfers
             ${whereSql}
             ORDER BY started_at DESC NULLS LAST,
@@ -199,11 +195,7 @@ export class PostgresTransferRepository implements TransferRepository {
         const column = resource === 'vehicle' ? 'vehicle_id' : 'driver_id';
         const result = await this.pool.query<TransferRow>(
             `
-            SELECT
-                id, booking_id, customer_id, status, created_at,
-                scheduled_at, origin, destination, goods,
-                vehicle_id, driver_id, assigned_at, started_at, completed_at,
-                generates_alerts
+            SELECT ${TRANSFER_COLUMNS}
             FROM transfers
             WHERE ${column} = $1
               AND scheduled_at = $2
@@ -239,5 +231,6 @@ function mapTransferRow(row: TransferRow): Transfer {
         startedAt: row.started_at,
         completedAt: row.completed_at,
         generatesAlerts: row.generates_alerts,
+        categories: row.categories ?? [],
     };
 }

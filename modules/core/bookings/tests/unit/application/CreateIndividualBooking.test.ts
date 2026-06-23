@@ -19,7 +19,15 @@ let repository: InMemoryBookingRepository;
 let operatorNotifier: InMemoryOperatorNotifier;
 let sequence: number;
 const eventPublisher = { publish: async () => {} };
-const alertPolicy = { bookingGeneratesAlerts: async () => false };
+const categorySnapshotProvider = {
+    snapshotsForCategoryIds: async (categoryIds: readonly string[]) =>
+        categoryIds.map((categoryId) => ({
+            categoryId,
+            requiresRefrigeration: false,
+            allowedVehicleTypes: [] as string[],
+            generatesAlerts: false,
+        })),
+};
 
 function build(classifier = createStubClassifier({ 'a monitor': '56' })): CreateIndividualBooking {
     return new CreateIndividualBooking({
@@ -29,7 +37,7 @@ function build(classifier = createStubClassifier({ 'a monitor': '56' })): Create
         repository,
         operatorNotifier,
         eventPublisher,
-        alertPolicy,
+        categorySnapshotProvider,
     });
 }
 
