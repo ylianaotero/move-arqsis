@@ -176,7 +176,7 @@ En la UI de Rabbit (`15672`) podés inspeccionar el exchange `move.domain.events
 
 **Eventos F18:** cuando telemetry detecta una alerta (F15), publica `telemetry.alert.triggered`; transfers actualiza su proyección local `projected_active_alerts` y enriquece `GET /transfers?active=true` sin llamar a telemetry por HTTP.
 
-**Eventos asíncronos (cross-container)** cuando `RABBITMQ_URL` está definida:
+**Eventos asíncronos (cross-container)** cuando `RABBITMQ_URL` está definida. Detalle de la separación telemetry ↔ transfers e integración: [ADR 006](../docs/adrs/006-telemetry-y-transfers.md).
 
 | Evento | Productor | Consumidor | Uso |
 | -------- | --------- | ---------- | --- |
