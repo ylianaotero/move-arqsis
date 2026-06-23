@@ -1,5 +1,5 @@
 import type { Clock, EventPublisher, IdGenerator } from '@move/shared/application';
-import { TELEMETRY_ALERT_TRIGGERED } from '@move/shared/domain';
+import { TELEMETRY_ALERT_RESOLVED, TELEMETRY_ALERT_TRIGGERED } from '@move/shared/domain';
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 import { point } from '@turf/helpers';
 
@@ -21,7 +21,7 @@ export interface DetectGpsSituationsDeps {
     prolongedStopRadiusMeters: number;
 }
 
-/** F15/F16: detect red-zone entry and prolonged stop; persist active alerts. */
+/** Detect red zone entry and prolonged stop, and auto resolve when situation clears. */
 export class DetectGpsSituations implements GpsSituationDetector {
     constructor(private readonly deps: DetectGpsSituationsDeps) {}
 
@@ -43,19 +43,20 @@ export class DetectGpsSituations implements GpsSituationDetector {
         const insideRedZone = redZones.some((zone) =>
             booleanPointInPolygon(positionPoint, zone.polygon)
         );
-        if (!insideRedZone) {
-            return;
-        }
 
+        // Check if there is already an active alert for this transfer and type.
         const existing = await this.deps.alertRepository.findActiveByTransferAndType(
             input.transfer.id,
             AlertType.RedZoneEntry
         );
-        if (existing) {
-            return;
-        }
 
-        const alert = this.buildAlert({
+         // If the position is inside a red zone and there is no active alert, create a new alert and publish the event.
+        if (insideRedZone) {
+            if (existing) {
+                return; 
+            }
+
+            const alert = this.buildAlert({
                 transferId: input.transfer.id,
                 type: AlertType.RedZoneEntry,
                 description: 'Vehicle entered a red zone during transfer.',
@@ -63,44 +64,47 @@ export class DetectGpsSituations implements GpsSituationDetector {
                 longitude: input.position.longitude,
                 triggeredAt: input.position.recordedAt,
             });
-        await this.deps.alertRepository.save(alert);
-        await this.publishAlertTriggered(alert);
+            await this.deps.alertRepository.save(alert);
+            await this.publishAlertTriggered(alert);
+            return;
+        }
+
+        // If there is already an active alert, and the position is not inside a red zone right now, resolve the alert.
+        if (existing) {
+            await this.resolveAlert(existing, input.position.recordedAt);
+        }
     }
 
+    // Check if the vehicle is stopped for more than the prolonged stop minutes
     private async detectProlongedStop(input: GpsSituationDetectorInput): Promise<void> {
+        // Get the positions of the vehicle in the last prolonged stop minutes.
         const windowStart = new Date(
             input.position.recordedAt.getTime() -
-                this.deps.prolongedStopMinutes * 60 * 1000
+                this.deps.prolongedStopMinutes * 60 * 1000 
         );
+
+        // Check if the vehicle is stopped for more than the prolonged stop minutes.
         const recentPositions = await this.deps.gpsPositionRepository.listRecentByTransfer(
             input.transfer.id,
             windowStart
         );
 
-        if (recentPositions.length < 2) {
-            return;
-        }
+        const isProlongedStop =
+            recentPositions.length >= 2 &&
+            this.arePositionsWithinStopRadius(recentPositions);
 
-        // Check if all positions are within the prolonged stop radius.
-        const anchor = recentPositions[0]!;
-        const allWithinRadius = recentPositions.every((entry) =>
-            distanceMeters(anchor.latitude, anchor.longitude, entry.latitude, entry.longitude) <=
-            this.deps.prolongedStopRadiusMeters
-        );
-        if (!allWithinRadius) {
-            return;
-        }
-
-        // Check if there is already an active alert for this transfer and type.
         const existing = await this.deps.alertRepository.findActiveByTransferAndType(
             input.transfer.id,
             AlertType.ProlongedStop
         );
-        if (existing) {
-            return;
-        }
 
-        const alert = this.buildAlert({
+        // If the vehicle is stopped for more than the prolonged stop minutes and there is no active alert, create a new alert and publish the event.
+        if (isProlongedStop) {
+            if (existing) {
+                return;
+            }
+
+            const alert = this.buildAlert({
                 transferId: input.transfer.id,
                 type: AlertType.ProlongedStop,
                 description: `Vehicle stopped for more than ${this.deps.prolongedStopMinutes} minutes.`,
@@ -108,8 +112,38 @@ export class DetectGpsSituations implements GpsSituationDetector {
                 longitude: input.position.longitude,
                 triggeredAt: input.position.recordedAt,
             });
-        await this.deps.alertRepository.save(alert);
-        await this.publishAlertTriggered(alert);
+            await this.deps.alertRepository.save(alert);
+            await this.publishAlertTriggered(alert);
+            return;
+        }
+
+        // If there is already an active alert, and the vehicle is not stopped right now, resolve the alert.
+        if (existing) {
+            await this.resolveAlert(existing, input.position.recordedAt);
+        }
+    }
+
+    private arePositionsWithinStopRadius(positions: GpsPosition[]): boolean {
+        const anchor = positions[0]!;
+        return positions.every(
+            (entry) =>
+                distanceMeters(
+                    anchor.latitude,
+                    anchor.longitude,
+                    entry.latitude,
+                    entry.longitude
+                ) <= this.deps.prolongedStopRadiusMeters
+        );
+    }
+
+    private async resolveAlert(alert: Alert, resolvedAt: Date): Promise<void> {
+        const resolved: Alert = {
+            ...alert,
+            status: AlertStatus.Resolved,
+            resolvedAt,
+        };
+        await this.deps.alertRepository.save(resolved);
+        await this.publishAlertResolved(resolved);
     }
 
     private async publishAlertTriggered(alert: Alert): Promise<void> {
@@ -132,6 +166,27 @@ export class DetectGpsSituations implements GpsSituationDetector {
             });
         } catch (error) {
             console.error('[telemetry] failed to publish telemetry.alert.triggered', error);
+        }
+    }
+
+    private async publishAlertResolved(alert: Alert): Promise<void> {
+        const publisher = this.deps.eventPublisher;
+        if (!publisher || !alert.resolvedAt) {
+            return;
+        }
+
+        try {
+            await publisher.publish({
+                topic: TELEMETRY_ALERT_RESOLVED,
+                payload: {
+                    alertId: alert.id,
+                    transferId: alert.transferId,
+                    resolvedAt: alert.resolvedAt.toISOString(),
+                },
+                occurredAt: alert.resolvedAt,
+            });
+        } catch (error) {
+            console.error('[telemetry] failed to publish telemetry.alert.resolved', error);
         }
     }
 

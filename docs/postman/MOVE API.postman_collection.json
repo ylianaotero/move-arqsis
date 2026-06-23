@@ -3574,7 +3574,7 @@
                   "host": ["{{telemetryBaseUrl}}"],
                   "path": ["telemetry", "alerts"]
                 },
-                "description": "F16: lista alertas (activas y resueltas). Tras ingesta GPS dentro de zona roja (F9 + F15) o detención prolongada, deberían aparecer entradas con `status: active`."
+                "description": "F16: lista alertas (activas y resueltas). Tras ingesta GPS dentro de zona roja (F9 + F15) o detención prolongada, aparecen entradas `status: active`; al salir de la zona o reanudar movimiento se auto-resuelven (`status: resolved`)."
               },
               "response": []
             },
