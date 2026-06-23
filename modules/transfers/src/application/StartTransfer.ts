@@ -1,4 +1,5 @@
-import type { Clock } from '@move/shared/application';
+import type { Clock, EventPublisher } from '@move/shared/application';
+import { TRANSFER_STARTED } from '@move/shared/domain';
 
 import {
     TransfersConflictError,
@@ -7,6 +8,7 @@ import {
 } from '../domain/errors';
 import { TransferStatus, type Transfer } from '../domain/Transfer';
 import type { TransferRepository } from './ports/TransferRepository';
+import type { VehicleRepository } from './ports/VehicleRepository';
 
 export interface StartTransferInput {
     transferId: string;
@@ -16,6 +18,8 @@ export interface StartTransferInput {
 
 export interface StartTransferDeps {
     transferRepository: TransferRepository;
+    vehicleRepository: VehicleRepository;
+    eventPublisher: EventPublisher;
     clock: Clock;
 }
 
@@ -106,6 +110,31 @@ export class StartTransfer {
             startedAt,
         };
         await this.deps.transferRepository.save(started);
+
+        const vehicle = await this.deps.vehicleRepository.findById(transfer.vehicleId);
+        if (vehicle) {
+            const categoryIds = [
+                ...new Set(started.goods.map((good) => good.categoryId)),
+            ];
+            try {
+                await this.deps.eventPublisher.publish({
+                    topic: TRANSFER_STARTED,
+                    payload: {
+                        transferId: started.id,
+                        vehicleId: started.vehicleId!,
+                        driverId: started.driverId!,
+                        gpsDeviceId: vehicle.gpsDeviceId,
+                        categoryIds,
+                        generatesAlerts: started.generatesAlerts,
+                        startedAt: startedAt.toISOString(),
+                    },
+                    occurredAt: startedAt,
+                });
+            } catch (error) {
+                console.error('[transfers] failed to publish transfers.started', error);
+            }
+        }
+
         return started;
     }
 }

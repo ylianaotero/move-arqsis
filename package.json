@@ -7,13 +7,16 @@
     "modules/core/catalog",
     "modules/core/bookings",
     "modules/transfers",
+    "modules/telemetry",
     "modules/core",
     "modules/api"
   ],
   "scripts": {
-    "build": "npm run build -w @move/shared && npm run build -w @move/filters && npm run build -w @move/catalog && npm run build -w @move/bookings && npm run build -w @move/transfers && npm run build -w @move/core && npm run build -w @move/api",
+    "build": "npm run build -w @move/shared && npm run build -w @move/filters && npm run build -w @move/catalog && npm run build -w @move/bookings && npm run build -w @move/transfers && npm run build -w @move/telemetry && npm run build -w @move/core && npm run build -w @move/api",
     "migrate:build": "tsc -p deployment/tsconfig.json",
     "migrate": "node deployment/dist/migrate.js",
+    "migrate:telemetry:build": "tsc -p deployment/tsconfig.json",
+    "migrate:telemetry": "node deployment/dist/migrate-telemetry.js",
     "generate:categories-seed": "npm run build -w @move/shared && node deployment/scripts/generate-categories-seed.mjs",
     "seed:volume": "node deployment/scripts/seed-volume.mjs",
     "bench:r2:k6": "k6 run deployment/k6/r2-letter.js",
@@ -26,10 +29,13 @@
     "core:start": "npm run start -w @move/core",
     "transfers:dev": "npm run dev -w @move/transfers",
     "transfers:start": "npm run start -w @move/transfers",
+    "telemetry:dev": "npm run dev -w @move/telemetry",
+    "telemetry:start": "npm run start -w @move/telemetry",
     "api:dev": "npm run dev -w @move/api",
     "api:start": "npm run start -w @move/api",
     "demo:classify": "npx tsx scripts/demo-classification-pipeline.ts",
-    "demo:reserva": "npx tsx scripts/demo-create-reservation.ts"
+    "demo:reserva": "npx tsx scripts/demo-create-reservation.ts",
+    "demo:gps": "npx tsx scripts/gps-simulator.ts"
   },
   "dependencies": {
     "pg": "^8.13.1"

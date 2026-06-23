@@ -3,23 +3,29 @@
  * - Listados p95 < 500 ms, consultas p95 < 300 ms
  * - Carga máxima de fondo: 100 reservas/min + 50 conductores en simultáneo
  *
- * Telemetría GPS aún no desplegada: los conductores simulan carga vía GET /transfers.
+ * Conductores: POST /telemetry/gps cada 10 s (vía gateway por defecto).
+ * Sin vehículo/traslado activo por VU → 403. Tras `npm run seed:volume` (default --gps-drivers 50) → 201.
  *
- * Uso (con seed previo: npm run seed:volume):
+ * Uso (con seed previo: npm run seed:volume — incluye flota k6-gps-vu-* + proyección telemetry):
  *   k6 run deployment/k6/r2-letter.js
- *   BASE_URL=http://localhost:8080 TRANSFERS_URL=http://localhost:3100 k6 run deployment/k6/r2-letter.js
+ *   BASE_URL=http://localhost:8080 k6 run deployment/k6/r2-letter.js
+ *   GPS_BASE_URL=http://localhost:8080 BASE_URL=http://localhost:3000 k6 run deployment/k6/r2-letter.js
  */
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 
 const baseUrl = (__ENV.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
-const transfersUrl = (__ENV.TRANSFERS_URL || 'http://localhost:3100').replace(/\/$/, '');
+const gpsBaseUrl = (
+    __ENV.GPS_BASE_URL ||
+    (baseUrl.includes(':8080') ? baseUrl : 'http://localhost:8080')
+).replace(/\/$/, '');
 const customerId = __ENV.CUSTOMER_ID || 'loadtest-customer-heavy';
 const bookingId = __ENV.BOOKING_ID || 'loadtest-booking-00000000';
 const duration = __ENV.DURATION || '2m';
 
 const BOOKINGS_PER_MINUTE = Number(__ENV.BOOKINGS_PER_MINUTE || 100);
 const DRIVER_GPS_VUS = Number(__ENV.DRIVER_GPS_VUS || 50);
+const GPS_INTERVAL_SECONDS = Number(__ENV.GPS_INTERVAL_SECONDS || 10);
 const CUSTOMER_LIST_VUS = Number(__ENV.CUSTOMER_LIST_VUS || 25);
 const OPERATOR_QUEUE_VUS = Number(__ENV.OPERATOR_QUEUE_VUS || 5);
 const BOOKING_DETAIL_VUS = Number(__ENV.BOOKING_DETAIL_VUS || 15);
@@ -40,12 +46,12 @@ export const options = {
             exec: 'createBooking',
             tags: { scenario: 'write_bookings' },
         },
-        driver_gps_stub: {
+        driver_gps: {
             executor: 'constant-vus',
             vus: DRIVER_GPS_VUS,
             duration,
-            exec: 'driverGpsStub',
-            tags: { scenario: 'driver_gps_stub' },
+            exec: 'driverGps',
+            tags: { scenario: 'driver_gps' },
         },
         customer_bookings_list: {
             executor: 'constant-vus',
@@ -94,12 +100,23 @@ export function createBooking() {
     check(res, { 'POST booking 201': (r) => r.status === 201 });
 }
 
-export function driverGpsStub() {
-    const res = http.get(`${transfersUrl}/transfers`, {
-        tags: { scenario: 'driver_gps_stub' },
+export function driverGps() {
+    const deviceId = `k6-gps-vu-${__VU}`;
+    const payload = JSON.stringify({
+        deviceId,
+        latitude: -34.9 + (__VU % 100) * 0.0001,
+        longitude: -56.16 + (__VU % 100) * 0.0001,
+        recordedAt: new Date().toISOString(),
     });
-    check(res, { 'transfers list 200': (r) => r.status === 200 });
-    sleep(1);
+    const res = http.post(`${gpsBaseUrl}/telemetry/gps`, payload, {
+        headers: { 'Content-Type': 'application/json' },
+        tags: { scenario: 'driver_gps' },
+        responseCallback: http.expectedStatuses(201, 403),
+    });
+    check(res, {
+        'GPS ingest 201 or 403': (r) => r.status === 201 || r.status === 403,
+    });
+    sleep(GPS_INTERVAL_SECONDS);
 }
 
 export function listCustomerBookings() {
@@ -143,7 +160,7 @@ export function handleSummary(data) {
         stdout: [
             '',
             '=== R2 carga máxima (letra) ===',
-            `Escritura: ${BOOKINGS_PER_MINUTE} reservas/min | Conductores (stub GPS): ${DRIVER_GPS_VUS} VUs | Duración: ${duration}`,
+            `Escritura: ${BOOKINGS_PER_MINUTE} reservas/min | Conductores GPS: ${DRIVER_GPS_VUS} VUs (POST /telemetry/gps cada ${GPS_INTERVAL_SECONDS}s) | Duración: ${duration}`,
             line('customer_bookings_list', 'Listado cliente (customerId)') + '  [objetivo p95 < 500ms]',
             line('operator_classification_queue', 'Cola clasificación operador') + '  [objetivo p95 < 500ms]',
             line('booking_detail', 'Detalle reserva por id') + '  [objetivo p95 < 300ms]',

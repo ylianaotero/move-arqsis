@@ -7,6 +7,7 @@ import {
     EventBusOperatorNotifier,
     InMemoryOperatorNotifier,
     InMemoryBookingRepository,
+    type BookingAlertPolicy,
     type BookingRepository,
     type GoodsClassifier,
     type PreRegisteredGoodsProvider,
@@ -42,6 +43,8 @@ export interface CreateBookingsModuleOptions {
     operatorNotifier?: OperatorNotifier;
     /** Valida que las categorías asignadas por el operador existan (inyectado desde catalog). */
     isValidCategoryId?: (categoryId: string) => Promise<boolean>;
+    /** Resuelve generatesAlerts al publicar bookings.created. */
+    alertPolicy?: BookingAlertPolicy;
 }
 
 export interface BookingsModule {
@@ -83,6 +86,7 @@ export async function createBookingsModule(
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
     const queryBookings = new QueryBookings({ repository });
+    const alertPolicy = options.alertPolicy ?? noopBookingAlertPolicy();
 
     const createIndividualBooking = new CreateIndividualBooking({
         clock,
@@ -91,6 +95,7 @@ export async function createBookingsModule(
         repository,
         operatorNotifier,
         eventPublisher: crossContainerEventPublisher,
+        alertPolicy,
     });
 
     const createCompanyBooking = new CreateCompanyBooking({
@@ -99,6 +104,7 @@ export async function createBookingsModule(
         preRegisteredGoods: options.preRegisteredGoods,
         repository,
         eventPublisher: crossContainerEventPublisher,
+        alertPolicy,
     });
 
     const classifyBookingByOperator = new ClassifyBookingByOperator({
@@ -108,6 +114,7 @@ export async function createBookingsModule(
                 options.isValidCategoryId ?? (async () => true),
         },
         eventPublisher: crossContainerEventPublisher,
+        alertPolicy,
     });
 
     const rejectBookingByOperator = new RejectBookingByOperator({
@@ -127,5 +134,11 @@ export async function createBookingsModule(
         individualStrategyId,
         categories,
         categoriesCount: categories.length,
+    };
+}
+
+function noopBookingAlertPolicy(): BookingAlertPolicy {
+    return {
+        bookingGeneratesAlerts: async () => false,
     };
 }

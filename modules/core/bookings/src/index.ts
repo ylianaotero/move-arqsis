@@ -19,6 +19,7 @@ export type {
     PreRegisteredGoodsProvider,
     PreRegisteredCompanyGood,
 } from './application/ports/PreRegisteredGoodsProvider';
+export type { BookingAlertPolicy } from './application/ports/BookingAlertPolicy';
 export type { MoveCategoryValidator } from './application/ports/MoveCategoryValidator';
 export type { CustomerNotifier } from './application/ports/CustomerNotifier';
 

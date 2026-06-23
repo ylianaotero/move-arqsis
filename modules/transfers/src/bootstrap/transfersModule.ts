@@ -11,15 +11,24 @@ import {
 import { AssignVehicleAndDriver } from '../application/AssignVehicleAndDriver';
 import { CompleteTransfer } from '../application/CompleteTransfer';
 import { ManageVehicles } from '../application/ManageVehicles';
+import { ManageZones } from '../application/ManageZones';
 import { QueryTransfers } from '../application/QueryTransfers';
 import { RegisterTransferForBooking } from '../application/RegisterTransferForBooking';
 import { StartTransfer } from '../application/StartTransfer';
+import type { ActiveAlertsProjection } from '../application/ports/ActiveAlertsProjection';
 import type { TransferRepository } from '../application/ports/TransferRepository';
 import type { VehicleRepository } from '../application/ports/VehicleRepository';
+import type { ZoneRepository } from '../application/ports/ZoneRepository';
+import { registerActiveAlertsProjectionHandlers } from '../infrastructure/ActiveAlertsProjectionUpdater';
+import { InMemoryActiveAlertsProjection } from '../infrastructure/InMemoryActiveAlertsProjection';
 import { InMemoryTransferRepository } from '../infrastructure/InMemoryTransferRepository';
 import { InMemoryVehicleRepository } from '../infrastructure/InMemoryVehicleRepository';
+import { InMemoryZoneRepository } from '../infrastructure/InMemoryZoneRepository';
+import { PostgresActiveAlertsProjection } from '../infrastructure/PostgresActiveAlertsProjection';
 import { PostgresTransferRepository } from '../infrastructure/PostgresTransferRepository';
 import { PostgresVehicleRepository } from '../infrastructure/PostgresVehicleRepository';
+import { PostgresZoneRepository } from '../infrastructure/PostgresZoneRepository';
+import { ProjectionActiveAlertsLookup } from '../infrastructure/ProjectionActiveAlertsLookup';
 
 export interface TransfersModule {
     queryTransfers: QueryTransfers;
@@ -28,8 +37,11 @@ export interface TransfersModule {
     startTransfer: StartTransfer;
     completeTransfer: CompleteTransfer;
     manageVehicles: ManageVehicles;
+    manageZones: ManageZones;
     vehicleRepository: VehicleRepository;
+    zoneRepository: ZoneRepository;
     transferRepository: TransferRepository;
+    activeAlertsProjection: ActiveAlertsProjection;
 }
 
 export interface CreateTransfersModuleOptions {
@@ -39,6 +51,9 @@ export interface CreateTransfersModuleOptions {
     databaseUrl?: string;
     transferRepository?: TransferRepository;
     vehicleRepository?: VehicleRepository;
+    zoneRepository?: ZoneRepository;
+    /** F18 v2: local projection of telemetry active alerts. */
+    activeAlertsProjection?: ActiveAlertsProjection;
 }
 
 /**
@@ -49,8 +64,14 @@ export interface CreateTransfersModuleOptions {
 export function createTransfersModule(options: CreateTransfersModuleOptions = {}): TransfersModule {
     const repository = createTransferRepository(options);
     const vehicleRepository = createVehicleRepository(options);
+    const zoneRepository = createZoneRepository(options);
+    const activeAlertsProjection = createActiveAlertsProjection(options);
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
+
+    if (options.eventSubscriber) {
+        registerActiveAlertsProjectionHandlers(options.eventSubscriber, activeAlertsProjection);
+    }
 
     const rabbitMqUrl = resolveRabbitMqUrl();
     const crossContainerEventPublisher =
@@ -62,11 +83,22 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
         idGenerator,
         clock,
     });
-    const queryTransfers = new QueryTransfers({ repository, vehicleRepository });
+    const queryTransfers = new QueryTransfers({
+        repository,
+        vehicleRepository,
+        activeAlertsLookup: new ProjectionActiveAlertsLookup(activeAlertsProjection),
+    });
     const manageVehicles = new ManageVehicles({
         clock,
         idGenerator,
         vehicleRepository,
+        eventPublisher: crossContainerEventPublisher,
+    });
+    const manageZones = new ManageZones({
+        clock,
+        idGenerator,
+        zoneRepository,
+        eventPublisher: crossContainerEventPublisher,
     });
     const assignVehicleAndDriver = new AssignVehicleAndDriver({
         transferRepository: repository,
@@ -76,11 +108,14 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
     });
     const startTransfer = new StartTransfer({
         transferRepository: repository,
+        vehicleRepository,
+        eventPublisher: crossContainerEventPublisher,
         clock,
     });
     const completeTransfer = new CompleteTransfer({
         transferRepository: repository,
         vehicleRepository,
+        eventPublisher: crossContainerEventPublisher,
         clock,
     });
 
@@ -95,8 +130,11 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
         startTransfer,
         completeTransfer,
         manageVehicles,
+        manageZones,
         vehicleRepository,
+        zoneRepository,
         transferRepository: repository,
+        activeAlertsProjection,
     };
 }
 
@@ -124,4 +162,32 @@ function createVehicleRepository(options: CreateTransfersModuleOptions): Vehicle
     }
 
     return new InMemoryVehicleRepository();
+}
+
+function createZoneRepository(options: CreateTransfersModuleOptions): ZoneRepository {
+    if (options.zoneRepository) {
+        return options.zoneRepository;
+    }
+
+    const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
+    if (databaseUrl) {
+        return new PostgresZoneRepository(createPgPool(databaseUrl, 'transfers'));
+    }
+
+    return new InMemoryZoneRepository();
+}
+
+function createActiveAlertsProjection(
+    options: CreateTransfersModuleOptions
+): ActiveAlertsProjection {
+    if (options.activeAlertsProjection) {
+        return options.activeAlertsProjection;
+    }
+
+    const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
+    if (databaseUrl) {
+        return new PostgresActiveAlertsProjection(createPgPool(databaseUrl, 'transfers'));
+    }
+
+    return new InMemoryActiveAlertsProjection();
 }

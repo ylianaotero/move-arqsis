@@ -9,7 +9,7 @@ no encaja bien con la forma de cada dato ni con R7/R8.
 Cada servicio desplegable tiene el motor de almacenamiento que le corresponde y es dueño de sus
 datos. No es una base de datos por servicio como en el caso de los microservicios puros, `core` y `transfers`
 comparten una instancia PostgreSQL con schemas separados (`core`, `transfers`). Los módulos
-acceden solo por puertos de repositorio, y los adapters concretos (`Postgres*`, `Mongo*`,
+acceden solo por puertos de repositorio, y los adapters concretos (`Postgres*`,
 `InMemory*` en tests) viven en infraestructura. No usamos ORM.
 
 Dentro de `core`, los módulos `bookings` y `catalog` comparten el schema **`core`** porque corren
@@ -21,14 +21,15 @@ código (módulos + puertos).
 | Servicio desplegable | Módulos | Motor | Almacenamiento |
 | -------------------- | ------- | ----- | -------------- |
 | `core` | `bookings`, `catalog` | PostgreSQL | Instancia relacional **compartida** con `transfers`; schema **`core`** |
-| `transfers` | `transfers` | PostgreSQL | Misma instancia que `core`; schema **`transfers`** |
+| `transfers` | `transfers` | PostgreSQL | Misma instancia que `core`; schema **`transfers`** (traslados, vehículos, zonas) |
 | `payments` | `payments` | PostgreSQL | **Instancia propia** (pagos y auditoría, F6) |
 | `api` | usuarios, sesiones | PostgreSQL | **Instancia propia** (autenticación del gateway) |
-| `telemetry` | GPS (F14–F16) | MongoDB | **Instancia propia** |
+| `telemetry` | GPS | PostgreSQL | **Instancia propia** (`postgres-telemetry`; schema **`telemetry`**) |
 
 Las migraciones del núcleo relacional compartido (`core`, `transfers`) se versionan en SQL
-(`deployment/migrations/`) y se aplican al levantar Docker mediante un servicio `migrate` 
-(ver `deployment/README.md`).
+(`deployment/migrations/`) y se aplican al levantar Docker mediante un servicio `migrate`
+(ver `deployment/README.md`). Las migraciones de telemetría viven aparte
+(`deployment/migrations-telemetry/`) y se aplican contra la instancia dedicada.
 
 ### Vista de almacenamientos
 
@@ -43,13 +44,13 @@ flowchart TB
         pgApi["Instancia api usuarios"]
     end
 
-    mongoTelemetry["MongoDB telemetry"]
+    pgTelemetry["Instancia postgres-telemetry<br/>schema telemetry"]
 
     coreService["core"] --> schemaCore
     transfersService["transfers"] --> schemaTransfers
     paymentsService["payments"] --> pgPayments
     apiGateway["api"] --> pgApi
-    telemetryService["telemetry"] --> mongoTelemetry
+    telemetryService["telemetry"] --> pgTelemetry
 ```
 
 ## Por qué PostgreSQL para lo relacional
@@ -62,13 +63,20 @@ Elegimos **PostgreSQL** porque permite tener transacciones, integridad y consult
 
 Consideramos que MySQL u otro motor relacional OLTP sería correcto también, pero como no hay un requisito de la letra que imponga uno u otro, PostgreSQL es nuestra elección por el encaje con schemas y el stack.
 
-## Por qué MongoDB para telemetría
+## Por qué PostgreSQL dedicado para telemetría
 
 F14–F16 generan muchas escrituras de GPS (posición, timestamp, metadatos del vehículo), con
-volumen y ritmo distintos al núcleo de reservas (R8). Esos datos son semi-estructurados y se
-consultan por ventanas de tiempo más que por joins transaccionales. Un document store como
-**MongoDB** encaja mejor que tablas normalizadas para ese módulo, en una instancia separada que
-pueda escalar sin arrastrar la base transaccional.
+volumen y ritmo distintos al núcleo de reservas (R8). La traza GPS sola podría vivir en un
+document store, pero el módulo también persiste **alertas con estado** (F16), consultas por
+ventanas temporales (detención prolongada en F15), eventos `telemetry.alert.*` hacia transfers
+(proyección F18 `projected_active_alerts`) y auditoría/demo en SQL. Eso encaja mejor en tablas (`gps_positions`, `alerts`) que en documentos
+sueltos.
+
+Elegimos PostgreSQL en una instancia aparte (`postgres-telemetry`, schema `telemetry`) porque nos permite tener aislamiento, ya que el 
+pico de ingesta de datos del GPS no compite con las transacciones de BD1 ni con los pools de `core` o `transfers`. 
+Además, no agregamos complejidad porque `core` o `transfers` ya tienen mucho desarrollo para integración con postgres. 
+
+Consideramos MongoDB para la traza pura, pero descartamos mezclar motores sin ganancia clara frente a una instancia relacional dedicada que cubre traza + alertas + consultas operativas.
 
 ## Consecuencias
 
@@ -80,7 +88,7 @@ pueda escalar sin arrastrar la base transaccional.
 
 **Negativas:**
 
-- Varias instancias que operar (relacional compartida + payments + api + Mongo).
+- Varias instancias que operar (relacional compartida + payments + api + postgres-telemetry).
 - La instancia relacional compartida por `core` y `transfers` sigue siendo un dominio de fallo
   común para esos dos servicios; lo mitigamos con schemas y pools separados (ADR 002).
 

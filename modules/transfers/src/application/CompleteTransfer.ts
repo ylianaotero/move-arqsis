@@ -1,4 +1,5 @@
-import type { Clock } from '@move/shared/application';
+import type { Clock, EventPublisher } from '@move/shared/application';
+import { TRANSFER_COMPLETED } from '@move/shared/domain';
 
 import {
     TransfersConflictError,
@@ -18,6 +19,7 @@ export interface CompleteTransferInput {
 export interface CompleteTransferDeps {
     transferRepository: TransferRepository;
     vehicleRepository: VehicleRepository;
+    eventPublisher: EventPublisher;
     clock: Clock;
 }
 
@@ -92,6 +94,21 @@ export class CompleteTransfer {
                 available: true,
                 updatedAt: completedAt,
             });
+
+            try {
+                await this.deps.eventPublisher.publish({
+                    topic: TRANSFER_COMPLETED,
+                    payload: {
+                        transferId: completed.id,
+                        vehicleId: completed.vehicleId!,
+                        gpsDeviceId: vehicle.gpsDeviceId,
+                        completedAt: completedAt.toISOString(),
+                    },
+                    occurredAt: completedAt,
+                });
+            } catch (error) {
+                console.error('[transfers] failed to publish transfers.completed', error);
+            }
         }
 
         return completed;

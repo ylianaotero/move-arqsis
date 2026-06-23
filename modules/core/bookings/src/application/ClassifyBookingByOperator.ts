@@ -13,6 +13,7 @@ import type { EventPublisher } from '@move/shared/application';
 
 import type { BookingRepository } from './ports/BookingRepository';
 import type { MoveCategoryValidator } from './ports/MoveCategoryValidator';
+import type { BookingAlertPolicy } from './ports/BookingAlertPolicy';
 import { publishBookingCreated } from './publishBookingCreated';
 
 export interface GoodClassificationAssignment {
@@ -30,6 +31,7 @@ export interface ClassifyBookingByOperatorDeps {
     repository: BookingRepository;
     categoryValidator: MoveCategoryValidator;
     eventPublisher: EventPublisher;
+    alertPolicy: BookingAlertPolicy;
 }
 
 /**
@@ -99,7 +101,7 @@ export class ClassifyBookingByOperator {
         booking.status = BookingStatus.ReadyForPayment;
         await this.deps.repository.save(booking);
 
-        await publishBookingCreated(this.deps.eventPublisher, booking);
+        await publishBookingCreated(this.deps.eventPublisher, booking, this.deps.alertPolicy);
 
         return booking;
     }

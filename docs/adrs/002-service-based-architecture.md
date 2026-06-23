@@ -8,8 +8,8 @@ Adoptamos una arquitectura orientada a servicios, donde el código se organiza e
 
 1. `api` (fachada HTTP y políticas)
 2. `bookings` (reservas y flujo comercial — F4–F7, F19)
-3. `catalog` (categorías, reglas, zonas — F3, F8–F9)
-4. `transfers` (vehículos, asignación y ciclo de vida del traslado — F10, F12, F13, F17)
+3. `catalog` (categorías, reglas, preregistro — F3, F8)
+4. `transfers` (zonas, vehículos, asignación y ciclo de vida del traslado — F9, F10, F12, F13, F17, F18)
 5. `telemetry` (ingesta GPS, detección y alertas — F14–F16)
 6. `payments` (integración con pasarela de pagos en F6 como componente intercambiable)
 
@@ -23,7 +23,7 @@ Definimos los siguientes servicios desplegables (cada uno en su propio contenedo
 2. **`bookings` + `catalog` agrupados en un único servicio/proceso**: comparten contenedor porque entre ellos hay una dependencia directa y síncrona (F4.2 usa el preregistro de `catalog`, y la clasificación/reglas de F8 también). Mantenerlos en el mismo proceso evita llamadas de red entre ambos y conserva consistencia fuerte; `catalog` de todos modos "falla con" `bookings` desde el punto de vista funcional.
 3. `transfers`: servicio/proceso separado.
 4. `payments`: servicio separado con su propio almacenamiento (`BD2`).
-5. `telemetry`: servicio separado con almacenamiento propio (MongoDB), por el alto volumen de GPS.
+5. `telemetry`: servicio separado con almacenamiento propio (PostgreSQL dedicado, ver [ADR 005](005-almacenamiento-y-motores.md)), por el alto volumen de GPS y el aislamiento frente a `BD1`.
 
 `transfers` y el servicio `bookings`+`catalog` **comparten una misma base de datos relacional (`BD1`)**. El motor elegido es **PostgreSQL** (ver [ADR 005](005-almacenamiento-y-motores.md)). Esto es lo que mantiene la arquitectura como *service based* y no como microservicios puros: en microservicios cada servicio tendría su propia base, mientras que acá la base compartida es una elección deliberada por consistencia y simplicidad operativa para un equipo de tres personas.
 

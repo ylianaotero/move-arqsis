@@ -19,6 +19,7 @@ let repository: InMemoryBookingRepository;
 let operatorNotifier: InMemoryOperatorNotifier;
 let sequence: number;
 const eventPublisher = { publish: async () => {} };
+const alertPolicy = { bookingGeneratesAlerts: async () => false };
 
 function build(classifier = createStubClassifier({ 'a monitor': '56' })): CreateIndividualBooking {
     return new CreateIndividualBooking({
@@ -28,6 +29,7 @@ function build(classifier = createStubClassifier({ 'a monitor': '56' })): Create
         repository,
         operatorNotifier,
         eventPublisher,
+        alertPolicy,
     });
 }
 

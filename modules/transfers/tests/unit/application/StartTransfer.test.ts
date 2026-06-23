@@ -8,7 +8,9 @@ import {
     TransfersValidationError,
 } from '../../../src/domain/errors';
 import { InMemoryTransferRepository } from '../../../src/infrastructure/InMemoryTransferRepository';
+import { InMemoryVehicleRepository } from '../../../src/infrastructure/InMemoryVehicleRepository';
 import { sampleTransfer } from '../../shared/transferRepository.contract';
+import { noopEventPublisher } from '../../doubles/noopEventPublisher';
 
 const SCHEDULED_AT = new Date('2026-06-15T14:00:00.000Z');
 const STARTED_AT = new Date('2026-06-16T11:00:00.000Z');
@@ -30,8 +32,23 @@ async function buildUseCase(transfers: ReturnType<typeof sampleTransfer>[] = [as
     for (const transfer of transfers) {
         await transferRepository.save(transfer);
     }
+    const vehicleRepository = new InMemoryVehicleRepository([
+        {
+            id: 'van-1',
+            licensePlate: 'ABC1234',
+            type: 'van',
+            capacity: 500,
+            available: false,
+            gpsDeviceId: 'gps-1',
+            customCharacteristics: {},
+            createdAt: new Date('2026-06-01T10:00:00.000Z'),
+            updatedAt: new Date('2026-06-16T10:00:00.000Z'),
+        },
+    ]);
     const useCase = new StartTransfer({
         transferRepository,
+        vehicleRepository,
+        eventPublisher: noopEventPublisher,
         clock: { now: () => STARTED_AT },
     });
     return { useCase, transferRepository };

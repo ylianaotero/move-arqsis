@@ -10,6 +10,13 @@ export interface ActiveTransferDriverSummary {
     id: string;
 }
 
+export interface ActiveTransferAlertSummary {
+    id: string;
+    type: string;
+    description: string;
+    triggeredAt: string;
+}
+
 export interface ActiveTransferListItem {
     id: string;
     origin: string;
@@ -17,4 +24,6 @@ export interface ActiveTransferListItem {
     status: TransferStatus;
     vehicle: ActiveTransferVehicleSummary | null;
     driver: ActiveTransferDriverSummary | null;
+    hasActiveAlerts: boolean;
+    activeAlerts: ActiveTransferAlertSummary[];
 }

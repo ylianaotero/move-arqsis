@@ -26,6 +26,7 @@ export interface Transfer {
     assignedAt: Date | null;
     startedAt: Date | null;
     completedAt: Date | null;
+    generatesAlerts: boolean;
 }
 
 /** Sum of goods load; missing size counts as 1 unit (F12 policy). */

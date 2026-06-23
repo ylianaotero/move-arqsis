@@ -9,6 +9,7 @@ import type { Clock, EventPublisher, IdGenerator } from '@move/shared/applicatio
 
 import type { BookingRepository } from './ports/BookingRepository';
 import type { PreRegisteredGoodsProvider } from './ports/PreRegisteredGoodsProvider';
+import type { BookingAlertPolicy } from './ports/BookingAlertPolicy';
 import { publishBookingCreated } from './publishBookingCreated';
 
 export interface CreateCompanyBookingInput {
@@ -27,6 +28,7 @@ export interface CreateCompanyBookingDeps {
     preRegisteredGoods: PreRegisteredGoodsProvider;
     repository: BookingRepository;
     eventPublisher: EventPublisher;
+    alertPolicy: BookingAlertPolicy;
 }
 
 /**
@@ -64,7 +66,7 @@ export class CreateCompanyBooking {
             createdAt: this.deps.clock.now(),
         };
         await this.deps.repository.save(booking);
-        await publishBookingCreated(this.deps.eventPublisher, booking);
+        await publishBookingCreated(this.deps.eventPublisher, booking, this.deps.alertPolicy);
         return booking;
     }
 

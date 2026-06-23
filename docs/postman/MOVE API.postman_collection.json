@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "25822767-a5cd-4dca-8b8f-e736f91f71b6",
     "name": "MOVE API",
-    "description": "Colección maestra de la API de MOVE. Las carpetas se organizan por módulo/recurso (igual que los routers: /catalog, /bookings, /transfers).\n\n**URLs:** `baseUrl` apunta a **core** directo (`http://localhost:3000` con `npm run core:dev`). Con Docker Compose usar `gatewayUrl` (`http://localhost:8080`) — el gateway reenvía `/bookings`, `/catalog`, `/transfers`.\n\n**Listados F7 (cliente):** `GET /bookings?customerId=...&pageSize=50` → `{ items, page, pageSize, totalItems, totalPages }`.\n\n**Listados operador (sin customerId):** `GET /bookings?pageSize=50` → todas las reservas paginadas (más recientes primero). F19: añadir `status=REQUIRES_MANUAL_CLASSIFICATION` (FIFO, paginado).\n\nLevantar core: `npm run core:dev` (opcional `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=keyword`). Seed R2: `npm run seed:volume`.",
+    "description": "Colección maestra de la API de MOVE. Las carpetas se organizan por módulo/recurso (igual que los routers: /catalog, /bookings, /transfers, /telemetry).\n\n**URLs:** `baseUrl` apunta a **core** directo (`http://localhost:3000` con `npm run core:dev`). Con Docker Compose usar `gatewayUrl` / `transfersBaseUrl` / `telemetryBaseUrl` (`http://localhost:8080`) — el gateway reenvía `/bookings`, `/catalog`, `/transfers` y `/telemetry`.\n\n**Listados F7 (cliente):** `GET /bookings?customerId=...&pageSize=50` → `{ items, page, pageSize, totalItems, totalPages }`.\n\n**Listados operador (sin customerId):** `GET /bookings?pageSize=50` → todas las reservas paginadas (más recientes primero). F19: añadir `status=REQUIRES_MANUAL_CLASSIFICATION` (FIFO, paginado).\n\n**Demo GPS (F14–F16):** Transfers (vehículo con `gpsDeviceId` → assign → `in_progress`) + carpeta **Telemetry** o `npm run demo:gps`.\n\nLevantar stack: `docker compose -f deployment/docker-compose.yml up --build` o `npm run api:dev` + servicios. Seed R2: `npm run seed:volume`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "33095968",
     "_collection_link": "https://go.postman.co/collection/33095968-25822767-a5cd-4dca-8b8f-e736f91f71b6?source=collection_link"
@@ -3046,7 +3046,8 @@
                       "pm.test('status 201', () => pm.response.to.have.status(201));",
                       "const body = pm.response.json();",
                       "pm.test('returns generated id', () => pm.expect(body.id).to.be.a('string').and.not.empty);",
-                      "pm.collectionVariables.set('vehicleId', body.id);"
+                      "pm.collectionVariables.set('vehicleId', body.id);",
+                      "if (body.gpsDeviceId) { pm.collectionVariables.set('gpsDeviceId', body.gpsDeviceId); }"
                     ]
                   }
                 }
@@ -3390,7 +3391,9 @@
                       "    pm.expect(item).to.have.property('destination');",
                       "    pm.expect(item).to.have.property('status');",
                       "    pm.expect(item).to.have.property('vehicle');",
-                      "    pm.expect(item).to.have.property('driver');",
+                      "  pm.expect(item).to.have.property('driver');",
+                      "    pm.expect(item).to.have.property('hasActiveAlerts');",
+                      "    pm.expect(item).to.have.property('activeAlerts');",
                       "  });",
                       "}"
                     ]
@@ -3409,10 +3412,48 @@
                     { "key": "pageSize", "value": "50" },
                     { "key": "vehicleId", "value": "{{vehicleId}}", "disabled": true },
                     { "key": "driverId", "value": "driver-laura", "disabled": true },
-                    { "key": "categoryId", "value": "56", "disabled": true }
+                    { "key": "categoryId", "value": "56", "disabled": true },
+                    { "key": "hasActiveAlerts", "value": "true", "disabled": true }
                   ]
                 },
-                "description": "F18: traslados activos (assigned + in_progress) para monitoreo operador. Filtros opcionales: vehicleId, driverId, categoryId. Alertas activas pendientes de telemetry (F14–F16)."
+                "description": "F18: traslados activos (assigned + in_progress) para monitoreo operador. Filtros opcionales: vehicleId, driverId, categoryId, hasActiveAlerts. Cada ítem incluye hasActiveAlerts y activeAlerts (proyección local alimentada por eventos telemetry.alert.*)."
+              },
+              "response": []
+            },
+            {
+              "name": "GET /transfers?active=true&hasActiveAlerts=true (F18 v2)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('only transfers with alerts', () => {",
+                      "  pm.expect(body.items).to.be.an('array');",
+                      "  body.items.forEach((item) => {",
+                      "    pm.expect(item.hasActiveAlerts).to.eql(true);",
+                      "    pm.expect(item.activeAlerts.length).to.be.above(0);",
+                      "  });",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{transfersBaseUrl}}/transfers?active=true&hasActiveAlerts=true",
+                  "host": ["{{transfersBaseUrl}}"],
+                  "path": ["transfers"],
+                  "query": [
+                    { "key": "active", "value": "true" },
+                    { "key": "hasActiveAlerts", "value": "true" }
+                  ]
+                },
+                "description": "F18 v2: solo traslados activos con alertas activas en telemetry. Requiere traslados in_progress con alertas (POST /telemetry/gps o gps-simulator)."
               },
               "response": []
             }
@@ -3420,6 +3461,162 @@
         }
       ],
       "description": "Módulo transfers. Vehículos (F10), asignación (F12), inicio (F13), finalización (F17) y consulta operativa (F18)."
+    },
+    {
+      "name": "Telemetry",
+      "item": [
+        {
+          "name": "F14 Ingesta GPS",
+          "item": [
+            {
+              "name": "POST /telemetry/gps (F14)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "pm.test('returns position fields', () => {",
+                      "  pm.expect(body.deviceId).to.eql(pm.collectionVariables.get('gpsDeviceId'));",
+                      "  pm.expect(body.latitude).to.be.a('number');",
+                      "  pm.expect(body.longitude).to.be.a('number');",
+                      "  pm.expect(body.id).to.be.a('string').and.not.empty;",
+                      "});",
+                      "if (body.transferId) {",
+                      "  pm.collectionVariables.set('transferId', body.transferId);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"deviceId\": \"{{gpsDeviceId}}\",\n  \"latitude\": {{demoLat}},\n  \"longitude\": {{demoLng}},\n  \"recordedAt\": \"{{$isoTimestamp}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{telemetryBaseUrl}}/telemetry/gps",
+                  "host": ["{{telemetryBaseUrl}}"],
+                  "path": ["telemetry", "gps"]
+                },
+                "description": "F14: ingesta de posición GPS. Requiere dispositivo registrado (vehículo con `gpsDeviceId` en transfers) y traslado `in_progress` para enriquecer `transferId` y evaluar alertas F15.\n\n**Prerequisitos:** `Transfers` → crear vehículo → reserva (Bookings) → `GET /transfers` (guarda `transferId`) → F12 assign → F13 start.\n\nAlternativa: `npm run demo:gps` con el stack levantado."
+              },
+              "response": []
+            },
+            {
+              "name": "POST /telemetry/gps — dispositivo no registrado (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"deviceId\": \"gps-unknown-device\",\n  \"latitude\": {{demoLat}},\n  \"longitude\": {{demoLng}},\n  \"recordedAt\": \"{{$isoTimestamp}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{telemetryBaseUrl}}/telemetry/gps",
+                  "host": ["{{telemetryBaseUrl}}"],
+                  "path": ["telemetry", "gps"]
+                },
+                "description": "F14: rechaza dispositivos no vinculados a un vehículo (proyección telemetry)."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "F16 Alertas",
+          "item": [
+            {
+              "name": "GET /telemetry/alerts (F16)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('alerts array', () => pm.expect(body.alerts).to.be.an('array'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{telemetryBaseUrl}}/telemetry/alerts",
+                  "host": ["{{telemetryBaseUrl}}"],
+                  "path": ["telemetry", "alerts"]
+                },
+                "description": "F16: lista alertas (activas y resueltas). Tras ingesta GPS dentro de zona roja (F9 + F15) o detención prolongada, aparecen entradas `status: active`; al salir de la zona o reanudar movimiento se auto-resuelven (`status: resolved`)."
+              },
+              "response": []
+            },
+            {
+              "name": "GET /telemetry/alerts?transferId&status=active (F16)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('alerts array', () => pm.expect(body.alerts).to.be.an('array'));",
+                      "body.alerts.forEach((alert) => {",
+                      "  pm.test('active filter', () => pm.expect(alert.status).to.eql('active'));",
+                      "  pm.test('transfer filter', () => pm.expect(alert.transferId).to.eql(pm.collectionVariables.get('transferId')));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{telemetryBaseUrl}}/telemetry/alerts?transferId={{transferId}}&status=active",
+                  "host": ["{{telemetryBaseUrl}}"],
+                  "path": ["telemetry", "alerts"],
+                  "query": [
+                    { "key": "transferId", "value": "{{transferId}}" },
+                    { "key": "status", "value": "active" }
+                  ]
+                },
+                "description": "F16: alertas activas de un traslado. Usado por operador y F18 (`hasActiveAlerts`). Requiere `transferId` de un traslado `in_progress` con alertas generadas."
+              },
+              "response": []
+            }
+          ]
+        }
+      ],
+      "description": "Módulo telemetry (F14–F16). Ingesta GPS y consulta de alertas vía gateway (`telemetryBaseUrl`, default `:8080`).\n\n**Guion demo:**\n1. Bookings → reserva clasificada (crea traslado vía RabbitMQ).\n2. Transfers → vehículo con `gpsDeviceId` → `GET /transfers` → F12 assign → F13 start.\n3. (Opcional F15) crear zona roja (F9 API) y ajustar `demoLat`/`demoLng` dentro del polígono.\n4. Telemetry → POST GPS (o `npm run demo:gps`).\n5. GET alerts → verificar `red_zone_entry` o `prolonged_stop`.\n6. Transfers → F18 `?active=true` para vista operador."
     }
   ],
           "event": [
@@ -3491,6 +3688,22 @@
     {
       "key": "transferId",
       "value": "reemplazar-con-id-de-traslado"
+    },
+    {
+      "key": "telemetryBaseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "gpsDeviceId",
+      "value": "gps-device-001"
+    },
+    {
+      "key": "demoLat",
+      "value": "-34.905"
+    },
+    {
+      "key": "demoLng",
+      "value": "-56.165"
     }
   ]
 }

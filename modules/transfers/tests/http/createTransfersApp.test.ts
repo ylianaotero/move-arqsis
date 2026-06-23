@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTransfersApp } from '../../src/http/createTransfersServer';
 import { createTransfersModule, type TransfersModule } from '../../src/bootstrap/transfersModule';
+import { ZoneType } from '../../src/domain/Zone';
+import { VALID_BOUNDARY_VERTICES, VALID_POLYGON, validZoneBody } from '../shared/zoneFixtures';
 
 let server: Server;
 let baseUrl: string;
@@ -171,6 +173,107 @@ describe('createTransfersApp vehicles (F10)', () => {
     });
 });
 
+describe('createTransfersApp zones (F9)', () => {
+    it('creates, lists, gets, updates and deletes zones', async () => {
+        const createResponse = await fetch(`${baseUrl}/transfers/zones`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(validZoneBody()),
+        });
+        const created = await createResponse.json();
+
+        expect(createResponse.status).toBe(201);
+        expect(created).toMatchObject({
+            name: 'Zona roja centro',
+            type: ZoneType.Red,
+            boundaryVertices: VALID_BOUNDARY_VERTICES,
+            polygon: VALID_POLYGON,
+        });
+        expect(created.id).toEqual(expect.any(String));
+        expect(created.createdAt).toEqual(expect.any(String));
+        expect(created.updatedAt).toEqual(expect.any(String));
+
+        const listResponse = await fetch(`${baseUrl}/transfers/zones`);
+        const list = await listResponse.json();
+
+        expect(listResponse.status).toBe(200);
+        expect(list).toHaveLength(1);
+        expect(list[0]).toMatchObject({ id: created.id, name: 'Zona roja centro' });
+
+        const getResponse = await fetch(`${baseUrl}/transfers/zones/${created.id}`);
+        const found = await getResponse.json();
+
+        expect(getResponse.status).toBe(200);
+        expect(found).toMatchObject({ id: created.id, type: ZoneType.Red });
+
+        const updateResponse = await fetch(`${baseUrl}/transfers/zones/${created.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(
+                validZoneBody({
+                    name: 'Zona preferente puerto',
+                    type: ZoneType.Preferential,
+                })
+            ),
+        });
+        const updated = await updateResponse.json();
+
+        expect(updateResponse.status).toBe(200);
+        expect(updated).toMatchObject({
+            id: created.id,
+            name: 'Zona preferente puerto',
+            type: ZoneType.Preferential,
+        });
+
+        const deleteResponse = await fetch(`${baseUrl}/transfers/zones/${created.id}`, {
+            method: 'DELETE',
+        });
+
+        expect(deleteResponse.status).toBe(204);
+        const emptyList = await (await fetch(`${baseUrl}/transfers/zones`)).json();
+        expect(emptyList).toEqual([]);
+    });
+
+    it('returns 400 when boundary has fewer than three points', async () => {
+        const response = await fetch(`${baseUrl}/transfers/zones`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(
+                validZoneBody({
+                    boundaryVertices: [
+                        { longitude: -56.18, latitude: -34.9 },
+                        { longitude: -56.19, latitude: -34.9 },
+                    ],
+                })
+            ),
+        });
+        const body = await response.json();
+
+        expect(response.status).toBe(400);
+        expect(body.details).toContain('boundaryVertices must contain at least three points.');
+    });
+
+    it('returns 404 when a zone does not exist', async () => {
+        const response = await fetch(`${baseUrl}/transfers/zones/missing-id`);
+
+        expect(response.status).toBe(404);
+    });
+
+    it('returns 405 for unsupported methods on zones collection', async () => {
+        const response = await fetch(`${baseUrl}/transfers/zones`, { method: 'PATCH' });
+
+        expect(response.status).toBe(405);
+        expect(response.headers.get('allow')).toBe('GET, POST');
+    });
+
+    it('does not treat /transfers/zones as a transfer id route', async () => {
+        const response = await fetch(`${baseUrl}/transfers/zones`);
+
+        expect(response.status).toBe(200);
+        expect(Array.isArray(await response.json())).toBe(true);
+    });
+});
+
 describe('createTransfersApp assignment (F12)', () => {
     async function seedTransfer(
         bookingId: string,
@@ -183,6 +286,7 @@ describe('createTransfersApp assignment (F12)', () => {
             customerId: 'customer-1',
             companyId: null,
             categoryIds: ['56'],
+            generatesAlerts: false,
             date: '2026-06-15T14:00:00.000Z',
             origin: 'Centro',
             destination: 'Pocitos',
@@ -341,6 +445,7 @@ describe('createTransfersApp start transfer (F13)', () => {
             customerId: 'customer-1',
             companyId: null,
             categoryIds: ['56'],
+            generatesAlerts: false,
             date: '2026-06-15T14:00:00.000Z',
             origin: 'Centro',
             destination: 'Pocitos',
@@ -421,6 +526,7 @@ describe('createTransfersApp start transfer (F13)', () => {
             customerId: 'customer-1',
             companyId: null,
             categoryIds: ['56'],
+            generatesAlerts: false,
             date: '2026-06-15T14:00:00.000Z',
             origin: 'Centro',
             destination: 'Pocitos',
@@ -469,6 +575,7 @@ describe('createTransfersApp complete transfer (F17)', () => {
             customerId: 'customer-1',
             companyId: null,
             categoryIds: ['56'],
+            generatesAlerts: false,
             date: '2026-06-15T14:00:00.000Z',
             origin: 'Centro',
             destination: 'Pocitos',
@@ -528,6 +635,7 @@ describe('createTransfersApp complete transfer (F17)', () => {
             customerId: 'customer-1',
             companyId: null,
             categoryIds: ['56'],
+            generatesAlerts: false,
             date: '2026-06-15T14:00:00.000Z',
             origin: 'Centro',
             destination: 'Pocitos',
@@ -664,9 +772,44 @@ describe('createTransfersApp active transfers (F18)', () => {
                         type: 'van',
                     },
                     driver: { id: driverId },
+                    hasActiveAlerts: false,
+                    activeAlerts: [],
                 }),
             ])
         );
+    });
+
+    it('filters active transfers by hasActiveAlerts', async () => {
+        const { transfer } = await seedAssignAndStart('booking-f18-alerts');
+        await seedAssignAndStart('booking-f18-no-alerts', { driverId: 'driver-clean' });
+
+        await transfersModule.activeAlertsProjection.upsertActiveAlert({
+            id: 'alert-f18',
+            transferId: transfer.id,
+            type: 'red_zone_entry',
+            description: 'Red zone',
+            triggeredAt: new Date('2026-06-01T12:10:00Z'),
+        });
+
+        const withAlerts = await (
+            await fetch(`${baseUrl}/transfers?active=true&hasActiveAlerts=true`)
+        ).json();
+        expect(withAlerts.totalItems).toBe(1);
+        expect(withAlerts.items[0].id).toBe(transfer.id);
+        expect(withAlerts.items[0].hasActiveAlerts).toBe(true);
+        expect(withAlerts.items[0].activeAlerts).toHaveLength(1);
+
+        const withoutAlerts = await (
+            await fetch(`${baseUrl}/transfers?active=true&hasActiveAlerts=false`)
+        ).json();
+        expect(withoutAlerts.items.every((item: { hasActiveAlerts: boolean }) => !item.hasActiveAlerts)).toBe(
+            true
+        );
+    });
+
+    it('rejects invalid hasActiveAlerts query', async () => {
+        const response = await fetch(`${baseUrl}/transfers?active=true&hasActiveAlerts=maybe`);
+        expect(response.status).toBe(400);
     });
 
     it('filters active transfers by vehicleId, driverId and categoryId', async () => {

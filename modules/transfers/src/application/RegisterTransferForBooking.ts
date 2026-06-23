@@ -43,6 +43,7 @@ export class RegisterTransferForBooking {
             assignedAt: null,
             startedAt: null,
             completedAt: null,
+            generatesAlerts: payload.generatesAlerts,
         };
         await this.deps.repository.save(transfer);
         return transfer;

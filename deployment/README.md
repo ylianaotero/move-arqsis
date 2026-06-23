@@ -7,14 +7,18 @@ Topología de despliegue de la arquitectura *service based* (ver [ADR 002](../do
 | `api`       | Gateway HTTP (punto de entrada externo) | 8080   | `deployment/Dockerfile.api`     |
 | `core`      | `CoreModule` (`bookings` + `catalog`) | 3000   | `deployment/Dockerfile.core`    |
 | `transfers` | `transfers`           | 3100   | `deployment/Dockerfile.transfers` |
+| `telemetry` | GPS + alertas (F14–F16) | 3200 | `deployment/Dockerfile.telemetry` |
+| `postgres-telemetry` | PostgreSQL dedicado telemetry | 5433 | imagen oficial `postgres:16-alpine` |
 | `postgres`  | PostgreSQL compartida (`core` + `transfers`) | 5432   | imagen oficial `postgres:16-alpine` |
 | `rabbitmq`  | Broker de eventos entre servicios | 5672 / 15672 (UI) | imagen oficial `rabbitmq:3-management-alpine` |
 | `redis`     | Caché de catálogo y preregistros (R2/R1) | 6379 | imagen oficial `redis:7-alpine` |
-| `migrate`   | Migraciones SQL (one-shot) | —      | `deployment/Dockerfile.migrate` |
+| `migrate`   | Migraciones SQL `move` (one-shot) | —      | `deployment/Dockerfile.migrate` |
+| `migrate-telemetry` | Migraciones SQL `move_telemetry` (one-shot) | — | `deployment/Dockerfile.migrate-telemetry` |
+| `gps-simulator` | Simulador GPS (siempre con el stack) | — | `deployment/Dockerfile.gps-simulator` |
 
 Cada servicio de aplicación corre en **su propio contenedor/proceso** (R7/R8). La persistencia relacional usa **PostgreSQL** ([ADR 005](../docs/adrs/005-almacenamiento-y-motores.md)): `core` y `transfers` reciben `DATABASE_URL` y comparten la instancia `postgres` con **schemas separados por servicio desplegable** (`core` para `bookings`+`catalog`, `transfers` — las tablas se crean en el Paso 2 de migraciones).
 
-Al levantar con Docker, el servicio `migrate` corre **una vez**, aplica los `.sql` pendientes en `deployment/migrations/` y termina; `core` y `transfers` arrancan solo después (`depends_on: service_completed_successfully`).
+Al levantar con Docker, **`migrate`** y **`migrate-telemetry`** son contenedores **efímeros** (una BD cada uno): corren una vez, aplican `.sql` pendientes, terminan con **exit 0** y **no se reinician** (`restart: "no"`). `core` y `transfers` esperan a `migrate`; `telemetry` espera a `migrate-telemetry` (`depends_on: service_completed_successfully`).
 
 Migraciones SQL (orden lexicográfico):
 
@@ -72,7 +76,17 @@ Cuando `REDIS_URL` está definida, `core` usa `CachedCatalogReader` en lecturas 
 
 Los listados de **reservas** no se cachean (invalidación costosa; paginación + índices cubren R2).
 
-**Tests de integración** — levantan un Postgres efímero en Docker (puerto **5433**, distinto del dev en 5432), corren migraciones y smoke tests contra los repos Postgres. Al terminar bajan el contenedor. Solo hace falta tener Docker corriendo:
+**Tests de integración** — levantan Postgres efímero en Docker:
+- **5434** → `move_test` (schemas `core` + `transfers`)
+- **5435** → `move_telemetry_test` (schema `telemetry`)
+
+Corren migraciones BD1 + telemetry, smoke tests Postgres de bookings, catalog, transfers y telemetry, y bajan los contenedores. Requiere Docker:
+
+```bash
+npm run test:integration
+```
+
+Variables opcionales: `TEST_DATABASE_URL`, `TEST_TELEMETRY_DATABASE_URL`.
 
 ```bash
 npm run test:integration
@@ -113,7 +127,19 @@ curl "http://localhost:8080/transfers"
 docker compose -f deployment/docker-compose.yml up --build -d
 ```
 
-Postgres queda en `localhost:5432` (`move` / `move` / base `move`). RabbitMQ en `localhost:5672` (UI de gestión en `http://localhost:15672`, usuario/contraseña `move`/`move`).
+Postgres queda en `localhost:5432` (`move` / `move` / base `move`). Telemetry en `localhost:5433` (`move_telemetry`). RabbitMQ en `localhost:5672` (UI de gestión en `http://localhost:15672`, usuario/contraseña `move`/`move`).
+
+### Simulador GPS
+
+Sube con el stack (`gps-simulator`). Descubre traslados `in_progress` y publica posiciones cada 10 s vía `http://api:8080`. Sin traslados activos, los logs muestran `idle`.
+
+```bash
+docker compose -f deployment/docker-compose.yml up --build -d
+```
+
+Alternativa en el host: `npm run demo:gps` (misma lógica, `BASE_URL=http://localhost:8080`).
+
+**Flujo manual (Postman):** carpeta **Telemetry** en `docs/postman/MOVE API.postman_collection.json`. Guion: zona (F9) → vehículo con `gpsDeviceId` → reserva → F12 assign → F13 start → ver GPS/alertas (o esperar el simulador del compose).
 
 Para correr migraciones en local (con Postgres levantado):
 
@@ -146,17 +172,26 @@ En la UI de Rabbit (`15672`) podés inspeccionar el exchange `move.domain.events
 
 ## Comunicación entre servicios
 
-**HTTP síncrono:** el gateway `api` reenvía requests del cliente a `core` o `transfers`.
+**HTTP síncrono:** el gateway `api` reenvía requests del cliente a `core`, `transfers` o `telemetry` (`/telemetry/gps`, `/telemetry/alerts`).
 
-**Eventos asíncronos (cross-container):** solo `bookings.created` cruza RabbitMQ cuando `RABBITMQ_URL` está definida:
+**Eventos F18:** cuando telemetry detecta una alerta (F15), publica `telemetry.alert.triggered`; transfers actualiza su proyección local `projected_active_alerts` y enriquece `GET /transfers?active=true` sin llamar a telemetry por HTTP.
+
+**Eventos asíncronos (cross-container)** cuando `RABBITMQ_URL` está definida:
+
+| Evento | Productor | Consumidor | Uso |
+| -------- | --------- | ---------- | --- |
+| `bookings.created` | `core` | `transfers` | Crear traslado (F12) |
+| `transfers.started`, `transfers.completed`, `transfers.zone.*`, `transfers.vehicle.upserted` | `transfers` | `telemetry` | Proyección F14–F16 |
+| `telemetry.alert.triggered`, `telemetry.alert.resolved` | `telemetry` | `transfers` | Proyección F18 (`projected_active_alerts`) |
+| `transfers.completed` | `transfers` | `transfers` | Limpiar alertas proyectadas al finalizar traslado |
 
 | Elemento | Valor |
 | -------- | ----- |
 | Exchange | `move.domain.events` (topic, durable) |
-| Routing key | `bookings.created` (= topic del evento) |
-| Cola consumidor | `move.transfers` (servicio `transfers`) |
+| Routing key | topic del evento (ej. `bookings.created`) |
+| Colas | `move.transfers`, `move.telemetry` (cada servicio suscribe los topics que necesita) |
 
-`core` publica con `RabbitMqEventPublisher`; `transfers` consume con `RabbitMqEventSubscriber` y ejecuta `RegisterTransferForBooking` (idempotente por `bookingId`).
+`core` y `transfers`/`telemetry` publican con `RabbitMqEventPublisher`; los consumidores usan `RabbitMqEventSubscriber`.
 
 **Eventos locales (solo in-process en `core`):** `bookings.requires_classification` (notificación al operador en F4.1) y `bookings.rejected` (correo al cliente) usan `InMemoryEventBus` y **no** salen por Rabbit — así un fallo del broker no bloquea F4.1 ni F19 (R7).
 
@@ -164,29 +199,36 @@ La cola F19 se consulta con `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION
 
 Ningún servicio debería leer las tablas internas de otro: propiedad de schema por servicio desplegable (`core` vs `transfers`; ver ADR 002 y ADR 005).
 
-## Seed de volumen (pruebas R2)
+## Seed de volumen (pruebas R2 + flota GPS)
 
-Script para cargar reservas sintéticas en Postgres y medir listados F7/F19 con datos representativos (`EXPLAIN ANALYZE`, k6). Los ids usan el prefijo `loadtest` por defecto; no mezcla con datos de smoke manual salvo que cambies el prefijo.
+Script para cargar datos sintéticos: **reservas** (listados F7/F19), **vehículos**, **traslados `in_progress`** y **proyección telemetry** alineada con k6 (`k6-gps-vu-1` … `k6-gps-vu-N`). Los ids usan el prefijo `loadtest` por defecto.
 
-Requisitos: Postgres levantado (Docker dev en `5432` o `DATABASE_URL` apuntando a tu instancia con migraciones aplicadas).
+Requisitos: Postgres levantado (Docker dev en `5432`). Para ingestas GPS reales en k6, también `TELEMETRY_DATABASE_URL` (Docker telemetry en `5433`).
 
 ```bash
-# Prueba rápida (~10k reservas)
+# Prueba rápida (~10k reservas + 50 conductores GPS)
 DATABASE_URL=postgres://move:move@localhost:5432/move \
+TELEMETRY_DATABASE_URL=postgres://move:move@localhost:5433/move_telemetry \
   npm run seed:volume -- --bookings 10000 --customers 500
 
-# Volumen serio para R2 (~50k, default)
-DATABASE_URL=postgres://move:move@localhost:5432/move npm run seed:volume
+# Volumen serio para R2 (~50k, default) + flota GPS (50 VUs k6)
+DATABASE_URL=postgres://move:move@localhost:5432/move \
+TELEMETRY_DATABASE_URL=postgres://move:move@localhost:5433/move_telemetry \
+  npm run seed:volume
+
+# Solo reservas (sin flota GPS)
+npm run seed:volume -- --gps-drivers 0
 
 # Ver parámetros sin escribir
 npm run seed:volume -- --dry-run
 
-# Borrar solo datos de carga
+# Borrar datos de carga (reservas, transfers, vehicles, proyección telemetry)
 DATABASE_URL=postgres://move:move@localhost:5432/move \
+TELEMETRY_DATABASE_URL=postgres://move:move@localhost:5433/move_telemetry \
   npm run seed:volume -- --clean --bookings 1
 ```
 
-Opciones: `--bookings`, `--customers`, `--goods-min`, `--goods-max`, `--f19-percent`, `--batch`, `--prefix`.
+Opciones: `--bookings`, `--customers`, `--gps-drivers` (default 50, alineado con `DRIVER_GPS_VUS` en k6), `--goods-min`, `--goods-max`, `--f19-percent`, `--batch`, `--prefix`.
 
 Ids útiles tras el seed:
 
@@ -226,16 +268,18 @@ LIMIT 50;
 
 Requiere [k6](https://k6.io/docs/get-started/installation/) instalado localmente.
 
-Perfil según letra: **100 reservas/min** de fondo + **50 conductores** concurrentes (stub vía `GET /transfers` hasta telemetría) mientras se miden listados y detalle.
+Perfil según letra: **100 reservas/min** de fondo + **50 conductores** concurrentes (`POST /telemetry/gps` cada 10 s vía gateway) mientras se miden listados y detalle.
+
+Requiere **telemetry** levantado (Docker Compose o `npm run telemetry:dev` + gateway). Tras `npm run seed:volume` con `TELEMETRY_DATABASE_URL`, los VUs 1–50 reciben **201** en GPS; sin seed, **403** (dispositivo no registrado).
 
 ```bash
 # Requiere seed previo (~50k reservas)
 npm run seed:volume
 
-# Core directo (2 min, carga máxima letra)
+# Core directo para lecturas; GPS vía gateway :8080 (default GPS_BASE_URL)
 npm run bench:r2:k6
 
-# Vía gateway (más realista)
+# Todo vía gateway (recomendado con Docker)
 npm run bench:r2:k6:gateway
 
 # Stress (5 min, más VUs lectores)
@@ -247,6 +291,6 @@ k6 run deployment/k6/r2-read.js
 k6 run deployment/k6/r2-mixed.js
 ```
 
-Variables: `BASE_URL`, `TRANSFERS_URL`, `CUSTOMER_ID`, `BOOKING_ID`, `DURATION`, `BOOKINGS_PER_MINUTE` (default 100), `DRIVER_GPS_VUS` (default 50), `CUSTOMER_LIST_VUS`, `OPERATOR_QUEUE_VUS`, `BOOKING_DETAIL_VUS`.
+Variables: `BASE_URL`, `GPS_BASE_URL` (default `http://localhost:8080` si `BASE_URL` no es gateway), `CUSTOMER_ID`, `BOOKING_ID`, `DURATION`, `BOOKINGS_PER_MINUTE` (default 100), `DRIVER_GPS_VUS` (default 50), `GPS_INTERVAL_SECONDS` (default 10), `CUSTOMER_LIST_VUS`, `OPERATOR_QUEUE_VUS`, `BOOKING_DETAIL_VUS`.
 
 Objetivos R2: listados (cliente y cola operador) p95 &lt; 500 ms, detalle por id p95 &lt; 300 ms.

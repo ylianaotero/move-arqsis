@@ -22,6 +22,7 @@ import {
 } from '@move/shared/infrastructure';
 
 import { AssignedResourcesProjection } from './assignedResourcesProjection';
+import { createBookingAlertPolicy } from './bookingAlertPolicy';
 import { createBookingsModule, type BookingsModule } from './bookingsModule';
 import { createCatalogModule, type CatalogModule } from './catalogModule';
 import { createPreRegisteredGoodsProvider } from './preRegisteredGoodsProvider';
@@ -94,6 +95,7 @@ export async function createCoreModule(
               operatorNotifier: new EventBusOperatorNotifier(localEventBus),
               isValidCategoryId: (categoryId) =>
                   catalogModule.catalogReader.categoryExists(categoryId),
+              alertPolicy: createBookingAlertPolicy(catalogModule.catalogReader),
           });
 
     if (!options.bookingsModule) {
