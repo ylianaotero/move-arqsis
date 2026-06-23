@@ -39,7 +39,6 @@ export class PostgresTransferRepository implements TransferRepository {
                 id, booking_id, customer_id, status, created_at,
                 scheduled_at, origin, destination, goods,
                 vehicle_id, driver_id, assigned_at, started_at, completed_at,
-                generates_alerts,
                 generates_alerts
             )
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)

@@ -11,7 +11,7 @@ const ROOT = join(__dirname, '..', '..');
 const COMPOSE_FILE = join(ROOT, 'deployment', 'docker-compose.integration.yml');
 const COMPOSE_PROJECT = 'move-integration-test';
 const DATABASE_URL =
-    process.env.TEST_DATABASE_URL ?? 'postgres://move:move@localhost:5433/move_test';
+    process.env.TEST_DATABASE_URL ?? 'postgres://move:move@localhost:5434/move_test';
 
 const workspaces = ['@move/bookings', '@move/catalog', '@move/transfers'];
 

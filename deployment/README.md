@@ -76,7 +76,7 @@ Cuando `REDIS_URL` está definida, `core` usa `CachedCatalogReader` en lecturas 
 
 Los listados de **reservas** no se cachean (invalidación costosa; paginación + índices cubren R2).
 
-**Tests de integración** — levantan un Postgres efímero en Docker (puerto **5433**, distinto del dev en 5432), corren migraciones y smoke tests contra los repos Postgres. Al terminar bajan el contenedor. Solo hace falta tener Docker corriendo:
+**Tests de integración** — levantan un Postgres efímero en Docker (puerto **5434**, distinto del dev: **5432** core/transfers, **5433** telemetry), corren migraciones y smoke tests contra los repos Postgres. Al terminar bajan el contenedor. Solo hace falta tener Docker corriendo:
 
 ```bash
 npm run test:integration
