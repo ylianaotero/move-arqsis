@@ -441,6 +441,11 @@ Medición con seed `npm run seed:volume` (~50k reservas; cliente `loadtest-custo
 
 Perfil k6 (`npm run bench:r2:k6`): **100 reservas/min** de fondo + **50 VUs** conductores (`POST /telemetry/gps` cada 10 s) + lectores concurrentes. Stress: `npm run bench:r2:k6:stress` (5 min, más VUs).
 
+| RNF | Script k6 | Objetivo | Medición local (gateway + Docker) |
+| --- | --------- | -------- | --------------------------------- |
+| **R3** (alertas &lt; 5 s) | `npm run bench:r3:k6:gateway` | `alert_e2e_ms` p95 &lt; 5000 ms | **p95 ~32 ms** (10 VUs × 5 iter) |
+| **R8** (pico 50× GPS) | `npm run bench:r8:k6:gateway` | 250 req/s; bookings p95 &lt; 500 ms; GPS p95 &lt; 3 s | GPS **p95 ~6 ms**; bookings **p95 ~7 ms** (1 min) |
+
 Scripts en `deployment/k6/`; ver `deployment/README.md`.
 
 **Decisión:** fase 1 (proyección ligera `goodsCount` + índices 006/007 + pool bulkhead) cumple objetivos; **vista materializada / CQRS fase 2 diferida** hasta que el volumen o la latencia lo exijan.

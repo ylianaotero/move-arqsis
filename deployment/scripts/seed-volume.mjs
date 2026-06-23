@@ -81,6 +81,60 @@ function k6GpsDeviceId(vu) {
     return `k6-gps-vu-${vu}`;
 }
 
+/** Zona roja fija para benchmarks R3 (coords alineadas con deployment/k6/r3-alerts.js). */
+const BENCH_RED_ZONE_POLYGON = {
+    type: 'Polygon',
+    coordinates: [
+        [
+            [-56.2, -34.91],
+            [-56.15, -34.91],
+            [-56.15, -34.9],
+            [-56.2, -34.9],
+            [-56.2, -34.91],
+        ],
+    ],
+};
+
+function benchRedZoneId(prefix) {
+    return `${prefix}-bench-red-zone`;
+}
+
+async function seedBenchRedZone(client, telemetryClient, prefix) {
+    const zoneId = benchRedZoneId(prefix);
+    const now = new Date();
+
+    await client.query(
+        `
+        INSERT INTO transfers.zones (id, name, type, polygon, created_at, updated_at)
+        VALUES ($1, $2, 'red', $3::jsonb, $4, $4)
+        ON CONFLICT (id) DO UPDATE SET
+            name = EXCLUDED.name,
+            type = EXCLUDED.type,
+            polygon = EXCLUDED.polygon,
+            updated_at = EXCLUDED.updated_at
+        `,
+        [zoneId, 'Benchmark red zone (k6 R3)', JSON.stringify(BENCH_RED_ZONE_POLYGON), now]
+    );
+
+    if (!telemetryClient) {
+        console.warn('  bench red zone: transfers.zones OK; telemetry projection omitida (sin TELEMETRY_DATABASE_URL)');
+        return;
+    }
+
+    await telemetryClient.query(
+        `
+        INSERT INTO telemetry.projected_zones (zone_id, zone_type, polygon)
+        VALUES ($1, 'red', $2::jsonb)
+        ON CONFLICT (zone_id) DO UPDATE SET
+            zone_type = EXCLUDED.zone_type,
+            polygon = EXCLUDED.polygon
+        `,
+        [zoneId, JSON.stringify(BENCH_RED_ZONE_POLYGON)]
+    );
+
+    console.log(`  zona roja benchmark: ${zoneId} (transfers + telemetry projection)`);
+}
+
 function pickStatus(index, total, f19Percent, gpsDrivers) {
     if (index < gpsDrivers) {
         return 'READY_FOR_PAYMENT';
@@ -145,6 +199,13 @@ async function cleanPrefix(client, telemetryClient, prefix, gpsDrivers) {
     );
     if (activeTransfers.rowCount > 0) {
         console.log(`Clean telemetry: ${activeTransfers.rowCount} projected_active_transfers`);
+    }
+
+    await client.query(`DELETE FROM transfers.zones WHERE id = $1`, [benchRedZoneId(prefix)]);
+    if (telemetryClient) {
+        await telemetryClient.query(`DELETE FROM telemetry.projected_zones WHERE zone_id = $1`, [
+            benchRedZoneId(prefix),
+        ]);
     }
 }
 
@@ -469,6 +530,7 @@ async function main() {
                 );
             }
             await seedGpsFleet(client, telemetryClient, options, bookingMeta);
+            await seedBenchRedZone(client, telemetryClient, options.prefix);
         }
 
         const elapsed = ((Date.now() - started) / 1000).toFixed(1);
@@ -501,6 +563,8 @@ async function main() {
         if (options.gpsDrivers > 0) {
             console.log(`  GPS k6 VU 1 deviceId:          ${k6GpsDeviceId(1)}`);
             console.log(`  ejemplo transfer activo:       ${options.prefix}-transfer-00000000`);
+            console.log(`  zona roja benchmark (R3 k6):   ${benchRedZoneId(options.prefix)}`);
+            console.log(`  coords dentro zona:            lat=-34.905 lng=-56.165`);
         }
         console.log('');
         console.log('Limpiar:');

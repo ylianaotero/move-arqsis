@@ -294,3 +294,34 @@ k6 run deployment/k6/r2-mixed.js
 Variables: `BASE_URL`, `GPS_BASE_URL` (default `http://localhost:8080` si `BASE_URL` no es gateway), `CUSTOMER_ID`, `BOOKING_ID`, `DURATION`, `BOOKINGS_PER_MINUTE` (default 100), `DRIVER_GPS_VUS` (default 50), `GPS_INTERVAL_SECONDS` (default 10), `CUSTOMER_LIST_VUS`, `OPERATOR_QUEUE_VUS`, `BOOKING_DETAIL_VUS`.
 
 Objetivos R2: listados (cliente y cola operador) p95 &lt; 500 ms, detalle por id p95 &lt; 300 ms.
+
+### k6 (R3 — alertas F15/F16 en &lt; 5 s)
+
+Mide el tiempo **POST `/telemetry/gps` dentro de zona roja → GET `/telemetry/alerts` con `red_zone_entry` activa**. Umbral k6: **p95 &lt; 5000 ms**.
+
+Requiere flota GPS + zona roja de benchmark (el seed las crea cuando `--gps-drivers` &gt; 0):
+
+```bash
+TELEMETRY_DATABASE_URL=postgres://move:move@localhost:5433/move_telemetry \
+  npm run seed:volume -- --bookings 100 --gps-drivers 20 --clean
+
+npm run bench:r3:k6:gateway
+```
+
+Variables: `GPS_BASE_URL`, `SEED_PREFIX` (default `loadtest`), `R3_VUS`, `R3_ITERATIONS`.
+
+### k6 (R8 — pico GPS 50×)
+
+Simula **50×** el throughput nominal de GPS (50 conductores / 10 s ≈ 5 req/s → **250 req/s**) reutilizando los mismos `k6-gps-vu-*` del seed. Comprueba que telemetry ingiere y que listados de bookings siguen bajo SLA R2.
+
+```bash
+TELEMETRY_DATABASE_URL=postgres://move:move@localhost:5433/move_telemetry \
+  npm run seed:volume -- --bookings 5000 --gps-drivers 50 --clean
+
+npm run bench:r8:k6:gateway
+
+# Prueba rápida local (×5, 30 s)
+npm run bench:r8:k6:smoke
+```
+
+Variables: `LOAD_MULTIPLIER` (default 50), `BASE_DRIVERS`, `BASE_INTERVAL_SECONDS`, `DURATION`, `R8_GPS_P95_MS` (default 3000), `R8_GPS_FAIL_RATE` (default 0.02), `BOOKING_HEALTH_VUS`.
