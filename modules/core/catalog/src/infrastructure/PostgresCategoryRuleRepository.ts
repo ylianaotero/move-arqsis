@@ -9,6 +9,8 @@ interface CategoryRuleRow {
     requires_monitoring: boolean;
     generates_alerts: boolean;
     cost_surcharge_percent: number;
+    requires_refrigeration: boolean;
+    allowed_vehicle_types: string[];
     created_at: Date;
     updated_at: Date;
 }
@@ -20,7 +22,8 @@ export class PostgresCategoryRuleRepository implements CategoryRuleRepository {
         const result = await this.pool.query<CategoryRuleRow>(
             `
             SELECT category_id, requires_monitoring, generates_alerts,
-                   cost_surcharge_percent, created_at, updated_at
+                   cost_surcharge_percent, requires_refrigeration, allowed_vehicle_types,
+                   created_at, updated_at
             FROM category_rules
             ORDER BY category_id
             `
@@ -32,7 +35,8 @@ export class PostgresCategoryRuleRepository implements CategoryRuleRepository {
         const result = await this.pool.query<CategoryRuleRow>(
             `
             SELECT category_id, requires_monitoring, generates_alerts,
-                   cost_surcharge_percent, created_at, updated_at
+                   cost_surcharge_percent, requires_refrigeration, allowed_vehicle_types,
+                   created_at, updated_at
             FROM category_rules
             WHERE category_id = $1
             `,
@@ -47,13 +51,16 @@ export class PostgresCategoryRuleRepository implements CategoryRuleRepository {
             `
             INSERT INTO category_rules (
                 category_id, requires_monitoring, generates_alerts,
-                cost_surcharge_percent, created_at, updated_at
+                cost_surcharge_percent, requires_refrigeration, allowed_vehicle_types,
+                created_at, updated_at
             )
-            VALUES ($1, $2, $3, $4, $5, $6)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
             ON CONFLICT (category_id) DO UPDATE SET
                 requires_monitoring = EXCLUDED.requires_monitoring,
                 generates_alerts = EXCLUDED.generates_alerts,
                 cost_surcharge_percent = EXCLUDED.cost_surcharge_percent,
+                requires_refrigeration = EXCLUDED.requires_refrigeration,
+                allowed_vehicle_types = EXCLUDED.allowed_vehicle_types,
                 updated_at = EXCLUDED.updated_at
             `,
             [
@@ -61,6 +68,8 @@ export class PostgresCategoryRuleRepository implements CategoryRuleRepository {
                 rule.requiresMonitoring,
                 rule.generatesAlerts,
                 rule.costSurchargePercent,
+                rule.requiresRefrigeration,
+                JSON.stringify(rule.allowedVehicleTypes),
                 rule.createdAt,
                 rule.updatedAt,
             ]
@@ -81,6 +90,8 @@ function mapCategoryRuleRow(row: CategoryRuleRow): CategoryRule {
         requiresMonitoring: row.requires_monitoring,
         generatesAlerts: row.generates_alerts,
         costSurchargePercent: row.cost_surcharge_percent,
+        requiresRefrigeration: row.requires_refrigeration,
+        allowedVehicleTypes: row.allowed_vehicle_types ?? [],
         createdAt: row.created_at,
         updatedAt: row.updated_at,
     };

@@ -20,8 +20,14 @@ const payload: BookingCreatedPayload = {
     bookingId: 'booking-1',
     customerId: 'customer-1',
     companyId: null,
-    categoryIds: ['1'],
-    generatesAlerts: false,
+    categories: [
+        {
+            categoryId: '1',
+            requiresRefrigeration: false,
+            allowedVehicleTypes: [],
+            generatesAlerts: false,
+        },
+    ],
     date: '2026-06-15T14:00:00.000Z',
     origin: 'Centro',
     destination: 'Pocitos',
@@ -52,5 +58,23 @@ describe('RegisterTransferForBooking', () => {
 
         expect(second.id).toBe(first.id);
         expect(await repository.list()).toHaveLength(1);
+    });
+
+    it('derives generatesAlerts from category snapshots', async () => {
+        const { useCase } = buildUseCase();
+
+        const transfer = await useCase.fromBooking({
+            ...payload,
+            categories: [
+                {
+                    categoryId: '1',
+                    requiresRefrigeration: false,
+                    allowedVehicleTypes: [],
+                    generatesAlerts: true,
+                },
+            ],
+        });
+
+        expect(transfer.generatesAlerts).toBe(true);
     });
 });

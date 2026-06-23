@@ -25,6 +25,8 @@ interface CategoryRuleRequestBody {
     requiresMonitoring?: unknown;
     generatesAlerts?: unknown;
     costSurchargePercent?: unknown;
+    requiresRefrigeration?: unknown;
+    allowedVehicleTypes?: unknown;
 }
 
 /**
@@ -226,13 +228,27 @@ function parseCategoryRuleBody(rawBody: unknown): {
     requiresMonitoring: boolean;
     generatesAlerts: boolean;
     costSurchargePercent: number;
+    requiresRefrigeration: boolean;
+    allowedVehicleTypes: string[];
 } {
     const body = (rawBody ?? {}) as CategoryRuleRequestBody;
     return {
         requiresMonitoring: requireBoolean(body.requiresMonitoring, 'requiresMonitoring'),
         generatesAlerts: requireBoolean(body.generatesAlerts, 'generatesAlerts'),
         costSurchargePercent: requireNumber(body.costSurchargePercent, 'costSurchargePercent'),
+        requiresRefrigeration: requireBoolean(body.requiresRefrigeration, 'requiresRefrigeration'),
+        allowedVehicleTypes: parseAllowedVehicleTypes(body.allowedVehicleTypes),
     };
+}
+
+function parseAllowedVehicleTypes(value: unknown): string[] {
+    if (value === undefined || value === null) {
+        return [];
+    }
+    if (!Array.isArray(value)) {
+        throw new CatalogValidationError(['allowedVehicleTypes must be an array.']);
+    }
+    return value.map((entry, index) => requireString(entry, `allowedVehicleTypes[${index}]`));
 }
 
 function requireString(value: unknown, fieldName: string): string {
@@ -318,6 +334,8 @@ function serializeCategoryRule(rule: CategoryRule): object {
         requiresMonitoring: rule.requiresMonitoring,
         generatesAlerts: rule.generatesAlerts,
         costSurchargePercent: rule.costSurchargePercent,
+        requiresRefrigeration: rule.requiresRefrigeration,
+        allowedVehicleTypes: rule.allowedVehicleTypes,
         createdAt: rule.createdAt.toISOString(),
         updatedAt: rule.updatedAt.toISOString(),
     };

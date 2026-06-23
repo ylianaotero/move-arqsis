@@ -133,7 +133,9 @@ graph TD
 ## 1b. Eventos entre servicios (`bookings.created`)
 
 Cuando una reserva queda `READY_FOR_PAYMENT`, `core` publica `bookings.created` en RabbitMQ.
-`transfers` lo consume y abre el traslado sin leer tablas de `core`.
+`transfers` lo consume y abre el traslado sin leer tablas de `core`. El payload incluye `categories[]`:
+snapshot F8 por categoría (`requiresRefrigeration`, `allowedVehicleTypes`, `generatesAlerts`) usado en F12
+sin consultar catalog desde transfers. `generatesAlerts` del transfer se deriva en transfers (OR).
 
 ```mermaid
 sequenceDiagram

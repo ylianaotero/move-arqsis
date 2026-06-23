@@ -16,17 +16,24 @@ export interface BookingCreatedGoodPayload {
     categoryId: string;
 }
 
+/** F8 rule snapshot for one MOVE category, embedded in {@link BOOKING_CREATED}. */
+export interface BookingCategorySnapshot {
+    categoryId: string;
+    requiresRefrigeration: boolean;
+    /** Empty = no vehicle type restriction for this category. */
+    allowedVehicleTypes: string[];
+    generatesAlerts: boolean;
+}
+
 /**
- * Payload of {@link BOOKING_CREATED}. `categoryIds` are the resolved (non-null) MOVE categories of
- * the booking's goods at creation time. Schedule and goods snapshot support F12 validation in transfers
- * without cross-service table reads.
+ * Payload of {@link BOOKING_CREATED}. `categories` carries F8 snapshots (one per unique category in
+ * the booking). Schedule and goods snapshot support F12 validation in transfers without cross-service reads.
  */
 export interface BookingCreatedPayload {
     bookingId: string;
     customerId: string;
     companyId: string | null;
-    categoryIds: string[];
-    generatesAlerts: boolean;
+    categories: BookingCategorySnapshot[];
     date: string;
     origin: string;
     destination: string;

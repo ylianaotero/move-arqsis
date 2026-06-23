@@ -1,5 +1,6 @@
 import type { Clock } from '@move/shared/application';
 import type { CategoryRule } from '@move/shared/domain';
+import { VEHICLE_TYPES } from '@move/shared/domain';
 
 import { CatalogConflictError, CatalogNotFoundError, CatalogValidationError } from '../domain/errors';
 import type { CachedCatalogReader } from '../infrastructure/CachedCatalogReader';
@@ -20,6 +21,8 @@ export interface UpsertCategoryRuleInput {
     requiresMonitoring: boolean;
     generatesAlerts: boolean;
     costSurchargePercent: number;
+    requiresRefrigeration: boolean;
+    allowedVehicleTypes: string[];
 }
 
 export const MAX_CATEGORIES_WITH_RULES = 5;
@@ -64,6 +67,8 @@ export class ManageCategoryRules {
             requiresMonitoring: input.requiresMonitoring,
             generatesAlerts: input.generatesAlerts,
             costSurchargePercent: input.costSurchargePercent,
+            requiresRefrigeration: input.requiresRefrigeration,
+            allowedVehicleTypes: input.allowedVehicleTypes,
             createdAt: existing?.createdAt ?? now,
             updatedAt: now,
         };
@@ -101,6 +106,31 @@ export class ManageCategoryRules {
             input.costSurchargePercent < 0
         ) {
             errors.push('costSurchargePercent must be a non-negative number.');
+        }
+        if (typeof input.requiresRefrigeration !== 'boolean') {
+            errors.push('requiresRefrigeration must be a boolean.');
+        }
+        if (!Array.isArray(input.allowedVehicleTypes)) {
+            errors.push('allowedVehicleTypes must be an array.');
+        } else {
+            const seen = new Set<string>();
+            for (const type of input.allowedVehicleTypes) {
+                if (typeof type !== 'string' || !type.trim()) {
+                    errors.push('allowedVehicleTypes entries must be non-empty strings.');
+                    break;
+                }
+                if (!(VEHICLE_TYPES as readonly string[]).includes(type)) {
+                    errors.push(
+                        `allowedVehicleTypes must be one of: ${VEHICLE_TYPES.join(', ')}.`
+                    );
+                    break;
+                }
+                if (seen.has(type)) {
+                    errors.push('allowedVehicleTypes must not contain duplicates.');
+                    break;
+                }
+                seen.add(type);
+            }
         }
         if (errors.length > 0) {
             throw new CatalogValidationError(errors);

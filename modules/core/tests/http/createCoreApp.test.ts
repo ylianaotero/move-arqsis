@@ -679,6 +679,8 @@ describe('createCoreApp', () => {
                 requiresMonitoring: true,
                 generatesAlerts: false,
                 costSurchargePercent: 15,
+                requiresRefrigeration: false,
+                allowedVehicleTypes: ['van'],
             }),
         });
         const upserted = await upsertResponse.json();
@@ -689,6 +691,8 @@ describe('createCoreApp', () => {
             requiresMonitoring: true,
             generatesAlerts: false,
             costSurchargePercent: 15,
+            requiresRefrigeration: false,
+            allowedVehicleTypes: ['van'],
         });
 
         const getResponse = await fetch(`${baseUrl}/catalog/categories/56/rules`);

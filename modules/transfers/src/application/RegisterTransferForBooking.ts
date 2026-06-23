@@ -24,6 +24,8 @@ export class RegisterTransferForBooking {
             return existing;
         }
 
+        const categories = payload.categories ?? [];
+
         const transfer: Transfer = {
             id: this.deps.idGenerator.next(),
             bookingId: payload.bookingId,
@@ -43,7 +45,8 @@ export class RegisterTransferForBooking {
             assignedAt: null,
             startedAt: null,
             completedAt: null,
-            generatesAlerts: payload.generatesAlerts,
+            categories,
+            generatesAlerts: categories.some((category) => category.generatesAlerts),
         };
         await this.deps.repository.save(transfer);
         return transfer;
