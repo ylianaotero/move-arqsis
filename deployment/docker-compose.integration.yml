@@ -1,4 +1,6 @@
-# Ephemeral Postgres for `npm run test:integration` (port 5434; dev: 5432 core/transfers, 5433 telemetry).
+# Ephemeral Postgres for `npm run test:integration`:
+#   5434 move_test (core + transfers) | 5435 move_telemetry_test (telemetry)
+# Dev stack: 5432 core/transfers | 5433 telemetry
 services:
   postgres-test:
     image: postgres:16-alpine
@@ -10,6 +12,20 @@ services:
       - "5434:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U move -d move_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  postgres-telemetry-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: move
+      POSTGRES_PASSWORD: move
+      POSTGRES_DB: move_telemetry_test
+    ports:
+      - "5435:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U move -d move_telemetry_test"]
       interval: 2s
       timeout: 3s
       retries: 15
