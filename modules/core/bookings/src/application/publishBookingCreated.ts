@@ -2,20 +2,21 @@ import type { EventPublisher } from '@move/shared/application';
 import { BOOKING_CREATED, type BookingCreatedPayload } from '@move/shared/domain';
 
 import type { Booking } from '../domain/Booking';
-import type { BookingAlertPolicy } from './ports/BookingAlertPolicy';
+import type { BookingCategorySnapshotProvider } from './ports/BookingCategorySnapshotProvider';
 
-export function toBookingCreatedPayload(
+export async function toBookingCreatedPayload(
     booking: Booking,
-    generatesAlerts: boolean
-): BookingCreatedPayload {
+    categorySnapshotProvider: BookingCategorySnapshotProvider
+): Promise<BookingCreatedPayload> {
+    const categoryIds = booking.goods
+        .map((good) => good.categoryId)
+        .filter((categoryId): categoryId is string => categoryId !== null);
+
     return {
         bookingId: booking.id,
         customerId: booking.customerId,
         companyId: booking.companyId,
-        categoryIds: booking.goods
-            .map((good) => good.categoryId)
-            .filter((categoryId): categoryId is string => categoryId !== null),
-        generatesAlerts,
+        categories: await categorySnapshotProvider.snapshotsForCategoryIds(categoryIds),
         date: booking.date.toISOString(),
         origin: booking.origin,
         destination: booking.destination,
@@ -32,16 +33,11 @@ export function toBookingCreatedPayload(
 export async function publishBookingCreated(
     eventPublisher: EventPublisher,
     booking: Booking,
-    alertPolicy: BookingAlertPolicy
+    categorySnapshotProvider: BookingCategorySnapshotProvider
 ): Promise<void> {
-    const categoryIds = booking.goods
-        .map((good) => good.categoryId)
-        .filter((categoryId): categoryId is string => categoryId !== null);
-    const generatesAlerts = await alertPolicy.bookingGeneratesAlerts(categoryIds);
-
     await eventPublisher.publish({
         topic: BOOKING_CREATED,
-        payload: toBookingCreatedPayload(booking, generatesAlerts),
+        payload: await toBookingCreatedPayload(booking, categorySnapshotProvider),
         occurredAt: new Date(),
     });
 }

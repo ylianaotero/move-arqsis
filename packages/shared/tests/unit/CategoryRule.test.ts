@@ -12,6 +12,8 @@ describe('CategoryRule', () => {
             requiresMonitoring: true,
             generatesAlerts: false,
             costSurchargePercent: 15,
+            requiresRefrigeration: true,
+            allowedVehicleTypes: ['van', 'truck'],
             createdAt,
             updatedAt,
         };
@@ -21,6 +23,8 @@ describe('CategoryRule', () => {
             requiresMonitoring: true,
             generatesAlerts: false,
             costSurchargePercent: 15,
+            requiresRefrigeration: true,
+            allowedVehicleTypes: ['van', 'truck'],
             createdAt,
             updatedAt,
         });
@@ -34,6 +38,8 @@ describe('CategoryRule', () => {
             requiresMonitoring: false,
             generatesAlerts: false,
             costSurchargePercent: 0,
+            requiresRefrigeration: false,
+            allowedVehicleTypes: [],
             createdAt: now,
             updatedAt: now,
         };

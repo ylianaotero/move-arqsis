@@ -15,6 +15,8 @@ export function sampleCategoryRule(
         requiresMonitoring: true,
         generatesAlerts: false,
         costSurchargePercent: 10,
+        requiresRefrigeration: false,
+        allowedVehicleTypes: [],
         createdAt: NOW,
         updatedAt: NOW,
         ...overrides,

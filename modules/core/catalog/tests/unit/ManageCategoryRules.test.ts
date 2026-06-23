@@ -40,6 +40,8 @@ const validInput = {
     requiresMonitoring: true,
     generatesAlerts: false,
     costSurchargePercent: 15,
+    requiresRefrigeration: false,
+    allowedVehicleTypes: [] as string[],
 };
 
 beforeEach(() => {
@@ -69,6 +71,8 @@ describe('ManageCategoryRules', () => {
             requiresMonitoring: true,
             generatesAlerts: false,
             costSurchargePercent: 15,
+            requiresRefrigeration: false,
+            allowedVehicleTypes: [],
             createdAt: CREATED_AT,
             updatedAt: CREATED_AT,
         });

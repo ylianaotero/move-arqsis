@@ -40,7 +40,15 @@ function build(): CreateCompanyBooking {
         preRegisteredGoods: fakeProvider(),
         repository,
         eventPublisher: { publish: async () => {} },
-        alertPolicy: { bookingGeneratesAlerts: async () => false },
+        categorySnapshotProvider: {
+            snapshotsForCategoryIds: async (categoryIds) =>
+                categoryIds.map((categoryId) => ({
+                    categoryId,
+                    requiresRefrigeration: false,
+                    allowedVehicleTypes: [],
+                    generatesAlerts: false,
+                })),
+        },
     });
 }
 

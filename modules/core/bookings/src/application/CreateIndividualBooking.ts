@@ -12,7 +12,7 @@ import type { Clock, EventPublisher, IdGenerator } from '@move/shared/applicatio
 import type { GoodsClassifier } from './ports/GoodsClassifier';
 import type { OperatorNotifier } from './ports/OperatorNotifier';
 import type { BookingRepository } from './ports/BookingRepository';
-import type { BookingAlertPolicy } from './ports/BookingAlertPolicy';
+import type { BookingCategorySnapshotProvider } from './ports/BookingCategorySnapshotProvider';
 import { publishBookingCreated } from './publishBookingCreated';
 
 export interface CreateIndividualBookingInput {
@@ -30,7 +30,7 @@ export interface CreateIndividualBookingDeps {
     repository: BookingRepository;
     operatorNotifier: OperatorNotifier;
     eventPublisher: EventPublisher;
-    alertPolicy: BookingAlertPolicy;
+    categorySnapshotProvider: BookingCategorySnapshotProvider;
 }
 
 /**
@@ -71,7 +71,11 @@ export class CreateIndividualBooking {
             booking.inferredCategoryId = inferBookingCategoryFromGoods(booking.goods);
             booking.status = BookingStatus.ReadyForPayment;
             await this.deps.repository.save(booking);
-            await publishBookingCreated(this.deps.eventPublisher, booking, this.deps.alertPolicy);
+            await publishBookingCreated(
+                this.deps.eventPublisher,
+                booking,
+                this.deps.categorySnapshotProvider
+            );
         } else {
             booking.inferredCategoryId = null;
             booking.status = BookingStatus.RequiresManualClassification;

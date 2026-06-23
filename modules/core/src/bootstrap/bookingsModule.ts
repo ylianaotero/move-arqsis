@@ -7,7 +7,7 @@ import {
     EventBusOperatorNotifier,
     InMemoryOperatorNotifier,
     InMemoryBookingRepository,
-    type BookingAlertPolicy,
+    type BookingCategorySnapshotProvider,
     type BookingRepository,
     type GoodsClassifier,
     type PreRegisteredGoodsProvider,
@@ -43,8 +43,8 @@ export interface CreateBookingsModuleOptions {
     operatorNotifier?: OperatorNotifier;
     /** Valida que las categorías asignadas por el operador existan (inyectado desde catalog). */
     isValidCategoryId?: (categoryId: string) => Promise<boolean>;
-    /** Resuelve generatesAlerts al publicar bookings.created. */
-    alertPolicy?: BookingAlertPolicy;
+    /** Resolves F8 category snapshots when publishing bookings.created. */
+    categorySnapshotProvider?: BookingCategorySnapshotProvider;
 }
 
 export interface BookingsModule {
@@ -86,7 +86,8 @@ export async function createBookingsModule(
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
     const queryBookings = new QueryBookings({ repository });
-    const alertPolicy = options.alertPolicy ?? noopBookingAlertPolicy();
+    const categorySnapshotProvider =
+        options.categorySnapshotProvider ?? noopBookingCategorySnapshotProvider();
 
     const createIndividualBooking = new CreateIndividualBooking({
         clock,
@@ -95,7 +96,7 @@ export async function createBookingsModule(
         repository,
         operatorNotifier,
         eventPublisher: crossContainerEventPublisher,
-        alertPolicy,
+        categorySnapshotProvider,
     });
 
     const createCompanyBooking = new CreateCompanyBooking({
@@ -104,7 +105,7 @@ export async function createBookingsModule(
         preRegisteredGoods: options.preRegisteredGoods,
         repository,
         eventPublisher: crossContainerEventPublisher,
-        alertPolicy,
+        categorySnapshotProvider,
     });
 
     const classifyBookingByOperator = new ClassifyBookingByOperator({
@@ -114,7 +115,7 @@ export async function createBookingsModule(
                 options.isValidCategoryId ?? (async () => true),
         },
         eventPublisher: crossContainerEventPublisher,
-        alertPolicy,
+        categorySnapshotProvider,
     });
 
     const rejectBookingByOperator = new RejectBookingByOperator({
@@ -137,8 +138,14 @@ export async function createBookingsModule(
     };
 }
 
-function noopBookingAlertPolicy(): BookingAlertPolicy {
+function noopBookingCategorySnapshotProvider(): BookingCategorySnapshotProvider {
     return {
-        bookingGeneratesAlerts: async () => false,
+        snapshotsForCategoryIds: async (categoryIds) =>
+            categoryIds.map((categoryId) => ({
+                categoryId,
+                requiresRefrigeration: false,
+                allowedVehicleTypes: [],
+                generatesAlerts: false,
+            })),
     };
 }

@@ -1,3 +1,5 @@
+import type { BookingCategorySnapshot } from '@move/shared/domain';
+
 export enum TransferStatus {
     Requested = 'requested',
     Assigned = 'assigned',
@@ -27,6 +29,7 @@ export interface Transfer {
     startedAt: Date | null;
     completedAt: Date | null;
     generatesAlerts: boolean;
+    categories: BookingCategorySnapshot[];
 }
 
 /** Sum of goods load; missing size counts as 1 unit (F12 policy). */
