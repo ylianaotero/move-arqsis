@@ -1,5 +1,5 @@
 /**
- * R2 (letra obligatorio):
+ * R2:
  * - Listados p95 < 500 ms, consultas p95 < 300 ms
  * - Carga máxima de fondo: 100 reservas/min + 50 conductores en simultáneo
  *
@@ -164,6 +164,7 @@ export function handleSummary(data) {
             line('customer_bookings_list', 'Listado cliente (customerId)') + '  [objetivo p95 < 500ms]',
             line('operator_classification_queue', 'Cola clasificación operador') + '  [objetivo p95 < 500ms]',
             line('booking_detail', 'Detalle reserva por id') + '  [objetivo p95 < 300ms]',
+            line('driver_gps', 'Ingesta GPS (carga de fondo F14)') + '  [sin umbral R2; ver bench:r3:k6 / bench:r8:k6]',
             '',
         ].join('\n'),
     };
