@@ -6,6 +6,8 @@ import { createTransfersApp } from '../../src/http/createTransfersServer';
 import { createTransfersModule, type TransfersModule } from '../../src/bootstrap/transfersModule';
 import { ZoneType } from '../../src/domain/Zone';
 import type { BookingCategorySnapshot } from '@move/shared/domain';
+import { Role } from '@move/shared/domain';
+import { authHeaders, jsonAuthHeaders } from '../../../../packages/shared/tests/helpers/httpAuth';
 import { VALID_BOUNDARY_VERTICES, VALID_POLYGON, validZoneBody } from '../shared/zoneFixtures';
 
 let server: Server;
@@ -59,7 +61,7 @@ describe('createTransfersApp vehicles (F10)', () => {
     it('creates, lists, gets, updates and deletes vehicles', async () => {
         const createResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(validVehicleBody()),
         });
         const created = await createResponse.json();
@@ -77,14 +79,18 @@ describe('createTransfersApp vehicles (F10)', () => {
         expect(created.createdAt).toEqual(expect.any(String));
         expect(created.updatedAt).toEqual(expect.any(String));
 
-        const listResponse = await fetch(`${baseUrl}/transfers/vehicles`);
+        const listResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
+            headers: authHeaders(Role.Operator),
+        });
         const list = await listResponse.json();
 
         expect(listResponse.status).toBe(200);
         expect(list).toHaveLength(1);
         expect(list[0]).toMatchObject({ id: created.id, licensePlate: 'ABC1234' });
 
-        const getResponse = await fetch(`${baseUrl}/transfers/vehicles/${created.id}`);
+        const getResponse = await fetch(`${baseUrl}/transfers/vehicles/${created.id}`, {
+            headers: authHeaders(Role.Operator),
+        });
         const found = await getResponse.json();
 
         expect(getResponse.status).toBe(200);
@@ -92,7 +98,7 @@ describe('createTransfersApp vehicles (F10)', () => {
 
         const updateResponse = await fetch(`${baseUrl}/transfers/vehicles/${created.id}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(
                 validVehicleBody({
                     licensePlate: 'new9999',
@@ -119,23 +125,26 @@ describe('createTransfersApp vehicles (F10)', () => {
 
         const deleteResponse = await fetch(`${baseUrl}/transfers/vehicles/${created.id}`, {
             method: 'DELETE',
+            headers: authHeaders(Role.Administrator),
         });
 
         expect(deleteResponse.status).toBe(204);
-        const emptyList = await (await fetch(`${baseUrl}/transfers/vehicles`)).json();
+        const emptyList = await (
+            await fetch(`${baseUrl}/transfers/vehicles`, { headers: authHeaders(Role.Operator) })
+        ).json();
         expect(emptyList).toEqual([]);
     });
 
     it('returns 409 when creating a vehicle with a duplicate license plate', async () => {
         await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(validVehicleBody()),
         });
 
         const response = await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(validVehicleBody({ gpsDeviceId: 'gps-002' })),
         });
         const body = await response.json();
@@ -147,13 +156,13 @@ describe('createTransfersApp vehicles (F10)', () => {
     it('returns 409 when creating a vehicle with a duplicate GPS device', async () => {
         await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(validVehicleBody()),
         });
 
         const response = await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(validVehicleBody({ licensePlate: 'OTHER123' })),
         });
         const body = await response.json();
@@ -165,7 +174,7 @@ describe('createTransfersApp vehicles (F10)', () => {
     it('returns 400 when creating a vehicle with invalid capacity', async () => {
         const response = await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(validVehicleBody({ capacity: 0 })),
         });
         const body = await response.json();
@@ -176,7 +185,9 @@ describe('createTransfersApp vehicles (F10)', () => {
     });
 
     it('returns 404 when a vehicle does not exist', async () => {
-        const response = await fetch(`${baseUrl}/transfers/vehicles/missing-id`);
+        const response = await fetch(`${baseUrl}/transfers/vehicles/missing-id`, {
+            headers: authHeaders(Role.Operator),
+        });
 
         expect(response.status).toBe(404);
     });
@@ -193,7 +204,7 @@ describe('createTransfersApp zones (F9)', () => {
     it('creates, lists, gets, updates and deletes zones', async () => {
         const createResponse = await fetch(`${baseUrl}/transfers/zones`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(validZoneBody()),
         });
         const created = await createResponse.json();
@@ -209,14 +220,18 @@ describe('createTransfersApp zones (F9)', () => {
         expect(created.createdAt).toEqual(expect.any(String));
         expect(created.updatedAt).toEqual(expect.any(String));
 
-        const listResponse = await fetch(`${baseUrl}/transfers/zones`);
+        const listResponse = await fetch(`${baseUrl}/transfers/zones`, {
+            headers: authHeaders(Role.Operator),
+        });
         const list = await listResponse.json();
 
         expect(listResponse.status).toBe(200);
         expect(list).toHaveLength(1);
         expect(list[0]).toMatchObject({ id: created.id, name: 'Zona roja centro' });
 
-        const getResponse = await fetch(`${baseUrl}/transfers/zones/${created.id}`);
+        const getResponse = await fetch(`${baseUrl}/transfers/zones/${created.id}`, {
+            headers: authHeaders(Role.Operator),
+        });
         const found = await getResponse.json();
 
         expect(getResponse.status).toBe(200);
@@ -224,7 +239,7 @@ describe('createTransfersApp zones (F9)', () => {
 
         const updateResponse = await fetch(`${baseUrl}/transfers/zones/${created.id}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(
                 validZoneBody({
                     name: 'Zona preferente puerto',
@@ -243,17 +258,20 @@ describe('createTransfersApp zones (F9)', () => {
 
         const deleteResponse = await fetch(`${baseUrl}/transfers/zones/${created.id}`, {
             method: 'DELETE',
+            headers: authHeaders(Role.Administrator),
         });
 
         expect(deleteResponse.status).toBe(204);
-        const emptyList = await (await fetch(`${baseUrl}/transfers/zones`)).json();
+        const emptyList = await (
+            await fetch(`${baseUrl}/transfers/zones`, { headers: authHeaders(Role.Operator) })
+        ).json();
         expect(emptyList).toEqual([]);
     });
 
     it('returns 400 when boundary has fewer than three points', async () => {
         const response = await fetch(`${baseUrl}/transfers/zones`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(
                 validZoneBody({
                     boundaryVertices: [
@@ -270,7 +288,9 @@ describe('createTransfersApp zones (F9)', () => {
     });
 
     it('returns 404 when a zone does not exist', async () => {
-        const response = await fetch(`${baseUrl}/transfers/zones/missing-id`);
+        const response = await fetch(`${baseUrl}/transfers/zones/missing-id`, {
+            headers: authHeaders(Role.Operator),
+        });
 
         expect(response.status).toBe(404);
     });
@@ -283,7 +303,9 @@ describe('createTransfersApp zones (F9)', () => {
     });
 
     it('does not treat /transfers/zones as a transfer id route', async () => {
-        const response = await fetch(`${baseUrl}/transfers/zones`);
+        const response = await fetch(`${baseUrl}/transfers/zones`, {
+            headers: authHeaders(Role.Operator),
+        });
 
         expect(response.status).toBe(200);
         expect(Array.isArray(await response.json())).toBe(true);
@@ -312,7 +334,9 @@ describe('createTransfersApp assignment (F12)', () => {
     it('gets a transfer by id', async () => {
         const transfer = await seedTransfer('booking-get-1');
 
-        const response = await fetch(`${baseUrl}/transfers/${transfer.id}`);
+        const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
+            headers: authHeaders(Role.Operator),
+        });
         const body = await response.json();
 
         expect(response.status).toBe(200);
@@ -327,14 +351,14 @@ describe('createTransfersApp assignment (F12)', () => {
         const transfer = await seedTransfer('booking-f12-1');
         const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(validVehicleBody({ capacity: 500 })),
         });
         const vehicle = await vehicleResponse.json();
 
         const assignResponse = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ vehicleId: vehicle.id, driverId: 'driver-laura' }),
         });
         const assigned = await assignResponse.json();
@@ -348,7 +372,9 @@ describe('createTransfersApp assignment (F12)', () => {
             driverId: 'driver-laura',
         });
 
-        const vehicleAfterAssign = await fetch(`${baseUrl}/transfers/vehicles/${vehicle.id}`);
+        const vehicleAfterAssign = await fetch(`${baseUrl}/transfers/vehicles/${vehicle.id}`, {
+            headers: authHeaders(Role.Operator),
+        });
         expect((await vehicleAfterAssign.json()).available).toBe(false);
     });
 
@@ -362,21 +388,21 @@ describe('createTransfersApp assignment (F12)', () => {
 
         const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(validVehicleBody({ capacity: 500 })),
         });
         const vehicle = await vehicleResponse.json();
 
         const firstAssign = await fetch(`${baseUrl}/transfers/${transferA.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ vehicleId: vehicle.id, driverId: 'driver-1' }),
         });
         expect(firstAssign.status).toBe(200);
 
         const conflict = await fetch(`${baseUrl}/transfers/${transferB.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ vehicleId: vehicle.id, driverId: 'driver-2' }),
         });
 
@@ -393,7 +419,7 @@ describe('createTransfersApp assignment (F12)', () => {
 
         const vehicleAResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(
                 validVehicleBody({ capacity: 500, licensePlate: 'DRVA123', gpsDeviceId: 'gps-drv-a' })
             ),
@@ -402,7 +428,7 @@ describe('createTransfersApp assignment (F12)', () => {
 
         const vehicleBResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(
                 validVehicleBody({ capacity: 500, licensePlate: 'DRVB456', gpsDeviceId: 'gps-drv-b' })
             ),
@@ -411,14 +437,14 @@ describe('createTransfersApp assignment (F12)', () => {
 
         const firstAssign = await fetch(`${baseUrl}/transfers/${transferA.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ vehicleId: vehicleA.id, driverId: 'driver-shared' }),
         });
         expect(firstAssign.status).toBe(200);
 
         const conflict = await fetch(`${baseUrl}/transfers/${transferB.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ vehicleId: vehicleB.id, driverId: 'driver-shared' }),
         });
 
@@ -432,14 +458,14 @@ describe('createTransfersApp assignment (F12)', () => {
 
         const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(validVehicleBody({ capacity: 100 })),
         });
         const vehicle = await vehicleResponse.json();
 
         const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ vehicleId: vehicle.id, driverId: 'driver-1' }),
         });
 
@@ -447,7 +473,9 @@ describe('createTransfersApp assignment (F12)', () => {
     });
 
     it('returns 404 when transfer does not exist', async () => {
-        const response = await fetch(`${baseUrl}/transfers/missing-transfer-id`);
+        const response = await fetch(`${baseUrl}/transfers/missing-transfer-id`, {
+            headers: authHeaders(Role.Operator),
+        });
 
         expect(response.status).toBe(404);
     });
@@ -468,14 +496,14 @@ describe('createTransfersApp start transfer (F13)', () => {
 
         const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(validVehicleBody({ capacity: 500 })),
         });
         const vehicle = await vehicleResponse.json();
 
         await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ vehicleId: vehicle.id, driverId }),
         });
 
@@ -487,7 +515,7 @@ describe('createTransfersApp start transfer (F13)', () => {
 
         const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ status: 'in_progress', driverId, vehicleId: vehicle.id }),
         });
         const body = await response.json();
@@ -507,7 +535,7 @@ describe('createTransfersApp start transfer (F13)', () => {
 
         const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({
                 status: 'in_progress',
                 driverId: 'other-driver',
@@ -523,7 +551,7 @@ describe('createTransfersApp start transfer (F13)', () => {
 
         const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({
                 status: 'in_progress',
                 driverId,
@@ -548,7 +576,7 @@ describe('createTransfersApp start transfer (F13)', () => {
 
         const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({
                 status: 'in_progress',
                 driverId: 'driver-laura',
@@ -564,14 +592,14 @@ describe('createTransfersApp start transfer (F13)', () => {
 
         const first = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ status: 'in_progress', driverId, vehicleId: vehicle.id }),
         });
         const started = await first.json();
 
         const second = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ status: 'in_progress', driverId, vehicleId: vehicle.id }),
         });
         const again = await second.json();
@@ -596,7 +624,7 @@ describe('createTransfersApp complete transfer (F17)', () => {
 
         const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(
                 validVehicleBody({ capacity: 500, licensePlate: `F17${bookingId.slice(-4)}`, gpsDeviceId: `gps-${bookingId}` })
             ),
@@ -605,13 +633,13 @@ describe('createTransfersApp complete transfer (F17)', () => {
 
         await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ vehicleId: vehicle.id, driverId }),
         });
 
         await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ status: 'in_progress', driverId, vehicleId: vehicle.id }),
         });
 
@@ -623,7 +651,7 @@ describe('createTransfersApp complete transfer (F17)', () => {
 
         const completeResponse = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ status: 'completed', driverId, vehicleId: vehicle.id }),
         });
         const completed = await completeResponse.json();
@@ -637,7 +665,9 @@ describe('createTransfersApp complete transfer (F17)', () => {
         });
         expect(completed.completedAt).toBeTruthy();
 
-        const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles/${vehicle.id}`);
+        const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles/${vehicle.id}`, {
+            headers: authHeaders(Role.Operator),
+        });
         expect((await vehicleResponse.json()).available).toBe(true);
     });
 
@@ -655,20 +685,20 @@ describe('createTransfersApp complete transfer (F17)', () => {
 
         const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(validVehicleBody({ capacity: 500, licensePlate: 'F17NS99', gpsDeviceId: 'gps-f17-ns' })),
         });
         const vehicle = await vehicleResponse.json();
 
         await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ vehicleId: vehicle.id, driverId: 'driver-laura' }),
         });
 
         const response = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({
                 status: 'completed',
                 driverId: 'driver-laura',
@@ -684,14 +714,14 @@ describe('createTransfersApp complete transfer (F17)', () => {
 
         const first = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ status: 'completed', driverId, vehicleId: vehicle.id }),
         });
         const completed = await first.json();
 
         const second = await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ status: 'completed', driverId, vehicleId: vehicle.id }),
         });
         const again = await second.json();
@@ -724,7 +754,7 @@ describe('createTransfersApp active transfers (F18)', () => {
 
         const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify(
                 validVehicleBody({
                     capacity: 500,
@@ -737,13 +767,13 @@ describe('createTransfersApp active transfers (F18)', () => {
 
         await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ vehicleId: vehicle.id, driverId }),
         });
 
         await fetch(`${baseUrl}/transfers/${transfer.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ status: 'in_progress', driverId, vehicleId: vehicle.id }),
         });
 
@@ -765,7 +795,9 @@ describe('createTransfersApp active transfers (F18)', () => {
             goods: [{ description: 'box', size: 10, categoryId: '56' }],
         });
 
-        const response = await fetch(`${baseUrl}/transfers?active=true`);
+        const response = await fetch(`${baseUrl}/transfers?active=true`, {
+            headers: authHeaders(Role.Operator),
+        });
         const body = await response.json();
 
         expect(response.status).toBe(200);
@@ -803,7 +835,9 @@ describe('createTransfersApp active transfers (F18)', () => {
         });
 
         const withAlerts = await (
-            await fetch(`${baseUrl}/transfers?active=true&hasActiveAlerts=true`)
+            await fetch(`${baseUrl}/transfers?active=true&hasActiveAlerts=true`, {
+                headers: authHeaders(Role.Operator),
+            })
         ).json();
         expect(withAlerts.totalItems).toBe(1);
         expect(withAlerts.items[0].id).toBe(transfer.id);
@@ -811,7 +845,9 @@ describe('createTransfersApp active transfers (F18)', () => {
         expect(withAlerts.items[0].activeAlerts).toHaveLength(1);
 
         const withoutAlerts = await (
-            await fetch(`${baseUrl}/transfers?active=true&hasActiveAlerts=false`)
+            await fetch(`${baseUrl}/transfers?active=true&hasActiveAlerts=false`, {
+                headers: authHeaders(Role.Operator),
+            })
         ).json();
         expect(withoutAlerts.items.every((item: { hasActiveAlerts: boolean }) => !item.hasActiveAlerts)).toBe(
             true
@@ -819,7 +855,9 @@ describe('createTransfersApp active transfers (F18)', () => {
     });
 
     it('rejects invalid hasActiveAlerts query', async () => {
-        const response = await fetch(`${baseUrl}/transfers?active=true&hasActiveAlerts=maybe`);
+        const response = await fetch(`${baseUrl}/transfers?active=true&hasActiveAlerts=maybe`, {
+            headers: authHeaders(Role.Operator),
+        });
         expect(response.status).toBe(400);
     });
 
@@ -834,17 +872,23 @@ describe('createTransfersApp active transfers (F18)', () => {
         });
 
         const byVehicle = await (
-            await fetch(`${baseUrl}/transfers?active=true&vehicleId=${vehicle.id}`)
+            await fetch(`${baseUrl}/transfers?active=true&vehicleId=${vehicle.id}`, {
+                headers: authHeaders(Role.Operator),
+            })
         ).json();
         expect(byVehicle.items.map((item: { id: string }) => item.id)).toEqual([transfer.id]);
 
         const byDriver = await (
-            await fetch(`${baseUrl}/transfers?active=true&driverId=${driverId}`)
+            await fetch(`${baseUrl}/transfers?active=true&driverId=${driverId}`, {
+                headers: authHeaders(Role.Operator),
+            })
         ).json();
         expect(byDriver.items.map((item: { id: string }) => item.id)).toEqual([transfer.id]);
 
         const byCategory = await (
-            await fetch(`${baseUrl}/transfers?active=true&categoryId=56`)
+            await fetch(`${baseUrl}/transfers?active=true&categoryId=56`, {
+                headers: authHeaders(Role.Operator),
+            })
         ).json();
         expect(byCategory.items.map((item: { id: string }) => item.id)).toContain(transfer.id);
     });
@@ -852,7 +896,9 @@ describe('createTransfersApp active transfers (F18)', () => {
     it('keeps legacy list response without active=true', async () => {
         await seedAssignAndStart('booking-f18-legacy');
 
-        const response = await fetch(`${baseUrl}/transfers`);
+        const response = await fetch(`${baseUrl}/transfers`, {
+            headers: authHeaders(Role.Operator),
+        });
         const body = await response.json();
 
         expect(response.status).toBe(200);

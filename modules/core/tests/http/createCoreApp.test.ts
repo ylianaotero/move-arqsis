@@ -2,8 +2,10 @@ import { AddressInfo } from 'net';
 import { createServer, type Server } from 'http';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MoveCategory } from '@move/shared/domain';
+import { Role } from '@move/shared/domain';
 
 import { InMemoryAssignedResourcesStore, InMemoryBookingRepository } from '@move/bookings';
+import { authHeaders, jsonAuthHeaders } from '../../../../packages/shared/tests/helpers/httpAuth';
 import { createCoreApp } from '../../src/http/createCoreApp';
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
 import { createCatalogModule } from '../../src/bootstrap/catalogModule';
@@ -61,7 +63,7 @@ describe('createCoreApp', () => {
     it('creates an individual booking through POST /bookings', async () => {
         const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({
                 customerId: 'cust-1',
                 origin: CENTRO,
@@ -93,7 +95,7 @@ describe('createCoreApp', () => {
     it('returns 400 for validation errors', async () => {
         const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({
                 customerId: 'cust-1',
                 origin: CENTRO,
@@ -114,7 +116,7 @@ describe('createCoreApp', () => {
         const good = await (
             await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: jsonAuthHeaders(Role.Company),
                 body: JSON.stringify({
                     description: 'Monitor HP',
                     categoryId: '56',
@@ -130,7 +132,7 @@ describe('createCoreApp', () => {
 
         const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({
                 companyId: 'company-1',
                 customerId: 'user-1',
@@ -165,7 +167,7 @@ describe('createCoreApp', () => {
     it('rejects a company booking with a typed good instead of a good id (F4.2)', async () => {
         const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({
                 companyId: 'company-1',
                 customerId: 'user-1',
@@ -188,14 +190,14 @@ describe('createCoreApp', () => {
         const good = await (
             await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: jsonAuthHeaders(Role.Company),
                 body: JSON.stringify({ description: 'Monitor HP', categoryId: '56' }),
             })
         ).json();
 
         const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({
                 companyId: 'company-1',
                 customerId: 'user-1',
@@ -217,14 +219,14 @@ describe('createCoreApp', () => {
         const good = await (
             await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: jsonAuthHeaders(Role.Company),
                 body: JSON.stringify({ description: 'Monitor HP', categoryId: '56' }),
             })
         ).json();
 
         const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({
                 companyId: 'company-2',
                 customerId: 'user-1',
@@ -244,7 +246,7 @@ describe('createCoreApp', () => {
     it('returns 400 for malformed JSON', async () => {
         const response = await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: '{',
         });
 
@@ -272,7 +274,7 @@ describe('createCoreApp', () => {
             (
                 await fetch(`${baseUrl}/bookings`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: jsonAuthHeaders(Role.Company),
                     body: JSON.stringify({
                         customerId,
                         origin: CENTRO,
@@ -287,7 +289,8 @@ describe('createCoreApp', () => {
         await create('cust-other', 'dos monitores');
 
         const response = await fetch(
-            `${baseUrl}/bookings?customerId=cust-7&status=READY_FOR_PAYMENT`
+            `${baseUrl}/bookings?customerId=cust-7&status=READY_FOR_PAYMENT`,
+            { headers: authHeaders(Role.Operator) }
         );
         const body = await response.json();
 
@@ -308,7 +311,7 @@ describe('createCoreApp', () => {
     it('lists all bookings without customerId (paginated)', async () => {
         await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({
                 customerId: 'cust-op-global-1',
                 origin: CENTRO,
@@ -319,7 +322,7 @@ describe('createCoreApp', () => {
         });
         await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({
                 customerId: 'cust-op-global-2',
                 origin: CENTRO,
@@ -329,7 +332,9 @@ describe('createCoreApp', () => {
             }),
         });
 
-        const response = await fetch(`${baseUrl}/bookings?pageSize=50`);
+        const response = await fetch(`${baseUrl}/bookings?pageSize=50`, {
+            headers: authHeaders(Role.Operator),
+        });
         const body = await response.json();
 
         expect(response.status).toBe(200);
@@ -346,7 +351,7 @@ describe('createCoreApp', () => {
         const created = await (
             await fetch(`${baseUrl}/bookings`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: jsonAuthHeaders(Role.Company),
                 body: JSON.stringify({
                     customerId: 'cust-op',
                     origin: CENTRO,
@@ -360,7 +365,8 @@ describe('createCoreApp', () => {
         expect(created.status).toBe('REQUIRES_MANUAL_CLASSIFICATION');
 
         const listResponse = await fetch(
-            `${baseUrl}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION`
+            `${baseUrl}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION`,
+            { headers: authHeaders(Role.Operator) }
         );
         const pending = await listResponse.json();
 
@@ -377,7 +383,7 @@ describe('createCoreApp', () => {
         const created = await (
             await fetch(`${baseUrl}/bookings`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: jsonAuthHeaders(Role.Company),
                 body: JSON.stringify({
                     customerId: 'cust-op-2',
                     origin: CENTRO,
@@ -390,7 +396,7 @@ describe('createCoreApp', () => {
 
         const classifyResponse = await fetch(`${baseUrl}/bookings/${created.id}/classify`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({ assignments: [{ goodIndex: 0, categoryId: '56' }] }),
         });
         const classified = await classifyResponse.json();
@@ -402,7 +408,9 @@ describe('createCoreApp', () => {
         });
 
         const queueAfterClassify = await (
-            await fetch(`${baseUrl}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION`)
+            await fetch(`${baseUrl}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION`, {
+                headers: authHeaders(Role.Operator),
+            })
         ).json();
         expect(queueAfterClassify.items.some((booking: { id: string }) => booking.id === created.id)).toBe(
             false
@@ -411,7 +419,7 @@ describe('createCoreApp', () => {
         const rejectCandidate = await (
             await fetch(`${baseUrl}/bookings`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: jsonAuthHeaders(Role.Company),
                 body: JSON.stringify({
                     customerId: 'cust-op-3',
                     origin: CENTRO,
@@ -424,6 +432,7 @@ describe('createCoreApp', () => {
 
         const rejectResponse = await fetch(`${baseUrl}/bookings/${rejectCandidate.id}/reject`, {
             method: 'POST',
+            headers: authHeaders(Role.Individual),
         });
         const rejected = await rejectResponse.json();
 
@@ -435,7 +444,7 @@ describe('createCoreApp', () => {
         const created = await (
             await fetch(`${baseUrl}/bookings`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: jsonAuthHeaders(Role.Company),
                 body: JSON.stringify({
                     customerId: 'cust-7',
                     origin: CENTRO,
@@ -446,7 +455,9 @@ describe('createCoreApp', () => {
             })
         ).json();
 
-        const response = await fetch(`${baseUrl}/bookings/${created.id}`);
+        const response = await fetch(`${baseUrl}/bookings/${created.id}`, {
+            headers: authHeaders(Role.Individual),
+        });
         const body = await response.json();
 
         expect(response.status).toBe(200);
@@ -471,7 +482,7 @@ describe('createCoreApp', () => {
         const created = await (
             await fetch(`${baseUrl}/bookings`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: jsonAuthHeaders(Role.Company),
                 body: JSON.stringify({
                     customerId: 'cust-assign',
                     origin: CENTRO,
@@ -489,7 +500,9 @@ describe('createCoreApp', () => {
             assignedAt: new Date('2026-06-16T10:00:00.000Z'),
         });
 
-        const response = await fetch(`${baseUrl}/bookings/${created.id}`);
+        const response = await fetch(`${baseUrl}/bookings/${created.id}`, {
+            headers: authHeaders(Role.Individual),
+        });
         const body = await response.json();
 
         expect(response.status).toBe(200);
@@ -502,7 +515,9 @@ describe('createCoreApp', () => {
     });
 
     it('returns 404 for a non-existent booking id (F7)', async () => {
-        const response = await fetch(`${baseUrl}/bookings/does-not-exist`);
+        const response = await fetch(`${baseUrl}/bookings/does-not-exist`, {
+            headers: authHeaders(Role.Individual),
+        });
 
         expect(response.status).toBe(404);
     });
@@ -510,7 +525,7 @@ describe('createCoreApp', () => {
     it('pre-registers company goods with category and optional origin/destination (F3)', async () => {
         const goodResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({
                 description: 'Monitor HP 24 pulgadas',
                 categoryId: '56',
@@ -530,7 +545,9 @@ describe('createCoreApp', () => {
             destination: 'Pocitos',
         });
 
-        const listResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods`);
+        const listResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
+            headers: authHeaders(Role.Company),
+        });
         const list = await listResponse.json();
 
         expect(listResponse.status).toBe(200);
@@ -541,12 +558,14 @@ describe('createCoreApp', () => {
         const created = await (
             await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: jsonAuthHeaders(Role.Company),
                 body: JSON.stringify({ description: 'Monitor HP', categoryId: '56' }),
             })
         ).json();
 
-        const getResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods/${created.id}`);
+        const getResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods/${created.id}`, {
+            headers: authHeaders(Role.Company),
+        });
         const good = await getResponse.json();
 
         expect(getResponse.status).toBe(200);
@@ -554,7 +573,9 @@ describe('createCoreApp', () => {
     });
 
     it('returns 404 when a pre-registered good does not exist', async () => {
-        const response = await fetch(`${baseUrl}/catalog/companies/company-1/goods/missing-id`);
+        const response = await fetch(`${baseUrl}/catalog/companies/company-1/goods/missing-id`, {
+            headers: authHeaders(Role.Company),
+        });
 
         expect(response.status).toBe(404);
     });
@@ -562,7 +583,7 @@ describe('createCoreApp', () => {
     it('leaves origin/destination as null when omitted (F3)', async () => {
         const goodResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({ description: 'Quiero trasladar un monitor y una silla', categoryId: '56' }),
         });
         const good = await goodResponse.json();
@@ -575,14 +596,14 @@ describe('createCoreApp', () => {
     it('updates and deletes pre-registered goods (F3)', async () => {
         const goodResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({ description: 'Monitor HP', categoryId: '56' }),
         });
         const good = await goodResponse.json();
 
         const updateResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods/${good.id}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({ description: 'Silla de oficina', categoryId: '166', origin: 'Centro' }),
         });
         const updated = await updateResponse.json();
@@ -598,17 +619,22 @@ describe('createCoreApp', () => {
 
         const deleteResponse = await fetch(`${baseUrl}/catalog/companies/company-1/goods/${good.id}`, {
             method: 'DELETE',
+            headers: authHeaders(Role.Company),
         });
 
         expect(deleteResponse.status).toBe(204);
-        const list = await (await fetch(`${baseUrl}/catalog/companies/company-1/goods`)).json();
+        const list = await (
+            await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
+                headers: authHeaders(Role.Company),
+            })
+        ).json();
         expect(list).toEqual([]);
     });
 
     it('returns 400 when a pre-registered good uses an unknown category', async () => {
         const response = await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({ description: 'Bien frecuente', categoryId: '999' }),
         });
         const body = await response.json();
@@ -626,7 +652,9 @@ describe('createCoreApp', () => {
     });
 
     it('lists the MOVE categories through GET /catalog/categories', async () => {
-        const response = await fetch(`${baseUrl}/catalog/categories`);
+        const response = await fetch(`${baseUrl}/catalog/categories`, {
+            headers: authHeaders(Role.Individual),
+        });
         const body = await response.json();
 
         expect(response.status).toBe(200);
@@ -644,7 +672,7 @@ describe('createCoreApp', () => {
     it('creates, gets, updates and deletes admin categories (F8)', async () => {
         const createResponse = await fetch(`${baseUrl}/catalog/categories`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify({
                 nameEs: 'Instrumentos musicales',
                 nameEn: 'Musical instruments',
@@ -662,7 +690,9 @@ describe('createCoreApp', () => {
         });
         expect(created).not.toHaveProperty('rule');
 
-        const getResponse = await fetch(`${baseUrl}/catalog/categories/${created.id}`);
+        const getResponse = await fetch(`${baseUrl}/catalog/categories/${created.id}`, {
+            headers: authHeaders(Role.Individual),
+        });
         const found = await getResponse.json();
 
         expect(getResponse.status).toBe(200);
@@ -671,7 +701,7 @@ describe('createCoreApp', () => {
 
         const updateResponse = await fetch(`${baseUrl}/catalog/categories/${created.id}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify({
                 nameEs: 'Instrumentos delicados',
                 nameEn: 'Fragile instruments',
@@ -692,6 +722,7 @@ describe('createCoreApp', () => {
 
         const deleteResponse = await fetch(`${baseUrl}/catalog/categories/${created.id}`, {
             method: 'DELETE',
+            headers: authHeaders(Role.Administrator),
         });
 
         expect(deleteResponse.status).toBe(204);
@@ -700,7 +731,7 @@ describe('createCoreApp', () => {
     it('refuses to modify CSV categories (F8)', async () => {
         const response = await fetch(`${baseUrl}/catalog/categories/56`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify({
                 nameEs: 'Otro nombre',
                 nameEn: 'Other name',
@@ -715,7 +746,7 @@ describe('createCoreApp', () => {
     it('manages category rules (F8)', async () => {
         const upsertResponse = await fetch(`${baseUrl}/catalog/categories/56/rules`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Administrator),
             body: JSON.stringify({
                 requiresMonitoring: true,
                 generatesAlerts: false,
@@ -736,25 +767,33 @@ describe('createCoreApp', () => {
             allowedVehicleTypes: ['van'],
         });
 
-        const getResponse = await fetch(`${baseUrl}/catalog/categories/56/rules`);
+        const getResponse = await fetch(`${baseUrl}/catalog/categories/56/rules`, {
+            headers: authHeaders(Role.Administrator),
+        });
         const rule = await getResponse.json();
 
         expect(getResponse.status).toBe(200);
         expect(rule).toMatchObject({ categoryId: '56', requiresMonitoring: true });
 
-        const categoriesWithRulesResponse = await fetch(`${baseUrl}/catalog/categories?includeRules=true`);
+        const categoriesWithRulesResponse = await fetch(`${baseUrl}/catalog/categories?includeRules=true`, {
+            headers: authHeaders(Role.Individual),
+        });
         const categoriesWithRules = await categoriesWithRulesResponse.json();
 
         expect(categoriesWithRulesResponse.status).toBe(200);
         expect(categoriesWithRules[0].rule).toMatchObject({ categoryId: '56', requiresMonitoring: true });
 
-        const categoryWithoutRulesResponse = await fetch(`${baseUrl}/catalog/categories/56`);
+        const categoryWithoutRulesResponse = await fetch(`${baseUrl}/catalog/categories/56`, {
+            headers: authHeaders(Role.Individual),
+        });
         const categoryWithoutRules = await categoryWithoutRulesResponse.json();
 
         expect(categoryWithoutRulesResponse.status).toBe(200);
         expect(categoryWithoutRules).not.toHaveProperty('rule');
 
-        const categoryResponse = await fetch(`${baseUrl}/catalog/categories/56?includeRules=true`);
+        const categoryResponse = await fetch(`${baseUrl}/catalog/categories/56?includeRules=true`, {
+            headers: authHeaders(Role.Individual),
+        });
         const category = await categoryResponse.json();
 
         expect(categoryResponse.status).toBe(200);
@@ -762,6 +801,7 @@ describe('createCoreApp', () => {
 
         const deleteResponse = await fetch(`${baseUrl}/catalog/categories/56/rules`, {
             method: 'DELETE',
+            headers: authHeaders(Role.Administrator),
         });
 
         expect(deleteResponse.status).toBe(204);
@@ -771,7 +811,7 @@ describe('createCoreApp', () => {
         const category = await (
             await fetch(`${baseUrl}/catalog/categories`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: jsonAuthHeaders(Role.Administrator),
                 body: JSON.stringify({
                     nameEs: 'Equipos medicos',
                     nameEn: 'Medical equipment',
@@ -782,14 +822,14 @@ describe('createCoreApp', () => {
         const good = await (
             await fetch(`${baseUrl}/catalog/companies/company-1/goods`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: jsonAuthHeaders(Role.Company),
                 body: JSON.stringify({ description: 'Ecografo', categoryId: category.id }),
             })
         ).json();
 
         await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonAuthHeaders(Role.Company),
             body: JSON.stringify({
                 companyId: 'company-1',
                 customerId: 'user-1',
@@ -802,6 +842,7 @@ describe('createCoreApp', () => {
 
         const deleteResponse = await fetch(`${baseUrl}/catalog/categories/${category.id}`, {
             method: 'DELETE',
+            headers: authHeaders(Role.Administrator),
         });
         const body = await deleteResponse.json();
 
