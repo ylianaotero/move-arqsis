@@ -8,6 +8,7 @@ import {
 } from '@move/shared/application';
 
 import { TransfersValidationError } from '../domain/errors';
+import { serializeTransferRoutePoint } from '../domain/transferRoute';
 import type { Transfer } from '../domain/Transfer';
 import type { Vehicle } from '../domain/Vehicle';
 import type { ActiveAlertSummary } from './ports/ActiveAlertSummary';
@@ -176,8 +177,16 @@ function toActiveTransferListItem(
 
     return {
         id: transfer.id,
-        origin: transfer.origin,
-        destination: transfer.destination,
+        origin: serializeTransferRoutePoint(
+            transfer.origin,
+            transfer.originLatitude,
+            transfer.originLongitude
+        ),
+        destination: serializeTransferRoutePoint(
+            transfer.destination,
+            transfer.destinationLatitude,
+            transfer.destinationLongitude
+        ),
         status: transfer.status,
         vehicle: vehicle
             ? {

@@ -806,8 +806,16 @@ describe('createTransfersApp active transfers (F18)', () => {
             expect.arrayContaining([
                 expect.objectContaining({
                     id: transfer.id,
-                    origin: 'Centro',
-                    destination: 'Aeropuerto',
+                    origin: {
+                        label: 'Centro',
+                        latitude: -34.9058944,
+                        longitude: -56.1913092,
+                    },
+                    destination: {
+                        label: 'Aeropuerto',
+                        latitude: -34.838,
+                        longitude: -56.0308,
+                    },
                     status: 'in_progress',
                     vehicle: {
                         id: vehicle.id,

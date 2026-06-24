@@ -1,18 +1,36 @@
 import { AddressInfo } from 'net';
 import { createServer, type Server } from 'http';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { UserRepository } from '../../src/domain/User';
+
+vi.mock('../../src/infrastructure/auth0/Auth0Middleware', () => ({
+    createAuthMiddleware: () => [(_req: unknown, _res: unknown, next: () => void) => next()],
+}));
 
 import { createGatewayApp } from '../../src/createGatewayApp';
+
+const stubUserRepository: UserRepository = {
+    findAll: async () => [],
+    findById: async () => null,
+    findByEmail: async () => null,
+    save: async () => {},
+    update: async () => null,
+    softDelete: async () => false,
+};
 
 let server: Server;
 let baseUrl: string;
 
 beforeEach(async () => {
-    const app = createGatewayApp({
-        core: 'http://127.0.0.1:3000',
-        transfers: 'http://127.0.0.1:3100',
-        telemetry: 'http://127.0.0.1:3200',
-    });
+    const app = createGatewayApp(
+        {
+            core: 'http://127.0.0.1:3000',
+            transfers: 'http://127.0.0.1:3100',
+            telemetry: 'http://127.0.0.1:3200',
+        },
+        stubUserRepository
+    );
     server = createServer(app);
     await new Promise<void>((resolve) => {
         server.listen(0, '127.0.0.1', resolve);
@@ -47,11 +65,14 @@ describe('createGatewayApp', () => {
         const corePort = await listen(coreUpstream);
 
         const gatewayServer = createServer(
-            createGatewayApp({
-                core: `http://127.0.0.1:${corePort}`,
-                transfers: 'http://127.0.0.1:3100',
-                telemetry: 'http://127.0.0.1:3200',
-            })
+            createGatewayApp(
+                {
+                    core: `http://127.0.0.1:${corePort}`,
+                    transfers: 'http://127.0.0.1:3100',
+                    telemetry: 'http://127.0.0.1:3200',
+                },
+                stubUserRepository
+            )
         );
         const gatewayPort = await listen(gatewayServer);
 

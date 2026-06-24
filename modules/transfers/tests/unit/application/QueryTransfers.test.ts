@@ -69,8 +69,8 @@ describe('QueryTransfers.listActive', () => {
         expect(result.totalItems).toBe(1);
         expect(result.items[0]).toEqual({
             id: 'active',
-            origin: 'Centro',
-            destination: 'Pocitos',
+            origin: { label: 'Centro' },
+            destination: { label: 'Pocitos' },
             status: TransferStatus.InProgress,
             vehicle: { id: 'van-1', licensePlate: 'VAN-12', type: 'van' },
             driver: { id: 'driver-laura' },

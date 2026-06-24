@@ -163,7 +163,7 @@ Al consumir `transfers.assigned`, **core** persiste `transferId`, `vehicleId`, `
 
 ### F5 — cotización por distancia y reglas F8
 
-Al pasar a `READY_FOR_PAYMENT`, **core** cotiza con distancia en línea recta (`geolib`, haversine) entre `origin` y `destination` (lat/long en el body de creación), multiplicada por `PRICE_PER_METER` (constante en código) y el **máximo** `costSurchargePercent` de las reglas F8 de las categorías de los bienes. El resultado se persiste en `core.bookings.cost` (migración `017`) y se expone en F7. Los transfers siguen guardando origen/destino como texto legible (`label` o `lat,lng`) en el evento `bookings.created`.
+Al pasar a `READY_FOR_PAYMENT`, **core** cotiza con distancia en línea recta (`geolib`, haversine) entre `origin` y `destination` (lat/long en el body de creación), multiplicada por `PRICE_PER_METER` (constante en código) y el **máximo** `costSurchargePercent` de las reglas F8 de las categorías de los bienes. El resultado se persiste en `core.bookings.cost` (migración `017`) y se expone en F7. **Transfers** persiste label y coordenadas de la ruta (migración `018`) desde `bookings.created` y las expone en `GET /transfers` como `{ label, latitude?, longitude? }` para que el simulador GPS avance origen → destino.
 
 
 

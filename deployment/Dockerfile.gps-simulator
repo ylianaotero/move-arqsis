@@ -3,9 +3,12 @@ FROM node:22-alpine
 WORKDIR /app
 
 RUN npm install -g tsx@4
+RUN npm install geolib@^3.3.4
 
-COPY scripts/gps-simulator.ts scripts/
+COPY scripts/gps-simulator.ts scripts/gpsRoute.ts scripts/
 
 ENV BASE_URL=http://api:8080
+ENV MOVEMENT_MODE=route
+ENV ROUTE_SPEED_METERS=500
 
 CMD ["tsx", "scripts/gps-simulator.ts"]

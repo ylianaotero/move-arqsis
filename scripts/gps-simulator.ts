@@ -2,16 +2,24 @@
  * GPS device simulator: discovers in_progress transfers via transfers API
  * and posts positions to telemetry every 10 seconds.
  *
+ * With MOVEMENT_MODE=route (default), advances origin → destination at
+ * ROUTE_SPEED_METERS per tick when the transfer exposes coordinates.
+ * Falls back to random drift when coordinates are missing.
+ *
  * Usage:
  *   npm run demo:gps
  *   BASE_URL=http://localhost:8080 npm run demo:gps
+ *   MOVEMENT_MODE=drift npm run demo:gps
  */
+
+import { advanceAlongRoute, hasRouteCoordinates, type GeoCoordinate } from './gpsRoute';
 
 const DEFAULT_BASE_URL = 'http://localhost:8080';
 const GPS_INTERVAL_MS = 10_000;
 const DEFAULT_VEHICLES_CACHE_SECONDS = 60;
+const DEFAULT_ROUTE_SPEED_METERS = 500;
 
-/** Montevideo area (approx.) for synthetic movement. */
+/** Montevideo area (approx.) for synthetic drift when route coords are unavailable. */
 const BBOX = {
     latMin: -34.92,
     latMax: -34.88,
@@ -21,10 +29,18 @@ const BBOX = {
 
 const DRIFT_STEP = 0.0008;
 
+interface TransferRoutePoint {
+    label: string;
+    latitude?: number;
+    longitude?: number;
+}
+
 interface TransferRow {
     id: string;
     status: string;
     vehicleId: string | null;
+    origin: TransferRoutePoint;
+    destination: TransferRoutePoint;
 }
 
 interface VehicleRow {
@@ -36,6 +52,8 @@ interface ActiveDevice {
     transferId: string;
     vehicleId: string;
     gpsDeviceId: string;
+    origin: TransferRoutePoint;
+    destination: TransferRoutePoint;
 }
 
 interface DeviceState {
@@ -44,13 +62,16 @@ interface DeviceState {
     longitude: number;
     headingLat: number;
     headingLng: number;
+    movement: 'route' | 'drift' | 'line';
+    routeDestination?: GeoCoordinate;
 }
 
 interface SimulatorConfig {
     baseUrl: string;
     intervalMs: number;
     vehiclesCacheMs: number;
-    movementMode: 'drift' | 'line';
+    movementMode: 'route' | 'drift' | 'line';
+    routeSpeedMeters: number;
     logLevel: 'debug' | 'info' | 'warn';
 }
 
@@ -59,7 +80,9 @@ function loadConfig(): SimulatorConfig {
         process.env.VEHICLES_CACHE_SECONDS,
         DEFAULT_VEHICLES_CACHE_SECONDS
     );
-    const movementMode = process.env.MOVEMENT_MODE === 'line' ? 'line' : 'drift';
+    const rawMode = process.env.MOVEMENT_MODE ?? 'route';
+    const movementMode =
+        rawMode === 'drift' ? 'drift' : rawMode === 'line' ? 'line' : 'route';
     const logLevel = process.env.LOG_LEVEL === 'debug' ? 'debug' : 'info';
 
     return {
@@ -67,6 +90,10 @@ function loadConfig(): SimulatorConfig {
         intervalMs: GPS_INTERVAL_MS,
         vehiclesCacheMs: vehiclesCacheSeconds * 1000,
         movementMode,
+        routeSpeedMeters: readPositiveInt(
+            process.env.ROUTE_SPEED_METERS,
+            DEFAULT_ROUTE_SPEED_METERS
+        ),
         logLevel,
     };
 }
@@ -99,7 +126,7 @@ function clamp(value: number, min: number, max: number): number {
     return Math.min(max, Math.max(min, value));
 }
 
-function initialDeviceState(transferId: string): DeviceState {
+function initialDriftState(transferId: string): DeviceState {
     const latitude = randomInRange(BBOX.latMin, BBOX.latMax);
     const longitude = randomInRange(BBOX.lngMin, BBOX.lngMax);
     return {
@@ -108,30 +135,103 @@ function initialDeviceState(transferId: string): DeviceState {
         longitude,
         headingLat: Math.random() > 0.5 ? 1 : -1,
         headingLng: Math.random() > 0.5 ? 1 : -1,
+        movement: 'drift',
     };
 }
 
-function advancePosition(config: SimulatorConfig, state: DeviceState): DeviceState {
-    if (config.movementMode === 'line') {
-        let { latitude, longitude, headingLat, headingLng } = state;
-        latitude += headingLat * DRIFT_STEP;
-        longitude += headingLng * DRIFT_STEP;
+function initialRouteState(
+    transferId: string,
+    origin: TransferRoutePoint,
+    destination: TransferRoutePoint
+): DeviceState {
+    return {
+        transferId,
+        latitude: origin.latitude!,
+        longitude: origin.longitude!,
+        headingLat: 0,
+        headingLng: 0,
+        movement: 'route',
+        routeDestination: {
+            latitude: destination.latitude!,
+            longitude: destination.longitude!,
+        },
+    };
+}
 
-        if (latitude <= BBOX.latMin || latitude >= BBOX.latMax) {
-            headingLat *= -1;
-            latitude = clamp(latitude, BBOX.latMin, BBOX.latMax);
-        }
-        if (longitude <= BBOX.lngMin || longitude >= BBOX.lngMax) {
-            headingLng *= -1;
-            longitude = clamp(longitude, BBOX.lngMin, BBOX.lngMax);
-        }
-
-        return { ...state, latitude, longitude, headingLat, headingLng };
+function initialDeviceState(
+    config: SimulatorConfig,
+    device: ActiveDevice
+): DeviceState {
+    if (
+        config.movementMode === 'route' &&
+        hasRouteCoordinates(device.origin, device.destination)
+    ) {
+        log(
+            config,
+            'info',
+            `Route mode for transfer ${device.transferId}: ${device.origin.label} → ${device.destination.label}`
+        );
+        return initialRouteState(device.transferId, device.origin, device.destination);
     }
 
-    const latitude = clamp(state.latitude + (Math.random() - 0.5) * DRIFT_STEP * 2, BBOX.latMin, BBOX.latMax);
-    const longitude = clamp(state.longitude + (Math.random() - 0.5) * DRIFT_STEP * 2, BBOX.lngMin, BBOX.lngMax);
+    if (config.movementMode === 'route') {
+        log(
+            config,
+            'warn',
+            `Transfer ${device.transferId} has no route coordinates — using drift fallback`
+        );
+    }
+
+    const state = initialDriftState(device.transferId);
+    return { ...state, movement: config.movementMode === 'line' ? 'line' : 'drift' };
+}
+
+function advanceDrift(state: DeviceState): DeviceState {
+    const latitude = clamp(
+        state.latitude + (Math.random() - 0.5) * DRIFT_STEP * 2,
+        BBOX.latMin,
+        BBOX.latMax
+    );
+    const longitude = clamp(
+        state.longitude + (Math.random() - 0.5) * DRIFT_STEP * 2,
+        BBOX.lngMin,
+        BBOX.lngMax
+    );
     return { ...state, latitude, longitude };
+}
+
+function advanceLine(state: DeviceState): DeviceState {
+    let { latitude, longitude, headingLat, headingLng } = state;
+    latitude += headingLat * DRIFT_STEP;
+    longitude += headingLng * DRIFT_STEP;
+
+    if (latitude <= BBOX.latMin || latitude >= BBOX.latMax) {
+        headingLat *= -1;
+        latitude = clamp(latitude, BBOX.latMin, BBOX.latMax);
+    }
+    if (longitude <= BBOX.lngMin || longitude >= BBOX.lngMax) {
+        headingLng *= -1;
+        longitude = clamp(longitude, BBOX.lngMin, BBOX.lngMax);
+    }
+
+    return { ...state, latitude, longitude, headingLat, headingLng };
+}
+
+function advancePosition(config: SimulatorConfig, state: DeviceState): DeviceState {
+    if (state.movement === 'route' && state.routeDestination) {
+        const next = advanceAlongRoute(
+            { latitude: state.latitude, longitude: state.longitude },
+            state.routeDestination,
+            config.routeSpeedMeters
+        );
+        return { ...state, latitude: next.latitude, longitude: next.longitude };
+    }
+
+    if (state.movement === 'line') {
+        return advanceLine(state);
+    }
+
+    return advanceDrift(state);
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -150,7 +250,12 @@ class GpsSimulator {
     constructor(private readonly config: SimulatorConfig) {}
 
     async run(): Promise<void> {
-        log(this.config, 'info', `Starting (baseUrl=${this.config.baseUrl}, interval=${this.config.intervalMs}ms)`);
+        log(
+            this.config,
+            'info',
+            `Starting (baseUrl=${this.config.baseUrl}, interval=${this.config.intervalMs}ms, ` +
+                `movement=${this.config.movementMode}, routeStep=${this.config.routeSpeedMeters}m)`
+        );
         log(this.config, 'info', 'Waiting for in_progress transfers — create them via Postman/operador.');
 
         for (;;) {
@@ -208,6 +313,8 @@ class GpsSimulator {
                 transferId: transfer.id,
                 vehicleId,
                 gpsDeviceId,
+                origin: transfer.origin,
+                destination: transfer.destination,
             });
         }
         return active;
@@ -239,12 +346,12 @@ class GpsSimulator {
     private async emitPosition(device: ActiveDevice): Promise<void> {
         let state = this.deviceStates.get(device.gpsDeviceId);
         if (!state || state.transferId !== device.transferId) {
-            state = initialDeviceState(device.transferId);
+            state = initialDeviceState(this.config, device);
             this.deviceStates.set(device.gpsDeviceId, state);
             log(
                 this.config,
                 'info',
-                `Tracking device ${device.gpsDeviceId} for transfer ${device.transferId}`
+                `Tracking device ${device.gpsDeviceId} for transfer ${device.transferId} (${state.movement})`
             );
         }
 
