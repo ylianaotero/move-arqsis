@@ -294,7 +294,7 @@ describe('createTransfersApp assignment (F12)', () => {
     async function seedTransfer(
         bookingId: string,
         goods: Array<{ description: string; size?: number; categoryId: string }> = [
-            { description: 'monitor', size: 50, categoryId: '56' },
+            { description: 'monitor', size: 10, categoryId: '56' },
         ]
     ) {
         return transfersModule.registerTransferForBooking.fromBooking({
@@ -463,7 +463,7 @@ describe('createTransfersApp start transfer (F13)', () => {
             date: '2026-06-15T14:00:00.000Z',
             origin: 'Centro',
             destination: 'Pocitos',
-            goods: [{ description: 'monitor', size: 50, categoryId: '56' }],
+            goods: [{ description: 'monitor', size: 10, categoryId: '56' }],
         });
 
         const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
@@ -591,7 +591,7 @@ describe('createTransfersApp complete transfer (F17)', () => {
             date: '2026-06-15T14:00:00.000Z',
             origin: 'Centro',
             destination: 'Pocitos',
-            goods: [{ description: 'monitor', size: 50, categoryId: '56' }],
+            goods: [{ description: 'monitor', size: 10, categoryId: '56' }],
         });
 
         const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {
@@ -719,7 +719,7 @@ describe('createTransfersApp active transfers (F18)', () => {
             date: '2026-06-15T14:00:00.000Z',
             origin: 'Centro',
             destination: 'Aeropuerto',
-            goods: overrides.goods ?? [{ description: 'monitor', size: 50, categoryId: '56' }],
+            goods: overrides.goods ?? [{ description: 'monitor', size: 10, categoryId: '56' }],
         });
 
         const vehicleResponse = await fetch(`${baseUrl}/transfers/vehicles`, {

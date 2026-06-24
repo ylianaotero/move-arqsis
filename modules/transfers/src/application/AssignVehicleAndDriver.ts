@@ -7,7 +7,7 @@ import {
     TransfersValidationError,
 } from '../domain/errors';
 import { TransferStatus, totalGoodsLoad, type Transfer } from '../domain/Transfer';
-import { validateVehicleForBookingCategories } from '../domain/vehicleCategoryRules';
+import { validateVehicleForTransfer } from '../domain/vehicleCategoryRules';
 import type { TransferRepository } from './ports/TransferRepository';
 import type { VehicleRepository } from './ports/VehicleRepository';
 
@@ -74,8 +74,9 @@ export class AssignVehicleAndDriver {
             ]);
         }
 
-        const categoryRuleErrors = validateVehicleForBookingCategories(
+        const categoryRuleErrors = validateVehicleForTransfer(
             transfer.categories,
+            transfer.goods,
             vehicle
         );
         if (categoryRuleErrors.length > 0) {

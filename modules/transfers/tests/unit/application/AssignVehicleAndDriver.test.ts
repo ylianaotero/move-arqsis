@@ -314,4 +314,36 @@ describe('AssignVehicleAndDriver (F12)', () => {
             })
         ).rejects.toBeInstanceOf(TransfersValidationError);
     });
+
+    it('rejects auto when goods load requires van even with high capacity', async () => {
+        const { useCase } = await buildUseCase({
+            transfers: [
+                sampleTransfer({
+                    categories: [],
+                    goods: [{ description: 'heavy', size: 25, categoryId: '56' }],
+                }),
+            ],
+            vehicles: [
+                {
+                    id: 'auto-1',
+                    licensePlate: 'AUTO002',
+                    type: 'auto',
+                    capacity: 10_000,
+                    available: true,
+                    gpsDeviceId: 'gps-auto-2',
+                    customCharacteristics: {},
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                },
+            ],
+        });
+
+        await expect(
+            useCase.execute({
+                transferId: 'transfer-1',
+                vehicleId: 'auto-1',
+                driverId: 'driver-laura',
+            })
+        ).rejects.toBeInstanceOf(TransfersValidationError);
+    });
 });
