@@ -38,7 +38,7 @@
     "telemetry:start": "npm run start -w @move/telemetry",
     "api:dev": "npm run dev -w @move/api",
     "api:start": "npm run start -w @move/api",
-    "demo:classify": "npx tsx scripts/demo-classification-pipeline.ts",
+    "bench:r10:classify": "npx tsx scripts/benchmark-classification-strategies.ts",
     "demo:reserva": "npx tsx scripts/demo-create-reservation.ts",
     "demo:gps": "npx tsx scripts/gps-simulator.ts"
   },

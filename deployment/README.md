@@ -98,7 +98,7 @@ Variables opcionales en el servicio `core`:
 | `OLLAMA_BASE_URL` | `http://ollama:11434` | Solo aplica con estrategia `llm` |
 | `OLLAMA_MODEL` | `llama3.2:1b` | Modelo servido por Ollama |
 
-Prueba local del pipeline sin Docker: `npm run demo:classify` (ver `scripts/demo-classification-pipeline.ts`). Comparación de métricas R10: `npm run bench:r10:classify` (cuando esté disponible).
+Comparación de métricas R10: `npm run bench:r10:classify` (~30 casos etiquetados en `scripts/classification-benchmark-cases.ts`; `--verbose` lista todos; requiere Ollama en `11434` para estrategia `llm`).
 
 Ver [ADR 003](../docs/adrs/003-pipes-filters-strategy-clasificacion.md).
 
