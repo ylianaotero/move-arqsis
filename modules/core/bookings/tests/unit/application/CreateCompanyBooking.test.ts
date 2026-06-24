@@ -130,4 +130,12 @@ describe('CreateCompanyBooking', () => {
             BookingValidationError
         );
     });
+
+    it('rejects a booking when origin and destination are the same location', async () => {
+        await expect(
+            build().execute(input({ origin: DEPOSITO_CENTRAL, destination: DEPOSITO_CENTRAL }))
+        ).rejects.toMatchObject({
+            errors: expect.arrayContaining(['Origin and destination must be different locations.']),
+        });
+    });
 });

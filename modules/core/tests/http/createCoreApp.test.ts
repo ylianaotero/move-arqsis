@@ -81,6 +81,7 @@ describe('createCoreApp', () => {
             inferredCategoryId: '56',
             inferredCategoryName: 'Monitores de Computadora',
             status: 'READY_FOR_PAYMENT',
+            cost: expect.any(Number),
         });
         expect(body.goods).toEqual([
             { description: 'dos monitores', categoryId: '56', categoryName: 'Monitores de Computadora' },
@@ -299,6 +300,7 @@ describe('createCoreApp', () => {
             customerId: 'cust-7',
             status: 'READY_FOR_PAYMENT',
             goodsCount: 1,
+            cost: expect.any(Number),
         });
         expect(body.items[0]).not.toHaveProperty('goods');
     });
@@ -367,6 +369,7 @@ describe('createCoreApp', () => {
         expect(pending.items[0]).toMatchObject({
             id: created.id,
             status: 'REQUIRES_MANUAL_CLASSIFICATION',
+            cost: null,
         });
     });
 
@@ -393,7 +396,10 @@ describe('createCoreApp', () => {
         const classified = await classifyResponse.json();
 
         expect(classifyResponse.status).toBe(200);
-        expect(classified.status).toBe('READY_FOR_PAYMENT');
+        expect(classified).toMatchObject({
+            status: 'READY_FOR_PAYMENT',
+            cost: expect.any(Number),
+        });
 
         const queueAfterClassify = await (
             await fetch(`${baseUrl}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION`)

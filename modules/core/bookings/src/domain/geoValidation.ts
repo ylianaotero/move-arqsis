@@ -1,6 +1,26 @@
+import { getDistance } from 'geolib';
 import type { GeoLocation } from '@move/shared/domain';
 
 import { BookingValidationError } from './errors';
+
+export const SAME_LOCATION_ERROR = 'Origin and destination must be different locations.';
+
+export function geoDistanceMeters(a: GeoLocation, b: GeoLocation): number {
+    return getDistance(
+        { latitude: a.latitude, longitude: a.longitude },
+        { latitude: b.latitude, longitude: b.longitude }
+    );
+}
+
+export function validateDistinctGeoLocations(
+    origin: GeoLocation,
+    destination: GeoLocation
+): string[] {
+    if (geoDistanceMeters(origin, destination) <= 0) {
+        return [SAME_LOCATION_ERROR];
+    }
+    return [];
+}
 
 export function validateGeoLocation(location: unknown, fieldName: string): string[] {
     const errors: string[] = [];

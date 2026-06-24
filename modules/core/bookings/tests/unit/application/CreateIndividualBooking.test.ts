@@ -129,6 +129,14 @@ describe('CreateIndividualBooking', () => {
         ).rejects.toBeInstanceOf(BookingValidationError);
     });
 
+    it('rejects a booking when origin and destination are the same location', async () => {
+        await expect(
+            build().execute(input({ origin: CENTRO, destination: CENTRO }))
+        ).rejects.toMatchObject({
+            errors: expect.arrayContaining(['Origin and destination must be different locations.']),
+        });
+    });
+
     it('accumulates several validation errors', async () => {
         try {
             await build().execute(

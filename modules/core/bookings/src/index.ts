@@ -54,7 +54,11 @@ export type {
 export { QuoteBooking } from './application/QuoteBooking';
 export type { QuoteBookingDeps } from './application/QuoteBooking';
 export type { CategorySurchargeResolver } from './application/ports/CategorySurchargeResolver';
-export { parseGeoLocation, validateGeoLocation } from './domain/geoValidation';
+export {
+    parseGeoLocation,
+    validateGeoLocation,
+    validateDistinctGeoLocations,
+} from './domain/geoValidation';
 export { calculateTransferCost } from './domain/calculateTransferCost';
 export { PRICE_PER_METER } from './domain/pricingConstants';
 

@@ -15,7 +15,7 @@ import type { OperatorNotifier } from './ports/OperatorNotifier';
 import type { BookingRepository } from './ports/BookingRepository';
 import type { BookingCategorySnapshotProvider } from './ports/BookingCategorySnapshotProvider';
 import type { QuoteBooking } from './QuoteBooking';
-import { validateGeoLocation } from '../domain/geoValidation';
+import { validateDistinctGeoLocations, validateGeoLocation } from '../domain/geoValidation';
 import { publishBookingCreated } from './publishBookingCreated';
 
 export interface CreateIndividualBookingInput {
@@ -104,8 +104,12 @@ export class CreateIndividualBooking {
     private validate(input: CreateIndividualBookingInput): void {
         const errors: string[] = [];
 
-        errors.push(...validateGeoLocation(input.origin, 'origin'));
-        errors.push(...validateGeoLocation(input.destination, 'destination'));
+        const originErrors = validateGeoLocation(input.origin, 'origin');
+        const destinationErrors = validateGeoLocation(input.destination, 'destination');
+        errors.push(...originErrors, ...destinationErrors);
+        if (originErrors.length === 0 && destinationErrors.length === 0) {
+            errors.push(...validateDistinctGeoLocations(input.origin, input.destination));
+        }
 
         if (!(input.date instanceof Date) || Number.isNaN(input.date.getTime())) {
             errors.push('The date is not valid.');

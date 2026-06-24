@@ -1,7 +1,7 @@
-import { getDistance } from 'geolib';
 import type { GeoLocation } from '@move/shared/domain';
 
 import { BookingValidationError } from './errors';
+import { geoDistanceMeters, SAME_LOCATION_ERROR } from './geoValidation';
 import { PRICE_PER_METER } from './pricingConstants';
 
 function roundCurrency(value: number): number {
@@ -16,13 +16,10 @@ export function calculateTransferCost(
     destination: GeoLocation,
     surchargePercents: readonly number[]
 ): number {
-    const distanceMeters = getDistance(
-        { latitude: origin.latitude, longitude: origin.longitude },
-        { latitude: destination.latitude, longitude: destination.longitude }
-    );
+    const distanceMeters = geoDistanceMeters(origin, destination);
 
     if (distanceMeters <= 0) {
-        throw new BookingValidationError(['Origin and destination must be different locations.']);
+        throw new BookingValidationError([SAME_LOCATION_ERROR]);
     }
 
     const maxSurchargePercent = surchargePercents.reduce(

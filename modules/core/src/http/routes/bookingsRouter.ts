@@ -2,6 +2,7 @@ import {
     BookingStatus,
     BookingValidationError,
     parseGeoLocation,
+    validateDistinctGeoLocations,
     validateGeoLocation,
     type Booking,
     type BookingListItem,
@@ -206,10 +207,13 @@ function parseRouteGeoLocations(body: Record<string, unknown>): {
     if (errors.length > 0) {
         throw new BookingValidationError(errors);
     }
-    return {
-        origin: parseGeoLocation(body.origin, 'origin'),
-        destination: parseGeoLocation(body.destination, 'destination'),
-    };
+    const origin = parseGeoLocation(body.origin, 'origin');
+    const destination = parseGeoLocation(body.destination, 'destination');
+    const distinctErrors = validateDistinctGeoLocations(origin, destination);
+    if (distinctErrors.length > 0) {
+        throw new BookingValidationError(distinctErrors);
+    }
+    return { origin, destination };
 }
 
 function parseCreateCompanyBooking(
@@ -396,6 +400,7 @@ function serializeBookingListItem(
         inferredCategoryName: resolveCategoryName(item.inferredCategoryId),
         goodsCount: item.goodsCount,
         status: item.status,
+        cost: item.cost,
         createdAt: item.createdAt.toISOString(),
     };
 }

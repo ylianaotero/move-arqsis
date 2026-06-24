@@ -11,7 +11,7 @@ import type { GeoLocation } from '@move/shared/domain';
 import type { BookingRepository } from './ports/BookingRepository';
 import type { PreRegisteredGoodsProvider } from './ports/PreRegisteredGoodsProvider';
 import type { BookingCategorySnapshotProvider } from './ports/BookingCategorySnapshotProvider';
-import { validateGeoLocation } from '../domain/geoValidation';
+import { validateDistinctGeoLocations, validateGeoLocation } from '../domain/geoValidation';
 import type { QuoteBooking } from './QuoteBooking';
 import { publishBookingCreated } from './publishBookingCreated';
 
@@ -117,8 +117,12 @@ export class CreateCompanyBooking {
         if (!input.companyId?.trim()) {
             errors.push('companyId is required.');
         }
-        errors.push(...validateGeoLocation(input.origin, 'origin'));
-        errors.push(...validateGeoLocation(input.destination, 'destination'));
+        const originErrors = validateGeoLocation(input.origin, 'origin');
+        const destinationErrors = validateGeoLocation(input.destination, 'destination');
+        errors.push(...originErrors, ...destinationErrors);
+        if (originErrors.length === 0 && destinationErrors.length === 0) {
+            errors.push(...validateDistinctGeoLocations(input.origin, input.destination));
+        }
 
         if (!(input.date instanceof Date) || Number.isNaN(input.date.getTime())) {
             errors.push('The date is not valid.');
