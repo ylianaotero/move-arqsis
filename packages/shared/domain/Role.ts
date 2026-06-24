@@ -3,5 +3,6 @@ export enum Role {
     Company = 'Company',
     Driver = 'Driver',
     Operator = 'Operator',
-    Administrator = 'Administrator'
+    Administrator = 'Administrator',
+    Sysadmin = 'Sysadmin'
 }
