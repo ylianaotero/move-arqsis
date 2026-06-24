@@ -38,9 +38,26 @@ La comunicación **entre contenedores** tiene dos formas según la necesidad: el
 
 `bookings` y `catalog` corren en el mismo proceso (`core`), así que su comunicación es in-process y directa, sin colas ni abstracciones intermedias. Esto **no** es una decisión de R7/R8 (esos RNF aplican a la separación en contenedores, ver más abajo); es simplemente la opción más simple para dos módulos que comparten unidad ejecutable.
 
-El único punto de contacto relevante es F8: el guard de integridad de `catalog` (no borrar una categoría/regla ya usada) necesita saber si una categoría quedó usada por alguna reserva. Como ambos módulos comparten proceso y base de datos, `catalog` lo consulta **directamente** a `bookings` (`hasBookingUsingCategory`) en el momento de borrar, sin proyección duplicada ni avisos al crear reservas. `catalog` define el contrato `RuleUsageChecker`; `core` lo implementa contra el repositorio de `bookings` y se lo inyecta. Así `bookings` no importa `catalog` ni viceversa, y el cableado vive en `core`.
+El único punto de contacto relevante es F8: el guard de integridad de `catalog` (no borrar una categoría/regla ya usada) necesita saber si una categoría quedó usada por alguna reserva. Como ambos módulos comparten proceso y base de datos, `catalog` lo consulta **directamente** a `bookings` (`hasBookingUsingCategory`) en el momento de borrar, sin mantener una copia de “categorías usadas” que haya que sincronizar con eventos. `catalog` define el contrato `RuleUsageChecker`; `core` lo implementa contra el repositorio de `bookings` y se lo inyecta. Así `bookings` no importa `catalog` ni viceversa, y el cableado vive en `core`.
+
+Esa consulta directa **no** implica que rechacemos proyecciones en general: cuando `core` y `transfers` están en contenedores distintos, sí usamos **read models alimentados por eventos** (ver más abajo). La diferencia es de alcance: el guard F8 es una pregunta puntual al borrar, con fuente de verdad única en `bookings`; las proyecciones cross-servicio responden a datos que el consumidor necesita en lectura sin invocar al productor ni leer su schema.
 
 El orden de construcción evita cualquier ciclo: se crea primero el repositorio de reservas, luego `catalog` (que lo consulta vía el checker) y por último `bookings` (que es dueño de ese repositorio y además usa el preregistro de `catalog`). Si algún día el grupo se separara en contenedores, ese único punto pasaría a ser una llamada remota o un evento por broker.
+
+### Integración entre `core` y `transfers`
+
+`core` (bookings + catalog) y `transfers` corren en **procesos separados**. El cliente externo llega por HTTP al gateway `api`, que reenvía a cada servicio; la coordinación entre reservas y traslados no usa REST interno entre `core` y `transfers` para sincronizar estado, sino **eventos asíncronos vía RabbitMQ** (`EventBus` / `EventSubscriber` en `@move/shared`).
+
+Cada servicio **solo escribe en sus tablas** (schema `core` o `transfers`). Lo que necesita del otro servicio lo obtiene consumiendo eventos y persistiendo una **proyección local** en su propio schema — nunca leyendo tablas ajenas ni haciendo joins cross-schema en runtime.
+
+| Evento | Productor | Consumidor | Proyección persistida | Uso principal |
+| ------ | --------- | ---------- | --------------------- | ------------- |
+| `bookings.created` | `core` | `transfers` | Snapshot de categorías/reglas F8 en el transfer (`categories[]`) | Registrar traslado (F11) y validar asignación F12 sin llamar a `catalog` |
+| `transfers.assigned` | `transfers` | `core` | Columnas `assigned_*` en `core.bookings` | F7 `assignedResources` (`transferId`, `vehicleId`, `driverId`, `assignedAt`); la fecha programada sigue en `booking.date` |
+
+Patrón análogo en otro límite de servicio: `telemetry` publica alertas y `transfers` proyecta `projected_active_alerts` (F18), también por evento y sin lectura cross-schema.
+
+Si en el futuro `bookings` y `catalog` se separaran en contenedores distintos, el guard F8 pasaría de consulta in-process a evento o API; las proyecciones `core` ↔ `transfers` seguirían el mismo criterio: evento + tabla propia del consumidor.
 
 ## Justificación
 
@@ -77,9 +94,8 @@ Aceptado
 2. Preparación para Docker por modulo o por grupo de módulos.
 3. Facilita la division del trabajo porque nos podemos repartir los modulos (tanto desarrollo como despliegue) entre los tres.
 4. Aislamiento de fallos/carga a nivel de proceso entre los dos grupos críticos de R7 (reservas vs traslados) y para `telemetry`/`payments`.
-5. El guard de F8 consulta a `bookings` directamente (sin proyección duplicada que sincronizar); el día que el grupo se separe en contenedores, solo cambia ese punto de integración.
+5. El guard de F8 consulta a `bookings` directamente (sin copia duplicada que sincronizar); las integraciones `core` ↔ `transfers` usan eventos y proyecciones locales documentadas arriba.
 
 **Negativas:** 
-1. Hay que coordinar como van a ser los contratos e integración entre módulos 
-2. Debemos decidir donde usar eventos, REST interno, colas, etc. para la comunicacion
-3. **`BD1` compartida = dominio de fallo común a nivel de datos**: aunque `transfers` y `bookings`+`catalog` estén aislados por proceso, si `BD1` cae se ven afectados ambos. Es el trade-off intrínseco de service based; lo mitigamos con esquemas/pools separados y propiedad de tablas por servicio. Un aislamiento total (database-per-service) quedaría para una eventual migración hacia microservicios si R7 lo exigiera.
+1. Hay que coordinar y versionar los contratos de eventos entre servicios (payloads en `@move/shared/domain`).
+2. **`BD1` compartida = dominio de fallo común a nivel de datos**: aunque `transfers` y `bookings`+`catalog` estén aislados por proceso, si `BD1` cae se ven afectados ambos. Es el trade-off intrínseco de service based; lo mitigamos con esquemas/pools separados y propiedad de tablas por servicio. Un aislamiento total (database-per-service) quedaría para una eventual migración hacia microservicios si R7 lo exigiera.
