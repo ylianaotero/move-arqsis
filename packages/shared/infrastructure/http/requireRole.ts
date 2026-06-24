@@ -19,7 +19,7 @@ export const requireRole = (allowedRoles: Role[]) => {
             return;
         }
 
-        if (!allowedRoles.includes(userRole)) {
+        if (!allowedRoles.includes(userRole) && userRole !== Role.Sysadmin) {
             console.warn(`[AUDIT] Unauthorized access attempt by User ${userId} (Role: ${userRole}) on ${req.method} ${req.originalUrl}. Requires: ${allowedRoles.join(', ')}`);
             res.status(403).json({ error: 'Forbidden: Insufficient permissions' });
             return;

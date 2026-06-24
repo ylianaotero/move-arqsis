@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR } from '../../src/bootstrap/classificationStrategy';
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
 import { createStubLlmProvider } from '../doubles/stubProviders';
+import { CENTRO, POCITOS } from '../fixtures/geoLocations';
 
 const CATEGORIES: MoveCategory[] = [
     { id: '56', nameEn: 'Computer Monitors', nameEs: 'Monitores de Computadora', description: 'monitores LED' },
@@ -28,8 +29,8 @@ describe('createBookingsModule', () => {
 
         const booking = await mod.createIndividualBooking.execute({
             customerId: 'cust-1',
-            origin: 'Centro',
-            destination: 'Pocitos',
+            origin: CENTRO,
+            destination: POCITOS,
             date: FUTURE_DATE,
             goods: [{ description: 'dos monitores' }],
         });

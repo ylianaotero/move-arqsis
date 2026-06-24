@@ -6,10 +6,13 @@ import {
     type Booking,
 } from '../domain/Booking';
 import type { Clock, EventPublisher, IdGenerator } from '@move/shared/application';
+import type { GeoLocation } from '@move/shared/domain';
 
 import type { BookingRepository } from './ports/BookingRepository';
 import type { PreRegisteredGoodsProvider } from './ports/PreRegisteredGoodsProvider';
 import type { BookingCategorySnapshotProvider } from './ports/BookingCategorySnapshotProvider';
+import { validateDistinctGeoLocations, validateGeoLocation } from '../domain/geoValidation';
+import type { QuoteBooking } from './QuoteBooking';
 import { publishBookingCreated } from './publishBookingCreated';
 
 export interface CreateCompanyBookingInput {
@@ -18,8 +21,8 @@ export interface CreateCompanyBookingInput {
     /** Preregistered good ids (F3) for this company. */
     goods: string[];
     date: Date;
-    origin: string;
-    destination: string;
+    origin: GeoLocation;
+    destination: GeoLocation;
 }
 
 export interface CreateCompanyBookingDeps {
@@ -29,6 +32,7 @@ export interface CreateCompanyBookingDeps {
     repository: BookingRepository;
     eventPublisher: EventPublisher;
     categorySnapshotProvider: BookingCategorySnapshotProvider;
+    quoteBooking: QuoteBooking;
 }
 
 /**
@@ -57,15 +61,17 @@ export class CreateCompanyBooking {
             id: this.deps.idGenerator.next(),
             customerId: input.customerId,
             companyId,
-            origin: input.origin.trim(),
-            destination: input.destination.trim(),
+            origin: input.origin,
+            destination: input.destination,
             date: input.date,
             inferredCategoryId: inferBookingCategoryFromGoods(goods),
             goods,
             status: BookingStatus.ReadyForPayment,
+            cost: null,
             createdAt: this.deps.clock.now(),
         };
         await this.deps.repository.save(booking);
+        await this.deps.quoteBooking.execute(booking);
         await publishBookingCreated(
             this.deps.eventPublisher,
             booking,
@@ -111,11 +117,11 @@ export class CreateCompanyBooking {
         if (!input.companyId?.trim()) {
             errors.push('companyId is required.');
         }
-        if (!input.origin?.trim()) {
-            errors.push('Origin is required.');
-        }
-        if (!input.destination?.trim()) {
-            errors.push('Destination is required.');
+        const originErrors = validateGeoLocation(input.origin, 'origin');
+        const destinationErrors = validateGeoLocation(input.destination, 'destination');
+        errors.push(...originErrors, ...destinationErrors);
+        if (originErrors.length === 0 && destinationErrors.length === 0) {
+            errors.push(...validateDistinctGeoLocations(input.origin, input.destination));
         }
 
         if (!(input.date instanceof Date) || Number.isNaN(input.date.getTime())) {

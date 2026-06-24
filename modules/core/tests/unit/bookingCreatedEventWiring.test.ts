@@ -5,6 +5,7 @@ import { createTransfersModule } from '@move/transfers';
 import { describe, expect, it } from 'vitest';
 
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
+import { CENTRO, POCITOS } from '../fixtures/geoLocations';
 
 const CATEGORIES: MoveCategory[] = [
     { id: '56', nameEn: 'Computer Monitors', nameEs: 'Monitores de Computadora', description: 'monitores LED' },
@@ -34,8 +35,8 @@ describe('bookings.created event wiring', () => {
 
         const booking = await bookings.createIndividualBooking.execute({
             customerId: 'cust-1',
-            origin: 'Centro',
-            destination: 'Pocitos',
+            origin: CENTRO,
+            destination: POCITOS,
             date: FUTURE_DATE,
             goods: [{ description: 'dos monitores' }],
         });
@@ -62,8 +63,8 @@ describe('bookings.created event wiring', () => {
 
         const booking = await bookings.createIndividualBooking.execute({
             customerId: 'cust-1',
-            origin: 'Centro',
-            destination: 'Pocitos',
+            origin: CENTRO,
+            destination: POCITOS,
             date: FUTURE_DATE,
             goods: [{ description: 'xyzzy qwerty plumbus' }],
         });

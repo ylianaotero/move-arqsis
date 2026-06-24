@@ -25,6 +25,7 @@ import {
 } from '@move/shared/infrastructure';
 
 import { createBookingCategorySnapshotProvider } from './bookingCategorySnapshotProvider';
+import { createCoreCategorySurchargeResolver } from './coreCategorySurchargeResolver';
 import { createBookingsModule, type BookingsModule } from './bookingsModule';
 import { createCatalogModule, type CatalogModule } from './catalogModule';
 import { createPreRegisteredGoodsProvider } from './preRegisteredGoodsProvider';
@@ -103,6 +104,7 @@ export async function createCoreModule(
               categorySnapshotProvider: createBookingCategorySnapshotProvider(
                   catalogModule.catalogReader
               ),
+              surchargeResolver: createCoreCategorySurchargeResolver(catalogModule.catalogReader),
           });
 
     if (!options.bookingsModule) {

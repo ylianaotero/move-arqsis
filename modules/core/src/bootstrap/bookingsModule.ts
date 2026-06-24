@@ -4,10 +4,12 @@ import {
     QueryBookings,
     ClassifyBookingByOperator,
     RejectBookingByOperator,
+    QuoteBooking,
     EventBusOperatorNotifier,
     InMemoryOperatorNotifier,
     InMemoryBookingRepository,
     type BookingCategorySnapshotProvider,
+    type CategorySurchargeResolver,
     type BookingRepository,
     type GoodsClassifier,
     type PreRegisteredGoodsProvider,
@@ -45,6 +47,8 @@ export interface CreateBookingsModuleOptions {
     isValidCategoryId?: (categoryId: string) => Promise<boolean>;
     /** Resolves F8 category snapshots when publishing bookings.created. */
     categorySnapshotProvider?: BookingCategorySnapshotProvider;
+    /** Resolves F8 cost surcharges for F5 quoting. */
+    surchargeResolver?: CategorySurchargeResolver;
 }
 
 export interface BookingsModule {
@@ -88,6 +92,8 @@ export async function createBookingsModule(
     const queryBookings = new QueryBookings({ repository });
     const categorySnapshotProvider =
         options.categorySnapshotProvider ?? noopBookingCategorySnapshotProvider();
+    const surchargeResolver = options.surchargeResolver ?? noopCategorySurchargeResolver();
+    const quoteBooking = new QuoteBooking({ repository, surchargeResolver });
 
     const createIndividualBooking = new CreateIndividualBooking({
         clock,
@@ -97,6 +103,7 @@ export async function createBookingsModule(
         operatorNotifier,
         eventPublisher: crossContainerEventPublisher,
         categorySnapshotProvider,
+        quoteBooking,
     });
 
     const createCompanyBooking = new CreateCompanyBooking({
@@ -106,6 +113,7 @@ export async function createBookingsModule(
         repository,
         eventPublisher: crossContainerEventPublisher,
         categorySnapshotProvider,
+        quoteBooking,
     });
 
     const classifyBookingByOperator = new ClassifyBookingByOperator({
@@ -116,6 +124,7 @@ export async function createBookingsModule(
         },
         eventPublisher: crossContainerEventPublisher,
         categorySnapshotProvider,
+        quoteBooking,
     });
 
     const rejectBookingByOperator = new RejectBookingByOperator({
@@ -135,6 +144,12 @@ export async function createBookingsModule(
         individualStrategyId,
         categories,
         categoriesCount: categories.length,
+    };
+}
+
+function noopCategorySurchargeResolver(): CategorySurchargeResolver {
+    return {
+        maxSurchargePercentForCategoryIds: async () => 0,
     };
 }
 

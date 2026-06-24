@@ -29,8 +29,8 @@ const payload: BookingCreatedPayload = {
         },
     ],
     date: '2026-06-15T14:00:00.000Z',
-    origin: 'Centro',
-    destination: 'Pocitos',
+    origin: { label: 'Centro', latitude: -34.9058944, longitude: -56.1913092 },
+    destination: { label: 'Pocitos', latitude: -34.923056, longitude: -56.159444 },
     goods: [{ description: 'monitor', size: 50, categoryId: '1' }],
 };
 

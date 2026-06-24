@@ -3,18 +3,20 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { BookingRepository } from '../../src/application/ports/BookingRepository';
 import { DEFAULT_PAGE_SIZE } from '@move/shared/application';
 import { BookingStatus, type Booking } from '../../src/domain/Booking';
+import { CENTRO, POCITOS } from '../fixtures/geoLocations';
 
 export function sampleBooking(overrides: Partial<Booking> = {}): Booking {
     return {
         id: 'booking-1',
         customerId: 'cust-1',
         companyId: null,
-        origin: 'Centro',
-        destination: 'Pocitos',
+        origin: CENTRO,
+        destination: POCITOS,
         date: new Date('2026-06-01T12:00:00Z'),
         inferredCategoryId: '56',
         goods: [],
         status: BookingStatus.ReadyForPayment,
+        cost: null,
         createdAt: new Date('2026-01-01T12:00:00Z'),
         ...overrides,
     };

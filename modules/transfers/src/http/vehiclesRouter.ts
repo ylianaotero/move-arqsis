@@ -3,6 +3,8 @@ import { Router, type Request, type Response } from 'express';
 import type { Vehicle } from '../domain/Vehicle';
 import { TransfersValidationError } from '../domain/errors';
 import type { TransfersModule } from '../bootstrap/transfersModule';
+import { Role } from '@move/shared/domain';
+import { requireRole } from '@move/shared/infrastructure';
 import { asyncHandler } from './asyncHandler';
 import { methodNotAllowed } from './methodNotAllowed';
 
@@ -22,12 +24,14 @@ export function createVehiclesRouter(module: TransfersModule): Router {
     router
         .route('/')
         .get(
+            requireRole([Role.Administrator, Role.Operator]) as any,
             asyncHandler(async (_req: Request, res: Response) => {
                 const vehicles = await module.manageVehicles.list();
                 res.status(200).json(vehicles.map(serializeVehicle));
             })
         )
         .post(
+            requireRole([Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const vehicle = await module.manageVehicles.create(parseVehicleBody(req.body));
                 res.status(201).json(serializeVehicle(vehicle));
@@ -40,12 +44,14 @@ export function createVehiclesRouter(module: TransfersModule): Router {
     router
         .route('/:vehicleId')
         .get(
+            requireRole([Role.Administrator, Role.Operator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const vehicle = await module.manageVehicles.get(req.params.vehicleId);
                 res.status(200).json(serializeVehicle(vehicle));
             })
         )
         .put(
+            requireRole([Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const vehicle = await module.manageVehicles.update({
                     vehicleId: req.params.vehicleId,
@@ -55,6 +61,7 @@ export function createVehiclesRouter(module: TransfersModule): Router {
             })
         )
         .delete(
+            requireRole([Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 await module.manageVehicles.delete(req.params.vehicleId);
                 res.status(204).send();

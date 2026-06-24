@@ -1,4 +1,6 @@
 import { CatalogValidationError, type PreRegisteredGood } from '@move/catalog';
+import { Role } from '@move/shared/domain';
+import { requireRole } from '@move/shared/infrastructure';
 import type { CategoryRule, MoveCategory } from '@move/shared/domain';
 import { Router, type Request, type Response } from 'express';
 
@@ -50,6 +52,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
     router
         .route('/categories')
         .get(
+            requireRole([Role.Company, Role.Individual, Role.Operator, Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const categories = await catalog.manageCategories.list();
                 const ruleByCategoryId = shouldIncludeRules(req) ? await loadCategoryRules() : null;
@@ -64,6 +67,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
             })
         )
         .post(
+            requireRole([Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const category = await catalog.manageCategories.create(parseCategoryBody(req.body));
                 res.status(201).json(serializeCategory(category));
@@ -76,6 +80,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
     router
         .route('/categories/:categoryId')
         .get(
+            requireRole([Role.Company, Role.Individual, Role.Operator, Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const category = await catalog.manageCategories.get(req.params.categoryId);
                 const ruleByCategoryId = shouldIncludeRules(req) ? await loadCategoryRules() : null;
@@ -88,6 +93,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
             })
         )
         .put(
+            requireRole([Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const category = await catalog.manageCategories.update({
                     categoryId: req.params.categoryId,
@@ -97,6 +103,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
             })
         )
         .delete(
+            requireRole([Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 await catalog.manageCategories.delete(req.params.categoryId);
                 res.status(204).send();
@@ -109,12 +116,14 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
     router
         .route('/categories/:categoryId/rules')
         .get(
+            requireRole([Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const rule = await catalog.manageCategoryRules.get(req.params.categoryId);
                 res.status(200).json(serializeCategoryRule(rule));
             })
         )
         .put(
+            requireRole([Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const rule = await catalog.manageCategoryRules.upsert({
                     categoryId: req.params.categoryId,
@@ -124,6 +133,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
             })
         )
         .delete(
+            requireRole([Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 await catalog.manageCategoryRules.delete(req.params.categoryId);
                 res.status(204).send();
@@ -136,6 +146,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
     router
         .route('/companies/:companyId/goods')
         .get(
+            requireRole([Role.Company]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const data = await catalog.manageCompanyPreRegistration.list(req.params.companyId);
                 const categoryNameById = await loadCategoryNames();
@@ -143,6 +154,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
             })
         )
         .post(
+            requireRole([Role.Company]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const good = await catalog.manageCompanyPreRegistration.registerGood({
                     companyId: req.params.companyId,
@@ -158,6 +170,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
     router
         .route('/companies/:companyId/goods/:goodId')
         .get(
+            requireRole([Role.Company]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const good = await catalog.manageCompanyPreRegistration.getGood(
                     req.params.companyId,
@@ -167,6 +180,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
             })
         )
         .put(
+            requireRole([Role.Company]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const good = await catalog.manageCompanyPreRegistration.updateGood({
                     companyId: req.params.companyId,
@@ -177,6 +191,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
             })
         )
         .delete(
+            requireRole([Role.Company]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 await catalog.manageCompanyPreRegistration.deleteGood(
                     req.params.companyId,
