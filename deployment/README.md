@@ -88,7 +88,7 @@ Los listados de **reservas** no se cachean (invalidación costosa; paginación +
 | ---------- | ------------------ | ------------- | ----- |
 | `keyword` | (vacío) | `docker compose -f deployment/docker-compose.yml up --build` | Sin ML ni Ollama; arranque más liviano |
 | `semantic` | (vacío) | Igual; opcional `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=semantic` | Primera clasificación descarga el modelo ONNX (~cientos de MB) |
-| `llm` | `llm` | `COMPOSE_PROFILES=llm MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=llm docker compose -f deployment/docker-compose.yml up --build` | Levanta `ollama` + `ollama-pull` (modelo `llama3.2`); `core` usa `OLLAMA_BASE_URL=http://ollama:11434` |
+| `llm` | `llm` | `COMPOSE_PROFILES=llm MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=llm docker compose -f deployment/docker-compose.yml up --build` | Levanta `ollama` + `ollama-pull` (modelo `llama3.2:1b`); `core` usa `OLLAMA_BASE_URL=http://ollama:11434` |
 
 Variables opcionales en el servicio `core`:
 
@@ -96,7 +96,7 @@ Variables opcionales en el servicio `core`:
 | -------- | -------------------------- | ----------- |
 | `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY` | `semantic` (código) | Estrategia del pipeline F4.1 |
 | `OLLAMA_BASE_URL` | `http://ollama:11434` | Solo aplica con estrategia `llm` |
-| `OLLAMA_MODEL` | `llama3.2` | Modelo servido por Ollama |
+| `OLLAMA_MODEL` | `llama3.2:1b` | Modelo servido por Ollama |
 
 Prueba local del pipeline sin Docker: `npm run demo:classify` (ver `scripts/demo-classification-pipeline.ts`). Comparación de métricas R10: `npm run bench:r10:classify` (cuando esté disponible).
 
