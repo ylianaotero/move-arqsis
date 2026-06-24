@@ -1,5 +1,6 @@
 import type { Clock, IdGenerator } from '@move/shared/application';
 import type { BookingCreatedPayload } from '@move/shared/domain';
+import { formatGeoLocationLabel } from '@move/shared/domain';
 
 import { TransferStatus, type Transfer } from '../domain/Transfer';
 import type { TransferRepository } from './ports/TransferRepository';
@@ -33,8 +34,8 @@ export class RegisterTransferForBooking {
             status: TransferStatus.Requested,
             createdAt: this.deps.clock.now(),
             scheduledAt: new Date(payload.date),
-            origin: payload.origin,
-            destination: payload.destination,
+            origin: formatGeoLocationLabel(payload.origin),
+            destination: formatGeoLocationLabel(payload.destination),
             goods: payload.goods.map((good) => ({
                 description: good.description,
                 size: good.size,

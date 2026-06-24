@@ -2,18 +2,20 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { BookingStatus, type Booking } from '../../../src/domain/Booking';
 import { InMemoryOperatorNotifier } from '../../../src/infrastructure/InMemoryOperatorNotifier';
+import { CENTRO, POCITOS } from '../../fixtures/geoLocations';
 
 function booking(id: string): Booking {
     return {
         id,
         customerId: 'cust-1',
         companyId: null,
-        origin: 'Centro',
-        destination: 'Pocitos',
+        origin: CENTRO,
+        destination: POCITOS,
         date: new Date('2026-06-01T12:00:00Z'),
         inferredCategoryId: null,
         goods: [],
         status: BookingStatus.RequiresManualClassification,
+        cost: null,
         createdAt: new Date('2026-01-01T12:00:00Z'),
     };
 }

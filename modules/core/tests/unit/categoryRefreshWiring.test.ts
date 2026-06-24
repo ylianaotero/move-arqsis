@@ -10,6 +10,7 @@ import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
 import { createCatalogModule } from '../../src/bootstrap/catalogModule';
 import { createBookingRuleUsageChecker } from '../../src/bootstrap/bookingRuleUsageChecker';
 import { InMemoryBookingRepository } from '@move/bookings';
+import { CENTRO, POCITOS } from '../fixtures/geoLocations';
 
 const FUTURE_DATE = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
@@ -30,8 +31,8 @@ describe('category refresh wiring', () => {
 
             const booking = await core.bookings.createIndividualBooking.execute({
                 customerId: 'cust-1',
-                origin: 'Centro',
-                destination: 'Pocitos',
+                origin: CENTRO,
+                destination: POCITOS,
                 date: FUTURE_DATE,
                 goods: [{ description: 'violines' }],
             });

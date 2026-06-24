@@ -1,10 +1,14 @@
 import {
     BookingStatus,
     BookingValidationError,
+    parseGeoLocation,
+    validateDistinctGeoLocations,
+    validateGeoLocation,
     type Booking,
     type BookingListItem,
     type QueryBookings,
 } from '@move/bookings';
+import type { GeoLocation } from '@move/shared/domain';
 import type { AssignedResourcesStore } from '@move/bookings';
 import { Router, type Request, type Response } from 'express';
 
@@ -192,6 +196,26 @@ function parseAssignments(value: unknown): Array<{ goodIndex: number; categoryId
     });
 }
 
+function parseRouteGeoLocations(body: Record<string, unknown>): {
+    origin: ReturnType<typeof parseGeoLocation>;
+    destination: ReturnType<typeof parseGeoLocation>;
+} {
+    const errors = [
+        ...validateGeoLocation(body.origin, 'origin'),
+        ...validateGeoLocation(body.destination, 'destination'),
+    ];
+    if (errors.length > 0) {
+        throw new BookingValidationError(errors);
+    }
+    const origin = parseGeoLocation(body.origin, 'origin');
+    const destination = parseGeoLocation(body.destination, 'destination');
+    const distinctErrors = validateDistinctGeoLocations(origin, destination);
+    if (distinctErrors.length > 0) {
+        throw new BookingValidationError(distinctErrors);
+    }
+    return { origin, destination };
+}
+
 function parseCreateCompanyBooking(
     rawBody: unknown,
     companyId: string
@@ -200,17 +224,18 @@ function parseCreateCompanyBooking(
     companyId: string;
     goods: string[];
     date: Date;
-    origin: string;
-    destination: string;
+    origin: GeoLocation;
+    destination: GeoLocation;
 } {
     const body = (rawBody ?? {}) as Record<string, unknown>;
+    const { origin, destination } = parseRouteGeoLocations(body);
     return {
         customerId: requireString(body.customerId, 'customerId'),
         companyId,
         goods: parseCompanyGoods(body.goods),
         date: parseDate(body.date, 'date'),
-        origin: requireString(body.origin, 'origin'),
-        destination: requireString(body.destination, 'destination'),
+        origin,
+        destination,
     };
 }
 
@@ -246,16 +271,17 @@ function parseOptionalCompanyId(rawBody: unknown): string | undefined {
 
 function parseCreateIndividualBooking(rawBody: unknown): {
     customerId: string;
-    origin: string;
-    destination: string;
+    origin: GeoLocation;
+    destination: GeoLocation;
     date: Date;
     goods: Array<{ description: string; value?: number; size?: number }>;
 } {
     const body = (rawBody ?? {}) as Record<string, unknown>;
+    const { origin, destination } = parseRouteGeoLocations(body);
     return {
         customerId: requireString(body.customerId, 'customerId'),
-        origin: requireString(body.origin, 'origin'),
-        destination: requireString(body.destination, 'destination'),
+        origin,
+        destination,
         date: parseDate(body.date, 'date'),
         goods: parseGoods(body.goods),
     };
@@ -367,14 +393,23 @@ function serializeBookingListItem(
         id: item.id,
         customerId: item.customerId,
         companyId: item.companyId,
-        origin: item.origin,
-        destination: item.destination,
+        origin: serializeGeoLocation(item.origin),
+        destination: serializeGeoLocation(item.destination),
         date: item.date.toISOString(),
         inferredCategoryId: item.inferredCategoryId,
         inferredCategoryName: resolveCategoryName(item.inferredCategoryId),
         goodsCount: item.goodsCount,
         status: item.status,
+        cost: item.cost,
         createdAt: item.createdAt.toISOString(),
+    };
+}
+
+function serializeGeoLocation(location: GeoLocation): object {
+    return {
+        ...(location.label ? { label: location.label } : {}),
+        latitude: location.latitude,
+        longitude: location.longitude,
     };
 }
 
@@ -402,12 +437,12 @@ async function serializeBookingDetail(
         id: booking.id,
         customerId: booking.customerId,
         companyId: booking.companyId,
-        origin: booking.origin,
-        destination: booking.destination,
+        origin: serializeGeoLocation(booking.origin),
+        destination: serializeGeoLocation(booking.destination),
         date: booking.date.toISOString(),
         inferredCategoryId: booking.inferredCategoryId,
         inferredCategoryName: resolveCategoryName(booking.inferredCategoryId),
-        cost: null,
+        cost: booking.cost,
         assignedResources: serializeAssignedResources(assignedResources),
         flight: null,
         goods: booking.goods.map((good) => ({

@@ -3,6 +3,7 @@ import { BookingNotFoundError, BookingStateConflictError } from '../domain/error
 import type { EventPublisher } from '@move/shared/application';
 import {
     BOOKING_REJECTED,
+    formatGeoLocationLabel,
     type BookingRejectedPayload,
 } from '@move/shared/domain';
 
@@ -43,8 +44,8 @@ export class RejectBookingByOperator {
             bookingId: booking.id,
             customerId: booking.customerId,
             companyId: booking.companyId,
-            origin: booking.origin,
-            destination: booking.destination,
+            origin: formatGeoLocationLabel(booking.origin),
+            destination: formatGeoLocationLabel(booking.destination),
             date: booking.date.toISOString(),
         };
         await this.deps.eventPublisher.publish({

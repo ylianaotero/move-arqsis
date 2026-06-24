@@ -1,5 +1,7 @@
 export type { MoveCategory, MoveCategorySource } from './MoveCategory';
 export { categoryRepresentativeText } from './MoveCategory';
+export type { GeoPoint, GeoLocation } from './GeoLocation';
+export { formatGeoLocationLabel } from './GeoLocation';
 export type { CategoryRule } from './CategoryRule';
 export { VEHICLE_TYPES, isVehicleType, vehicleTypeRank } from './VehicleTypes';
 export type { VehicleType } from './VehicleTypes';

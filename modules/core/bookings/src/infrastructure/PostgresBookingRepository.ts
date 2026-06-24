@@ -1,5 +1,7 @@
 import type pg from 'pg';
 
+import type { GeoLocation } from '@move/shared/domain';
+
 import type { BookingQueryFilter, BookingQueryPage, BookingRepository } from '../application/ports/BookingRepository';
 import type { BookingListItem } from '../application/ports/BookingListItem';
 import { buildQueryPage, pageOffset } from '@move/shared/application';
@@ -10,11 +12,16 @@ interface BookingDetailRow {
     id: string;
     customer_id: string;
     company_id: string | null;
-    origin: string;
-    destination: string;
+    origin_label: string | null;
+    origin_latitude: number;
+    origin_longitude: number;
+    destination_label: string | null;
+    destination_latitude: number;
+    destination_longitude: number;
     date: Date;
     inferred_category_id: string | null;
     status: string;
+    cost: string | null;
     created_at: Date;
 }
 
@@ -22,11 +29,16 @@ interface BookingListRow {
     id: string;
     customer_id: string;
     company_id: string | null;
-    origin: string;
-    destination: string;
+    origin_label: string | null;
+    origin_latitude: number;
+    origin_longitude: number;
+    destination_label: string | null;
+    destination_latitude: number;
+    destination_longitude: number;
     date: Date;
     inferred_category_id: string | null;
     status: string;
+    cost: string | null;
     created_at: Date;
     goods_count: number;
 }
@@ -43,7 +55,6 @@ interface GoodRow {
 export class PostgresBookingRepository implements BookingRepository {
     constructor(private readonly pool: pg.Pool) {}
 
-    // Save a booking and its goods. It uses a transaction to ensure consistency.
     async save(booking: Booking): Promise<void> {
         const client = await this.pool.connect();
         try {
@@ -51,29 +62,41 @@ export class PostgresBookingRepository implements BookingRepository {
             await client.query(
                 `
                 INSERT INTO bookings (
-                    id, customer_id, company_id, origin, destination,
-                    date, inferred_category_id, status, created_at
+                    id, customer_id, company_id,
+                    origin_label, origin_latitude, origin_longitude,
+                    destination_label, destination_latitude, destination_longitude,
+                    date, inferred_category_id, status, cost, created_at
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
                 ON CONFLICT (id) DO UPDATE SET
                     customer_id = EXCLUDED.customer_id,
                     company_id = EXCLUDED.company_id,
-                    origin = EXCLUDED.origin,
-                    destination = EXCLUDED.destination,
+                    origin_label = EXCLUDED.origin_label,
+                    origin_latitude = EXCLUDED.origin_latitude,
+                    origin_longitude = EXCLUDED.origin_longitude,
+                    destination_label = EXCLUDED.destination_label,
+                    destination_latitude = EXCLUDED.destination_latitude,
+                    destination_longitude = EXCLUDED.destination_longitude,
                     date = EXCLUDED.date,
                     inferred_category_id = EXCLUDED.inferred_category_id,
                     status = EXCLUDED.status,
+                    cost = EXCLUDED.cost,
                     created_at = EXCLUDED.created_at
                 `,
                 [
                     booking.id,
                     booking.customerId,
                     booking.companyId,
-                    booking.origin,
-                    booking.destination,
+                    booking.origin.label ?? null,
+                    booking.origin.latitude,
+                    booking.origin.longitude,
+                    booking.destination.label ?? null,
+                    booking.destination.latitude,
+                    booking.destination.longitude,
                     booking.date,
                     booking.inferredCategoryId,
                     booking.status,
+                    booking.cost,
                     booking.createdAt,
                 ]
             );
@@ -102,7 +125,7 @@ export class PostgresBookingRepository implements BookingRepository {
 
             await client.query('COMMIT');
         } catch (error) {
-            await client.query('ROLLBACK'); // Rollback the transaction if an error occurs
+            await client.query('ROLLBACK');
             throw error;
         } finally {
             client.release();
@@ -112,8 +135,10 @@ export class PostgresBookingRepository implements BookingRepository {
     async findById(id: string): Promise<Booking | null> {
         const bookingResult = await this.pool.query<BookingDetailRow>(
             `
-            SELECT id, customer_id, company_id, origin, destination,
-                   date, inferred_category_id, status, created_at
+            SELECT id, customer_id, company_id,
+                   origin_label, origin_latitude, origin_longitude,
+                   destination_label, destination_latitude, destination_longitude,
+                   date, inferred_category_id, status, cost, created_at
             FROM bookings
             WHERE id = $1
             `,
@@ -157,8 +182,10 @@ export class PostgresBookingRepository implements BookingRepository {
 
         const bookingResult = await this.pool.query<BookingListRow>(
             `
-            SELECT b.id, b.customer_id, b.company_id, b.origin, b.destination,
-                   b.date, b.inferred_category_id, b.status, b.created_at,
+            SELECT b.id, b.customer_id, b.company_id,
+                   b.origin_label, b.origin_latitude, b.origin_longitude,
+                   b.destination_label, b.destination_latitude, b.destination_longitude,
+                   b.date, b.inferred_category_id, b.status, b.cost, b.created_at,
                    (
                        SELECT COUNT(*)::int
                        FROM booking_goods bg
@@ -215,17 +242,34 @@ export class PostgresBookingRepository implements BookingRepository {
     }
 }
 
+function mapGeoLocation(
+    label: string | null,
+    latitude: number,
+    longitude: number
+): GeoLocation {
+    return {
+        ...(label ? { label } : {}),
+        latitude,
+        longitude,
+    };
+}
+
 function mapBookingRow(row: BookingDetailRow, goods: Good[]): Booking {
     return {
         id: row.id,
         customerId: row.customer_id,
         companyId: row.company_id,
-        origin: row.origin,
-        destination: row.destination,
+        origin: mapGeoLocation(row.origin_label, row.origin_latitude, row.origin_longitude),
+        destination: mapGeoLocation(
+            row.destination_label,
+            row.destination_latitude,
+            row.destination_longitude
+        ),
         date: row.date,
         inferredCategoryId: row.inferred_category_id,
         goods,
         status: row.status as BookingStatus,
+        cost: row.cost !== null ? Number(row.cost) : null,
         createdAt: row.created_at,
     };
 }
@@ -235,11 +279,16 @@ function mapBookingListItemRow(row: BookingListRow): BookingListItem {
         id: row.id,
         customerId: row.customer_id,
         companyId: row.company_id,
-        origin: row.origin,
-        destination: row.destination,
+        origin: mapGeoLocation(row.origin_label, row.origin_latitude, row.origin_longitude),
+        destination: mapGeoLocation(
+            row.destination_label,
+            row.destination_latitude,
+            row.destination_longitude
+        ),
         date: row.date,
         inferredCategoryId: row.inferred_category_id,
         status: row.status as BookingStatus,
+        cost: row.cost !== null ? Number(row.cost) : null,
         createdAt: row.created_at,
         goodsCount: row.goods_count,
     };

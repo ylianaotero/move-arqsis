@@ -12,6 +12,8 @@ import { BookingStatus } from '../../../src/domain/Booking';
 import { BookingValidationError } from '../../../src/domain/errors';
 import { InMemoryBookingRepository } from '../../../src/infrastructure/InMemoryBookingRepository';
 import { createFakeClock } from '../../doubles/fakeClock';
+import { QuoteBooking } from '../../../src/application/QuoteBooking';
+import { DEPOSITO_CENTRAL, POCITOS } from '../../fixtures/geoLocations';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
 const FUTURE_DATE = new Date('2026-06-01T12:00:00Z');
@@ -49,6 +51,10 @@ function build(): CreateCompanyBooking {
                     generatesAlerts: false,
                 })),
         },
+        quoteBooking: new QuoteBooking({
+            repository,
+            surchargeResolver: { maxSurchargePercentForCategoryIds: async () => 0 },
+        }),
     });
 }
 
@@ -58,8 +64,8 @@ function input(overrides: Partial<CreateCompanyBookingInput> = {}): CreateCompan
         companyId: 'company-1',
         goods: ['good-1'],
         date: FUTURE_DATE,
-        origin: 'Depósito central',
-        destination: 'Pocitos',
+        origin: DEPOSITO_CENTRAL,
+        destination: POCITOS,
         ...overrides,
     };
 }
@@ -90,6 +96,7 @@ describe('CreateCompanyBooking', () => {
         expect(booking.companyId).toBe('company-1');
         expect(booking.status).toBe(BookingStatus.ReadyForPayment);
         expect(booking.inferredCategoryId).toBe('56');
+        expect(booking.cost).toBeGreaterThan(0);
         expect(booking.goods).toEqual([
             { description: 'Monitor HP', value: 500, size: 2, categoryId: '56' },
             { description: 'Silla', value: undefined, size: undefined, categoryId: '166' },
@@ -122,5 +129,13 @@ describe('CreateCompanyBooking', () => {
         await expect(build().execute(input({ goods: [] }))).rejects.toBeInstanceOf(
             BookingValidationError
         );
+    });
+
+    it('rejects a booking when origin and destination are the same location', async () => {
+        await expect(
+            build().execute(input({ origin: DEPOSITO_CENTRAL, destination: DEPOSITO_CENTRAL }))
+        ).rejects.toMatchObject({
+            errors: expect.arrayContaining(['Origin and destination must be different locations.']),
+        });
     });
 });

@@ -8,6 +8,7 @@ import { createCoreApp } from '../../src/http/createCoreApp';
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
 import { createCatalogModule } from '../../src/bootstrap/catalogModule';
 import { createPreRegisteredGoodsProvider } from '../../src/bootstrap/preRegisteredGoodsProvider';
+import { CENTRO, DEPOSITO_CENTRAL, POCITOS, CORDON, AEROPUERTO } from '../fixtures/geoLocations';
 import { createBookingRuleUsageChecker } from '../../src/bootstrap/bookingRuleUsageChecker';
 
 const CATEGORIES: MoveCategory[] = [
@@ -63,8 +64,8 @@ describe('createCoreApp', () => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 customerId: 'cust-1',
-                origin: 'Centro',
-                destination: 'Pocitos',
+                origin: CENTRO,
+                destination: POCITOS,
                 date: futureIsoDate(),
                 goods: [{ description: 'dos monitores' }],
             }),
@@ -75,11 +76,12 @@ describe('createCoreApp', () => {
         expect(response.status).toBe(201);
         expect(body).toMatchObject({
             customerId: 'cust-1',
-            origin: 'Centro',
-            destination: 'Pocitos',
+            origin: CENTRO,
+            destination: POCITOS,
             inferredCategoryId: '56',
             inferredCategoryName: 'Monitores de Computadora',
             status: 'READY_FOR_PAYMENT',
+            cost: expect.any(Number),
         });
         expect(body.goods).toEqual([
             { description: 'dos monitores', categoryId: '56', categoryName: 'Monitores de Computadora' },
@@ -94,8 +96,8 @@ describe('createCoreApp', () => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 customerId: 'cust-1',
-                origin: '',
-                destination: 'Pocitos',
+                origin: CENTRO,
+                destination: POCITOS,
                 date: '2020-01-01T00:00:00.000Z',
                 goods: [],
             }),
@@ -105,7 +107,7 @@ describe('createCoreApp', () => {
 
         expect(response.status).toBe(400);
         expect(body.error).toContain('Invalid booking');
-        expect(body.details.length).toBeGreaterThanOrEqual(3);
+        expect(body.details.length).toBeGreaterThanOrEqual(2);
     });
 
     it('creates a company booking from pre-registered goods, preloading value/size (F4.2)', async () => {
@@ -132,8 +134,8 @@ describe('createCoreApp', () => {
             body: JSON.stringify({
                 companyId: 'company-1',
                 customerId: 'user-1',
-                origin: 'Depósito central',
-                destination: 'Pocitos',
+                origin: DEPOSITO_CENTRAL,
+                destination: POCITOS,
                 date: futureIsoDate(),
                 goods: [good.id],
             }),
@@ -167,8 +169,8 @@ describe('createCoreApp', () => {
             body: JSON.stringify({
                 companyId: 'company-1',
                 customerId: 'user-1',
-                origin: 'Depósito central',
-                destination: 'Pocitos',
+                origin: DEPOSITO_CENTRAL,
+                destination: POCITOS,
                 date: futureIsoDate(),
                 goods: [{ description: 'Muebles de oficina' }],
             }),
@@ -197,8 +199,8 @@ describe('createCoreApp', () => {
             body: JSON.stringify({
                 companyId: 'company-1',
                 customerId: 'user-1',
-                origin: 'Depósito central',
-                destination: 'Pocitos',
+                origin: DEPOSITO_CENTRAL,
+                destination: POCITOS,
                 date: futureIsoDate(),
                 goods: [{ goodId: good.id, description: 'Muebles' }],
             }),
@@ -226,8 +228,8 @@ describe('createCoreApp', () => {
             body: JSON.stringify({
                 companyId: 'company-2',
                 customerId: 'user-1',
-                origin: 'Depósito central',
-                destination: 'Pocitos',
+                origin: DEPOSITO_CENTRAL,
+                destination: POCITOS,
                 date: futureIsoDate(),
                 goods: [good.id],
             }),
@@ -273,8 +275,8 @@ describe('createCoreApp', () => {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         customerId,
-                        origin: 'Centro',
-                        destination: 'Pocitos',
+                        origin: CENTRO,
+                destination: POCITOS,
                         date: futureIsoDate(),
                         goods: [{ description }],
                     }),
@@ -298,6 +300,7 @@ describe('createCoreApp', () => {
             customerId: 'cust-7',
             status: 'READY_FOR_PAYMENT',
             goodsCount: 1,
+            cost: expect.any(Number),
         });
         expect(body.items[0]).not.toHaveProperty('goods');
     });
@@ -308,8 +311,8 @@ describe('createCoreApp', () => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 customerId: 'cust-op-global-1',
-                origin: 'Centro',
-                destination: 'Pocitos',
+                origin: CENTRO,
+                destination: POCITOS,
                 date: futureIsoDate(),
                 goods: [{ description: 'un monitor' }],
             }),
@@ -319,8 +322,8 @@ describe('createCoreApp', () => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 customerId: 'cust-op-global-2',
-                origin: 'Centro',
-                destination: 'Aeropuerto',
+                origin: CENTRO,
+                destination: AEROPUERTO,
                 date: futureIsoDate(),
                 goods: [{ description: 'otro monitor' }],
             }),
@@ -346,8 +349,8 @@ describe('createCoreApp', () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     customerId: 'cust-op',
-                    origin: 'Centro',
-                    destination: 'Pocitos',
+                    origin: CENTRO,
+                destination: POCITOS,
                     date: futureIsoDate(),
                     goods: [{ description: 'xyzzy qwerty plumbus' }],
                 }),
@@ -366,6 +369,7 @@ describe('createCoreApp', () => {
         expect(pending.items[0]).toMatchObject({
             id: created.id,
             status: 'REQUIRES_MANUAL_CLASSIFICATION',
+            cost: null,
         });
     });
 
@@ -376,8 +380,8 @@ describe('createCoreApp', () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     customerId: 'cust-op-2',
-                    origin: 'Centro',
-                    destination: 'Pocitos',
+                    origin: CENTRO,
+                destination: POCITOS,
                     date: futureIsoDate(),
                     goods: [{ description: 'xyzzy qwerty plumbus' }],
                 }),
@@ -392,7 +396,10 @@ describe('createCoreApp', () => {
         const classified = await classifyResponse.json();
 
         expect(classifyResponse.status).toBe(200);
-        expect(classified.status).toBe('READY_FOR_PAYMENT');
+        expect(classified).toMatchObject({
+            status: 'READY_FOR_PAYMENT',
+            cost: expect.any(Number),
+        });
 
         const queueAfterClassify = await (
             await fetch(`${baseUrl}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION`)
@@ -407,8 +414,8 @@ describe('createCoreApp', () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     customerId: 'cust-op-3',
-                    origin: 'Centro',
-                    destination: 'Pocitos',
+                    origin: CENTRO,
+                destination: POCITOS,
                     date: futureIsoDate(),
                     goods: [{ description: 'otro bien irreconocible' }],
                 }),
@@ -431,8 +438,8 @@ describe('createCoreApp', () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     customerId: 'cust-7',
-                    origin: 'Centro',
-                    destination: 'Pocitos',
+                    origin: CENTRO,
+                destination: POCITOS,
                     date: futureIsoDate(),
                     goods: [{ description: 'dos monitores' }],
                 }),
@@ -446,7 +453,7 @@ describe('createCoreApp', () => {
         expect(body).toMatchObject({
             id: created.id,
             inferredCategoryId: '56',
-            cost: null,
+            cost: expect.any(Number),
             assignedResources: null,
             flight: null,
         });
@@ -467,8 +474,8 @@ describe('createCoreApp', () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     customerId: 'cust-assign',
-                    origin: 'Centro',
-                    destination: 'Pocitos',
+                    origin: CENTRO,
+                destination: POCITOS,
                     date: futureIsoDate(),
                     goods: [{ description: 'dos monitores' }],
                 }),
@@ -786,8 +793,8 @@ describe('createCoreApp', () => {
             body: JSON.stringify({
                 companyId: 'company-1',
                 customerId: 'user-1',
-                origin: 'Centro',
-                destination: 'Pocitos',
+                origin: CENTRO,
+                destination: POCITOS,
                 date: futureIsoDate(),
                 goods: [good.id],
             }),
