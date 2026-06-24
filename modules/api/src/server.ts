@@ -1,4 +1,6 @@
 import { createGatewayApp } from './createGatewayApp';
+import { createPgPool } from '@move/shared/infrastructure';
+import { PostgresUserRepository } from './infrastructure/db/PostgresUserRepository';
 
 const DEFAULT_PORT = 8080;
 const DEFAULT_CORE_URL = 'http://localhost:3000';
@@ -24,7 +26,16 @@ function main(): void {
     const transfers = process.env.TRANSFERS_URL ?? DEFAULT_TRANSFERS_URL;
     const telemetry = process.env.TELEMETRY_URL ?? DEFAULT_TELEMETRY_URL;
 
-    const app = createGatewayApp({ core, transfers, telemetry });
+    const databaseUrl = process.env.DATABASE_URL;
+    if (!databaseUrl) {
+        console.error("FATAL: DATABASE_URL environment variable is required to start the API gateway.");
+        process.exit(1);
+    }
+    
+    const pool = createPgPool(databaseUrl, "api");
+    const userRepository = new PostgresUserRepository(pool);
+
+    const app = createGatewayApp({ core, transfers, telemetry }, userRepository);
 
     app.listen(port, () => {
         console.log(

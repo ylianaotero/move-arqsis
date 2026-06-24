@@ -9,6 +9,8 @@ import {
 } from '../domain/zoneBoundary';
 import { TransfersValidationError } from '../domain/errors';
 import type { TransfersModule } from '../bootstrap/transfersModule';
+import { Role } from '@move/shared/domain';
+import { requireRole } from '@move/shared/infrastructure';
 import { asyncHandler } from './asyncHandler';
 import { methodNotAllowed } from './methodNotAllowed';
 
@@ -25,12 +27,14 @@ export function createZonesRouter(module: TransfersModule): Router {
     router
         .route('/')
         .get(
+            requireRole([Role.Administrator, Role.Operator]) as any,
             asyncHandler(async (_req: Request, res: Response) => {
                 const zones = await module.manageZones.list();
                 res.status(200).json(zones.map(serializeZone));
             })
         )
         .post(
+            requireRole([Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const zone = await module.manageZones.create(parseZoneBody(req.body));
                 res.status(201).json(serializeZone(zone));
@@ -43,12 +47,14 @@ export function createZonesRouter(module: TransfersModule): Router {
     router
         .route('/:zoneId')
         .get(
+            requireRole([Role.Administrator, Role.Operator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const zone = await module.manageZones.get(req.params.zoneId);
                 res.status(200).json(serializeZone(zone));
             })
         )
         .put(
+            requireRole([Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const zone = await module.manageZones.update({
                     zoneId: req.params.zoneId,
@@ -58,6 +64,7 @@ export function createZonesRouter(module: TransfersModule): Router {
             })
         )
         .delete(
+            requireRole([Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 await module.manageZones.delete(req.params.zoneId);
                 res.status(204).send();

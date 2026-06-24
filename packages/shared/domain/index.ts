@@ -5,6 +5,7 @@ export { formatGeoLocationLabel } from './GeoLocation';
 export type { CategoryRule } from './CategoryRule';
 export { VEHICLE_TYPES, isVehicleType, vehicleTypeRank } from './VehicleTypes';
 export type { VehicleType } from './VehicleTypes';
+export { Role } from './Role';
 export {
     BOOKING_CREATED,
     BOOKING_REQUIRES_CLASSIFICATION,

@@ -32,6 +32,9 @@ type CategoryNameResolver = (categoryId: string | null) => string | null;
  * Listado global: `GET /bookings?pageSize=50` sin customerId (paginado, más recientes primero).
  * Con `customerId` → listado F7 del cliente. Quién puede llamar cada variante lo define el gateway (módulo api).
  */
+import { Role } from '@move/shared/domain';
+import { requireRole } from '@move/shared/infrastructure';
+
 export function createBookingsRouter(
     bookings: BookingsModule,
     assignedResourcesStore: AssignedResourcesStore
@@ -44,6 +47,7 @@ export function createBookingsRouter(
     router
         .route('/')
         .get(
+            requireRole([Role.Administrator, Role.Operator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const page = await bookings.queryBookings.list(parseBookingListQuery(req.query));
                 res.status(200).json({
@@ -56,6 +60,7 @@ export function createBookingsRouter(
             })
         )
         .post(
+            requireRole([Role.Company, Role.Individual]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const companyId = parseOptionalCompanyId(req.body);
 
@@ -92,6 +97,7 @@ export function createBookingsRouter(
     router
         .route('/:bookingId/classify')
         .post(
+            requireRole([Role.Company, Role.Individual]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const body = (req.body ?? {}) as Record<string, unknown>;
                 const assignments = parseAssignments(body.assignments);
@@ -115,6 +121,7 @@ export function createBookingsRouter(
     router
         .route('/:bookingId/reject')
         .post(
+            requireRole([Role.Company, Role.Individual]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const booking = await bookings.rejectBookingByOperator.execute({
                     bookingId: req.params.bookingId,
@@ -135,6 +142,7 @@ export function createBookingsRouter(
     router
         .route('/:bookingId')
         .get(
+            requireRole([Role.Company, Role.Individual, Role.Operator, Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const booking = await bookings.queryBookings.getById(req.params.bookingId);
                 res.status(200).json(

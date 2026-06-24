@@ -24,11 +24,13 @@
   },
   "dependencies": {
     "amqplib": "^0.10.5",
+    "express": "^5.2.1",
     "pg": "^8.13.1",
     "redis": "^4.7.0"
   },
   "devDependencies": {
     "@types/amqplib": "^0.10.7",
+    "@types/express": "^5.0.6",
     "@types/pg": "^8.11.10",
     "vitest": "^3.2.0"
   }

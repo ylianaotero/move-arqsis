@@ -3,6 +3,8 @@ import { Router, type Request, type Response } from 'express';
 import type { TransfersModule } from '../bootstrap/transfersModule';
 import { TransfersValidationError } from '../domain/errors';
 import { TransferStatus, type Transfer } from '../domain/Transfer';
+import { Role } from '@move/shared/domain';
+import { requireRole } from '@move/shared/infrastructure';
 import type { ActiveTransferListItem } from '../application/ports/ActiveTransferListItem';
 import type { ListActiveTransfersInput } from '../application/QueryTransfers';
 import { asyncHandler } from './asyncHandler';
@@ -19,6 +21,7 @@ export function createTransfersRouter(module: TransfersModule): Router {
 
     router.get(
         '/',
+        requireRole([Role.Operator, Role.Administrator, Role.Driver]) as any,
         asyncHandler(async (req: Request, res: Response) => {
             if (parseActiveQueryFlag(req.query.active)) {
                 const page = await module.queryTransfers.listActive(parseActiveTransferListQuery(req.query));
@@ -40,6 +43,7 @@ export function createTransfersRouter(module: TransfersModule): Router {
     router
         .route('/:transferId')
         .get(
+            requireRole([Role.Operator, Role.Administrator, Role.Driver]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const transfer = await module.queryTransfers.getById(req.params.transferId);
                 if (!transfer) {
@@ -50,6 +54,7 @@ export function createTransfersRouter(module: TransfersModule): Router {
             })
         )
         .patch(
+            requireRole([Role.Operator, Role.Driver]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const body = (req.body ?? {}) as PatchTransferBody;
                 const transfer = await patchTransfer(module, req.params.transferId, body);

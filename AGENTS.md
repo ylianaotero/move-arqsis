@@ -66,6 +66,7 @@ El código debe estar en **TypeScript** y seguir buenas prácticas de **Node.js*
 2. **Cambios mínimos**: evitar refactors masivos no pedidos.
 3. **Coherencia**: naming y estructura alineados al código existente.
 4. **Seguridad**: no commitear secretos; respetar `.gitignore` para `.env`.
+5. **Language**: All source code, configurations, and code comments MUST be written exclusively in English.
 
 ## Herramientas del equipo (referencia § 1.7)
 
