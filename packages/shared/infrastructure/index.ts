@@ -27,3 +27,4 @@ export {
     resolvePgPoolOptions,
 } from './pgPoolConfig';
 export type { PgPoolOptions } from './pgPoolConfig';
+export * from './http/requireRole';

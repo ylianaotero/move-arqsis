@@ -36,6 +36,34 @@ services:
         condition: service_healthy
     restart: "no"
 
+  postgres-users:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: move
+      POSTGRES_PASSWORD: move
+      POSTGRES_DB: move
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres-users-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U move -d move"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  migrate-api:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.migrate
+    environment:
+      DATABASE_URL: postgres://move:move@postgres-users:5432/move
+      MIGRATIONS_DIR: /app/deployment/migrations_api
+    depends_on:
+      postgres-users:
+        condition: service_healthy
+    restart: "no"
+
   api:
     build:
       context: ..
@@ -45,12 +73,21 @@ services:
       - CORE_URL=http://core:3000
       - TRANSFERS_URL=http://transfers:3100
       - TELEMETRY_URL=http://telemetry:3200
+      - DATABASE_URL=postgres://move:move@postgres-users:5432/move
+      - PG_POOL_MAX=5
+    env_file:
+      - ../modules/api/.env
     ports:
       - "8080:8080"
     depends_on:
-      - core
-      - transfers
-      - telemetry
+      migrate-api:
+        condition: service_completed_successfully
+      core:
+        condition: service_started
+      transfers:
+        condition: service_started
+      telemetry:
+        condition: service_started
 
   core:
     build:
@@ -179,3 +216,4 @@ services:
 volumes:
   postgres-data:
   postgres-telemetry-data:
+  postgres-users-data:
