@@ -10,6 +10,8 @@ import { InMemoryOperatorNotifier } from '../../../src/infrastructure/InMemoryOp
 import { InMemoryBookingRepository } from '../../../src/infrastructure/InMemoryBookingRepository';
 import { createFakeClock } from '../../doubles/fakeClock';
 import { createFailingClassifier, createStubClassifier } from '../../doubles/stubClassifier';
+import { QuoteBooking } from '../../../src/application/QuoteBooking';
+import { CENTRO, POCITOS } from '../../fixtures/geoLocations';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
 const FUTURE_DATE = new Date('2026-06-01T12:00:00Z');
@@ -38,14 +40,18 @@ function build(classifier = createStubClassifier({ 'a monitor': '56' })): Create
         operatorNotifier,
         eventPublisher,
         categorySnapshotProvider,
+        quoteBooking: new QuoteBooking({
+            repository,
+            surchargeResolver: { maxSurchargePercentForCategoryIds: async () => 0 },
+        }),
     });
 }
 
 function input(overrides: Partial<CreateIndividualBookingInput> = {}): CreateIndividualBookingInput {
     return {
         customerId: 'cust-1',
-        origin: 'Centro',
-        destination: 'Pocitos',
+        origin: CENTRO,
+        destination: POCITOS,
         date: FUTURE_DATE,
         goods: [{ description: 'a monitor' }],
         ...overrides,
@@ -65,6 +71,7 @@ describe('CreateIndividualBooking', () => {
         expect(booking.status).toBe(BookingStatus.ReadyForPayment);
         expect(booking.inferredCategoryId).toBe('56');
         expect(booking.goods[0]?.categoryId).toBe('56');
+        expect(booking.cost).toBeGreaterThan(0);
         expect(operatorNotifier.pending).toHaveLength(0);
         await expect(repository.findById(booking.id)).resolves.toMatchObject({
             status: BookingStatus.ReadyForPayment,
@@ -124,7 +131,13 @@ describe('CreateIndividualBooking', () => {
 
     it('accumulates several validation errors', async () => {
         try {
-            await build().execute(input({ origin: '', date: PAST_DATE, goods: [] }));
+            await build().execute(
+                input({
+                    origin: { latitude: 200, longitude: 0 },
+                    date: PAST_DATE,
+                    goods: [],
+                })
+            );
             expect.unreachable('should have thrown BookingValidationError');
         } catch (err) {
             expect(err).toBeInstanceOf(BookingValidationError);

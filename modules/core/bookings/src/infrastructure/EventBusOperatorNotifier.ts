@@ -1,6 +1,7 @@
 import type { EventPublisher } from '@move/shared/application';
 import {
     BOOKING_REQUIRES_CLASSIFICATION,
+    formatGeoLocationLabel,
     type BookingRequiresClassificationPayload,
 } from '@move/shared/domain';
 
@@ -12,8 +13,8 @@ function toPayload(booking: Booking): BookingRequiresClassificationPayload {
         bookingId: booking.id,
         customerId: booking.customerId,
         companyId: booking.companyId,
-        origin: booking.origin,
-        destination: booking.destination,
+        origin: formatGeoLocationLabel(booking.origin),
+        destination: formatGeoLocationLabel(booking.destination),
         date: booking.date.toISOString(),
         goods: booking.goods.map((good) => ({
             description: good.description,

@@ -303,8 +303,8 @@ describe('createTransfersApp assignment (F12)', () => {
             companyId: null,
             categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
-            origin: 'Centro',
-            destination: 'Pocitos',
+            origin: { label: 'Centro', latitude: -34.9058944, longitude: -56.1913092 },
+            destination: { label: 'Pocitos', latitude: -34.923056, longitude: -56.159444 },
             goods,
         });
     }
@@ -461,8 +461,8 @@ describe('createTransfersApp start transfer (F13)', () => {
             companyId: null,
             categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
-            origin: 'Centro',
-            destination: 'Pocitos',
+            origin: { label: 'Centro', latitude: -34.9058944, longitude: -56.1913092 },
+            destination: { label: 'Pocitos', latitude: -34.923056, longitude: -56.159444 },
             goods: [{ description: 'monitor', size: 10, categoryId: '56' }],
         });
 
@@ -541,8 +541,8 @@ describe('createTransfersApp start transfer (F13)', () => {
             companyId: null,
             categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
-            origin: 'Centro',
-            destination: 'Pocitos',
+            origin: { label: 'Centro', latitude: -34.9058944, longitude: -56.1913092 },
+            destination: { label: 'Pocitos', latitude: -34.923056, longitude: -56.159444 },
             goods: [{ description: 'box', size: 10, categoryId: '56' }],
         });
 
@@ -589,8 +589,8 @@ describe('createTransfersApp complete transfer (F17)', () => {
             companyId: null,
             categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
-            origin: 'Centro',
-            destination: 'Pocitos',
+            origin: { label: 'Centro', latitude: -34.9058944, longitude: -56.1913092 },
+            destination: { label: 'Pocitos', latitude: -34.923056, longitude: -56.159444 },
             goods: [{ description: 'monitor', size: 10, categoryId: '56' }],
         });
 
@@ -648,8 +648,8 @@ describe('createTransfersApp complete transfer (F17)', () => {
             companyId: null,
             categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
-            origin: 'Centro',
-            destination: 'Pocitos',
+            origin: { label: 'Centro', latitude: -34.9058944, longitude: -56.1913092 },
+            destination: { label: 'Pocitos', latitude: -34.923056, longitude: -56.159444 },
             goods: [{ description: 'box', size: 10, categoryId: '56' }],
         });
 
@@ -717,8 +717,8 @@ describe('createTransfersApp active transfers (F18)', () => {
             companyId: null,
             categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
-            origin: 'Centro',
-            destination: 'Aeropuerto',
+            origin: { label: 'Centro', latitude: -34.9058944, longitude: -56.1913092 },
+            destination: { label: 'Aeropuerto', latitude: -34.838, longitude: -56.0308 },
             goods: overrides.goods ?? [{ description: 'monitor', size: 10, categoryId: '56' }],
         });
 
@@ -760,8 +760,8 @@ describe('createTransfersApp active transfers (F18)', () => {
             companyId: null,
             categories: defaultCategories('56'),
             date: '2026-06-16T14:00:00.000Z',
-            origin: 'Pocitos',
-            destination: 'Centro',
+            origin: { label: 'Pocitos', latitude: -34.923056, longitude: -56.159444 },
+            destination: { label: 'Centro', latitude: -34.9058944, longitude: -56.1913092 },
             goods: [{ description: 'box', size: 10, categoryId: '56' }],
         });
 

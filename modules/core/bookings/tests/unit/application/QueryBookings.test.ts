@@ -6,18 +6,20 @@ import { QueryBookings } from '../../../src/application/QueryBookings';
 import { BookingNotFoundError, BookingValidationError } from '../../../src/domain/errors';
 import { BookingStatus, type Booking } from '../../../src/domain/Booking';
 import { InMemoryBookingRepository } from '../../../src/infrastructure/InMemoryBookingRepository';
+import { CENTRO, POCITOS } from '../../fixtures/geoLocations';
 
 function booking(overrides: Partial<Booking> = {}): Booking {
     return {
         id: 'booking-1',
         customerId: 'cust-1',
         companyId: null,
-        origin: 'Centro',
-        destination: 'Pocitos',
+        origin: CENTRO,
+        destination: POCITOS,
         date: new Date('2026-06-01T12:00:00Z'),
         inferredCategoryId: '56',
         goods: [],
         status: BookingStatus.ReadyForPayment,
+        cost: 100,
         createdAt: new Date('2026-01-01T12:00:00Z'),
         ...overrides,
     };

@@ -51,6 +51,12 @@ export type {
     RejectBookingByOperatorInput,
     RejectBookingByOperatorDeps,
 } from './application/RejectBookingByOperator';
+export { QuoteBooking } from './application/QuoteBooking';
+export type { QuoteBookingDeps } from './application/QuoteBooking';
+export type { CategorySurchargeResolver } from './application/ports/CategorySurchargeResolver';
+export { parseGeoLocation, validateGeoLocation } from './domain/geoValidation';
+export { calculateTransferCost } from './domain/calculateTransferCost';
+export { PRICE_PER_METER } from './domain/pricingConstants';
 
 export { InMemoryBookingRepository } from './infrastructure/InMemoryBookingRepository';
 export { PostgresBookingRepository } from './infrastructure/PostgresBookingRepository';

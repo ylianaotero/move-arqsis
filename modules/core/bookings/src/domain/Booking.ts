@@ -1,3 +1,5 @@
+import type { GeoLocation } from '@move/shared/domain';
+
 import type { Good } from './Good';
 
 export enum BookingStatus {
@@ -15,13 +17,15 @@ export interface Booking {
     readonly id: string;
     readonly customerId: string;
     readonly companyId: string | null;
-    readonly origin: string;
-    readonly destination: string;
+    readonly origin: GeoLocation;
+    readonly destination: GeoLocation;
     readonly date: Date;
     /** Representative category for the whole booking, derived from its goods. */
     inferredCategoryId: string | null;
     readonly goods: Good[];
     status: BookingStatus;
+    /** F5 quoted cost; null until READY_FOR_PAYMENT and quoted. */
+    cost: number | null;
     readonly createdAt: Date;
 }
 

@@ -14,6 +14,7 @@ import type { EventPublisher } from '@move/shared/application';
 import type { BookingRepository } from './ports/BookingRepository';
 import type { MoveCategoryValidator } from './ports/MoveCategoryValidator';
 import type { BookingCategorySnapshotProvider } from './ports/BookingCategorySnapshotProvider';
+import type { QuoteBooking } from './QuoteBooking';
 import { publishBookingCreated } from './publishBookingCreated';
 
 export interface GoodClassificationAssignment {
@@ -32,6 +33,7 @@ export interface ClassifyBookingByOperatorDeps {
     categoryValidator: MoveCategoryValidator;
     eventPublisher: EventPublisher;
     categorySnapshotProvider: BookingCategorySnapshotProvider;
+    quoteBooking: QuoteBooking;
 }
 
 /**
@@ -100,6 +102,7 @@ export class ClassifyBookingByOperator {
         booking.inferredCategoryId = inferBookingCategoryFromGoods(booking.goods);
         booking.status = BookingStatus.ReadyForPayment;
         await this.deps.repository.save(booking);
+        await this.deps.quoteBooking.execute(booking);
 
         await publishBookingCreated(
             this.deps.eventPublisher,

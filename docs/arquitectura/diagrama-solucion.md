@@ -161,6 +161,10 @@ sequenceDiagram
 
 Al consumir `transfers.assigned`, **core** persiste `transferId`, `vehicleId`, `driverId` y `assignedAt` en columnas nullable de `core.bookings` (migración `016`). F7 lee ese snapshot en `assignedResources`; la fecha programada del traslado sigue en `booking.date`.
 
+### F5 — cotización por distancia y reglas F8
+
+Al pasar a `READY_FOR_PAYMENT`, **core** cotiza con distancia en línea recta (`geolib`, haversine) entre `origin` y `destination` (lat/long en el body de creación), multiplicada por `PRICE_PER_METER` (constante en código) y el **máximo** `costSurchargePercent` de las reglas F8 de las categorías de los bienes. El resultado se persiste en `core.bookings.cost` (migración `017`) y se expone en F7. Los transfers siguen guardando origen/destino como texto legible (`label` o `lat,lng`) en el evento `bookings.created`.
+
 
 
 ### Disponibilidad del vehículo (`available`)
@@ -414,7 +418,7 @@ duplicada (ver [ADR 002](../adrs/002-service-based-architecture.md)).
 | DELETE   | `/catalog/companies/:companyId/goods/:goodId` | Elimina un bien                                                                                                                                                                                                                                                                                                                                      | F3          |
 | POST     | `/bookings`                                   | Crea una reserva. Si el body trae `companyId` → reserva de empresa (F4.2); si no → reserva individual (F4.1)                                                                                                                                                                                                                                         | F4.1 / F4.2 |
 | GET      | `/bookings`                                   | Listado paginado (`page`, `pageSize`; respuesta `{ items, page, pageSize, totalItems, totalPages }`). Items incluyen `goodsCount` **sin** array `goods`. Con `customerId` → F7 cliente. Con `status=REQUIRES_MANUAL_CLASSIFICATION` sin `customerId` → cola F19. Filtros opcionales: `dateFrom`/`dateTo`, `createdFrom`/`createdTo`. Auth en gateway | F7 / F19    |
-| GET      | `/bookings/:bookingId`                        | Detalle completo de una reserva (incluye `goods`; `cost` y `flight` como `null` hasta F5; `assignedResources` persistido desde `transfers.assigned` con `transferId`, `vehicleId`, `driverId`, `assignedAt`; fecha programada en `date`)                                                               | F7          |
+| GET      | `/bookings/:bookingId`                        | Detalle completo de una reserva (incluye `goods`; `origin`/`destination` como `{ label?, latitude, longitude }`; `cost` cotizado F5; `flight` como `null`; `assignedResources` persistido desde `transfers.assigned`)                                                               | F7 / F5          |
 | POST     | `/bookings/:bookingId/classify`               | Operador asigna categorías MOVE a bienes no reconocidos                                                                                                                                                                                  | F19         |
 | POST     | `/bookings/:bookingId/reject`                 | Operador rechaza la reserva; publica `bookings.rejected`                                                                                                                                                                                 | F19         |
 | GET      | `/transfers`                                  | Lista traslados. Con `?active=true` → traslados activos paginados (`assigned` + `in_progress`) con vehículo/conductor, `hasActiveAlerts` y `activeAlerts` (proyección local vía eventos `telemetry.alert.*`) | F18         |

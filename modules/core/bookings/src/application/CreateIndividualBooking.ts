@@ -8,17 +8,20 @@ import {
     type Booking,
 } from '../domain/Booking';
 import type { Clock, EventPublisher, IdGenerator } from '@move/shared/application';
+import type { GeoLocation } from '@move/shared/domain';
 
 import type { GoodsClassifier } from './ports/GoodsClassifier';
 import type { OperatorNotifier } from './ports/OperatorNotifier';
 import type { BookingRepository } from './ports/BookingRepository';
 import type { BookingCategorySnapshotProvider } from './ports/BookingCategorySnapshotProvider';
+import type { QuoteBooking } from './QuoteBooking';
+import { validateGeoLocation } from '../domain/geoValidation';
 import { publishBookingCreated } from './publishBookingCreated';
 
 export interface CreateIndividualBookingInput {
     customerId: string;
-    origin: string;
-    destination: string;
+    origin: GeoLocation;
+    destination: GeoLocation;
     date: Date;
     goods: GoodInput[];
 }
@@ -31,6 +34,7 @@ export interface CreateIndividualBookingDeps {
     operatorNotifier: OperatorNotifier;
     eventPublisher: EventPublisher;
     categorySnapshotProvider: BookingCategorySnapshotProvider;
+    quoteBooking: QuoteBooking;
 }
 
 /**
@@ -53,12 +57,13 @@ export class CreateIndividualBooking {
             id: this.deps.idGenerator.next(),
             customerId: input.customerId,
             companyId: null,
-            origin: input.origin.trim(),
-            destination: input.destination.trim(),
+            origin: input.origin,
+            destination: input.destination,
             date: input.date,
             inferredCategoryId: null,
             goods: input.goods.map(createGood),
             status: BookingStatus.PendingClassification,
+            cost: null,
             createdAt: this.deps.clock.now(),
         };
         await this.deps.repository.save(booking);
@@ -71,6 +76,7 @@ export class CreateIndividualBooking {
             booking.inferredCategoryId = inferBookingCategoryFromGoods(booking.goods);
             booking.status = BookingStatus.ReadyForPayment;
             await this.deps.repository.save(booking);
+            await this.deps.quoteBooking.execute(booking);
             await publishBookingCreated(
                 this.deps.eventPublisher,
                 booking,
@@ -98,12 +104,8 @@ export class CreateIndividualBooking {
     private validate(input: CreateIndividualBookingInput): void {
         const errors: string[] = [];
 
-        if (!input.origin?.trim()) {
-            errors.push('Origin is required.');
-        }
-        if (!input.destination?.trim()) {
-            errors.push('Destination is required.');
-        }
+        errors.push(...validateGeoLocation(input.origin, 'origin'));
+        errors.push(...validateGeoLocation(input.destination, 'destination'));
 
         if (!(input.date instanceof Date) || Number.isNaN(input.date.getTime())) {
             errors.push('The date is not valid.');

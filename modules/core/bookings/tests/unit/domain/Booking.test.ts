@@ -7,6 +7,7 @@ import {
     type Booking,
 } from '../../../src/domain/Booking';
 import type { Good } from '../../../src/domain/Good';
+import { CENTRO, POCITOS } from '../../fixtures/geoLocations';
 
 function good(categoryId: string | null, description = 'a good'): Good {
     return { description, value: undefined, size: undefined, categoryId };
@@ -17,12 +18,13 @@ function booking(goods: Good[]): Booking {
         id: 'booking-1',
         customerId: 'cust-1',
         companyId: null,
-        origin: 'Centro',
-        destination: 'Pocitos',
+        origin: CENTRO,
+        destination: POCITOS,
         date: new Date('2026-06-01T12:00:00Z'),
         inferredCategoryId: null,
         goods,
         status: BookingStatus.PendingClassification,
+        cost: null,
         createdAt: new Date('2026-01-01T12:00:00Z'),
     };
 }

@@ -1,3 +1,5 @@
+import type { GeoLocation } from './GeoLocation';
+
 export const BOOKING_CREATED = 'bookings.created';
 export const BOOKING_REQUIRES_CLASSIFICATION = 'bookings.requires_classification';
 export const BOOKING_REJECTED = 'bookings.rejected';
@@ -35,8 +37,8 @@ export interface BookingCreatedPayload {
     companyId: string | null;
     categories: BookingCategorySnapshot[];
     date: string;
-    origin: string;
-    destination: string;
+    origin: GeoLocation;
+    destination: GeoLocation;
     goods: BookingCreatedGoodPayload[];
 }
 
