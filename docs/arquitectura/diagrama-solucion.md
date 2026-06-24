@@ -136,6 +136,8 @@ Cuando una reserva queda `READY_FOR_PAYMENT`, `core` publica `bookings.created` 
 `transfers` lo consume y abre el traslado sin leer tablas de `core`. El payload incluye `categories[]`:
 snapshot F8 por categoría (`requiresRefrigeration`, `allowedVehicleTypes`, `generatesAlerts`) usado en F12
 sin consultar catalog desde transfers. `generatesAlerts` del transfer se deriva en transfers (OR).
+F12 también aplica umbrales de carga total (`LOAD_TYPE_THRESHOLDS`: ≤10 sin extra, ≥11 van, ≥41 truck)
+además de capacidad numérica (`totalGoodsLoad` vs `vehicle.capacity`).
 
 ```mermaid
 sequenceDiagram

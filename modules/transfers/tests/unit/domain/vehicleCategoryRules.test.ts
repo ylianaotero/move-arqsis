@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { BookingCategorySnapshot } from '@move/shared/domain';
 
-import { validateVehicleForBookingCategories } from '../../../src/domain/vehicleCategoryRules';
+import { validateVehicleForBookingCategories, validateVehicleForTransfer } from '../../../src/domain/vehicleCategoryRules';
 import type { Vehicle } from '../../../src/domain/Vehicle';
 
 function vehicle(overrides: Partial<Vehicle> = {}): Vehicle {
@@ -86,5 +86,37 @@ describe('validateVehicleForBookingCategories', () => {
         );
 
         expect(errors.some((error) => error.includes('minimum required type'))).toBe(true);
+    });
+});
+
+describe('validateVehicleForTransfer', () => {
+    it('rejects auto when load alone requires van and F8 has no type restriction', () => {
+        const errors = validateVehicleForTransfer(
+            [category()],
+            [{ description: 'heavy', size: 20, categoryId: '56' }],
+            vehicle({ type: 'auto' })
+        );
+
+        expect(errors.some((e) => e.includes('goods load (20)'))).toBe(true);
+    });
+
+    it('uses max rank when F8 requires truck and load requires van', () => {
+        const errors = validateVehicleForTransfer(
+            [category({ allowedVehicleTypes: ['truck'] })],
+            [{ description: 'medium', size: 15, categoryId: '56' }],
+            vehicle({ type: 'van' })
+        );
+
+        expect(errors.some((e) => e.includes('minimum required type'))).toBe(true);
+    });
+
+    it('accepts truck when load requires truck and categories are empty', () => {
+        const errors = validateVehicleForTransfer(
+            [category()],
+            [{ description: 'bulk', size: 50, categoryId: '56' }],
+            vehicle({ type: 'truck' })
+        );
+
+        expect(errors).toHaveLength(0);
     });
 });
