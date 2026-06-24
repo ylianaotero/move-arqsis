@@ -94,7 +94,7 @@ Variables opcionales en el servicio `core`:
 
 | Variable | Default en Docker / código | Descripción |
 | -------- | -------------------------- | ----------- |
-| `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY` | `semantic` (código) | Estrategia del pipeline F4.1 |
+| `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY` | `keyword` en `deployment/.env` | Estrategia del pipeline F4.1 (elegida por benchmark R10) |
 | `OLLAMA_BASE_URL` | `http://ollama:11434` | Solo aplica con estrategia `llm` |
 | `OLLAMA_MODEL` | `llama3.2:1b` | Modelo servido por Ollama |
 
