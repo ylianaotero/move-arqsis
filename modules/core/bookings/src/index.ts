@@ -22,6 +22,10 @@ export type {
 export type { BookingCategorySnapshotProvider } from './application/ports/BookingCategorySnapshotProvider';
 export type { MoveCategoryValidator } from './application/ports/MoveCategoryValidator';
 export type { CustomerNotifier } from './application/ports/CustomerNotifier';
+export type {
+    AssignedResources,
+    AssignedResourcesStore,
+} from './application/ports/AssignedResourcesStore';
 
 export { CreateIndividualBooking } from './application/CreateIndividualBooking';
 export type {
@@ -50,6 +54,8 @@ export type {
 
 export { InMemoryBookingRepository } from './infrastructure/InMemoryBookingRepository';
 export { PostgresBookingRepository } from './infrastructure/PostgresBookingRepository';
+export { InMemoryAssignedResourcesStore } from './infrastructure/InMemoryAssignedResourcesStore';
+export { PostgresAssignedResourcesStore } from './infrastructure/PostgresAssignedResourcesStore';
 export { InMemoryOperatorNotifier } from './infrastructure/InMemoryOperatorNotifier';
 export type { OperatorNotification } from './infrastructure/InMemoryOperatorNotifier';
 export { PipelineGoodsClassifier } from './infrastructure/PipelineGoodsClassifier';

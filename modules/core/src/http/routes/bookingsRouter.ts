@@ -5,10 +5,10 @@ import {
     type BookingListItem,
     type QueryBookings,
 } from '@move/bookings';
+import type { AssignedResourcesStore } from '@move/bookings';
 import { Router, type Request, type Response } from 'express';
 
 import type { BookingsModule } from '../../bootstrap/bookingsModule';
-import type { AssignedResourcesProjection } from '../../bootstrap/assignedResourcesProjection';
 import { asyncHandler } from '../asyncHandler';
 import { methodNotAllowed } from '../methodNotAllowed';
 
@@ -31,7 +31,7 @@ type CategoryNameResolver = (categoryId: string | null) => string | null;
  */
 export function createBookingsRouter(
     bookings: BookingsModule,
-    assignedResourcesProjection: AssignedResourcesProjection
+    assignedResourcesStore: AssignedResourcesStore
 ): Router {
     const router = Router();
     const categoryNameById = new Map(bookings.categories.map((category) => [category.id, category.nameEs]));
@@ -61,7 +61,11 @@ export function createBookingsRouter(
                         parseCreateCompanyBooking(req.body, companyId)
                     );
                     res.status(201).json(
-                        serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
+                        await serializeBookingDetail(
+                            booking,
+                            resolveCategoryName,
+                            assignedResourcesStore
+                        )
                     );
                     return;
                 }
@@ -70,7 +74,11 @@ export function createBookingsRouter(
                     parseCreateIndividualBooking(req.body)
                 );
                 res.status(201).json(
-                    serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
+                    await serializeBookingDetail(
+                        booking,
+                        resolveCategoryName,
+                        assignedResourcesStore
+                    )
                 );
             })
         )
@@ -89,7 +97,11 @@ export function createBookingsRouter(
                     assignments,
                 });
                 res.status(200).json(
-                    serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
+                    await serializeBookingDetail(
+                        booking,
+                        resolveCategoryName,
+                        assignedResourcesStore
+                    )
                 );
             })
         )
@@ -105,7 +117,11 @@ export function createBookingsRouter(
                     bookingId: req.params.bookingId,
                 });
                 res.status(200).json(
-                    serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
+                    await serializeBookingDetail(
+                        booking,
+                        resolveCategoryName,
+                        assignedResourcesStore
+                    )
                 );
             })
         )
@@ -119,7 +135,11 @@ export function createBookingsRouter(
             asyncHandler(async (req: Request, res: Response) => {
                 const booking = await bookings.queryBookings.getById(req.params.bookingId);
                 res.status(200).json(
-                    serializeBookingDetail(booking, resolveCategoryName, assignedResourcesProjection)
+                    await serializeBookingDetail(
+                        booking,
+                        resolveCategoryName,
+                        assignedResourcesStore
+                    )
                 );
             })
         )
@@ -350,11 +370,26 @@ function serializeBookingListItem(
     };
 }
 
-function serializeBookingDetail(
+function serializeAssignedResources(
+    resources: Awaited<ReturnType<AssignedResourcesStore['get']>>
+): object | null {
+    if (!resources) {
+        return null;
+    }
+    return {
+        transferId: resources.transferId,
+        vehicleId: resources.vehicleId,
+        driverId: resources.driverId,
+        assignedAt: resources.assignedAt.toISOString(),
+    };
+}
+
+async function serializeBookingDetail(
     booking: Booking,
     resolveCategoryName: CategoryNameResolver,
-    assignedResourcesProjection: AssignedResourcesProjection
-): object {
+    assignedResourcesStore: AssignedResourcesStore
+): Promise<object> {
+    const assignedResources = await assignedResourcesStore.get(booking.id);
     return {
         id: booking.id,
         customerId: booking.customerId,
@@ -365,7 +400,7 @@ function serializeBookingDetail(
         inferredCategoryId: booking.inferredCategoryId,
         inferredCategoryName: resolveCategoryName(booking.inferredCategoryId),
         cost: null,
-        assignedResources: assignedResourcesProjection.get(booking.id),
+        assignedResources: serializeAssignedResources(assignedResources),
         flight: null,
         goods: booking.goods.map((good) => ({
             description: good.description,

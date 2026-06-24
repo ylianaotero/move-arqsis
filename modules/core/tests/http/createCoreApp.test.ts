@@ -3,9 +3,7 @@ import { createServer, type Server } from 'http';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MoveCategory } from '@move/shared/domain';
 
-import { InMemoryBookingRepository } from '@move/bookings';
-
-import { AssignedResourcesProjection } from '../../src/bootstrap/assignedResourcesProjection';
+import { InMemoryAssignedResourcesStore, InMemoryBookingRepository } from '@move/bookings';
 import { createCoreApp } from '../../src/http/createCoreApp';
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
 import { createCatalogModule } from '../../src/bootstrap/catalogModule';
@@ -19,6 +17,7 @@ const CATEGORIES: MoveCategory[] = [
 
 let server: Server;
 let baseUrl: string;
+let assignedResourcesStore: InMemoryAssignedResourcesStore;
 
 function futureIsoDate(): string {
     return new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -36,11 +35,12 @@ beforeEach(async () => {
         repository: bookingRepository,
         preRegisteredGoods: createPreRegisteredGoodsProvider(catalogModule.catalogReader),
     });
+    assignedResourcesStore = new InMemoryAssignedResourcesStore();
     server = createServer(
         createCoreApp({
             bookings: bookingsModule,
             catalog: catalogModule,
-            assignedResourcesProjection: new AssignedResourcesProjection(),
+            assignedResourcesStore,
         })
     );
     await new Promise<void>((resolve) => {
@@ -458,6 +458,40 @@ describe('createCoreApp', () => {
             }),
         ]);
         expect(body).not.toHaveProperty('goodsCount');
+    });
+
+    it('returns assignedResources with transferId when projected (F7)', async () => {
+        const created = await (
+            await fetch(`${baseUrl}/bookings`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    customerId: 'cust-assign',
+                    origin: 'Centro',
+                    destination: 'Pocitos',
+                    date: futureIsoDate(),
+                    goods: [{ description: 'dos monitores' }],
+                }),
+            })
+        ).json();
+
+        await assignedResourcesStore.set(created.id, {
+            transferId: 'transfer-1',
+            vehicleId: 'van-1',
+            driverId: 'driver-laura',
+            assignedAt: new Date('2026-06-16T10:00:00.000Z'),
+        });
+
+        const response = await fetch(`${baseUrl}/bookings/${created.id}`);
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body.assignedResources).toEqual({
+            transferId: 'transfer-1',
+            vehicleId: 'van-1',
+            driverId: 'driver-laura',
+            assignedAt: '2026-06-16T10:00:00.000Z',
+        });
     });
 
     it('returns 404 for a non-existent booking id (F7)', async () => {
