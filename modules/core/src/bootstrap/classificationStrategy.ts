@@ -80,14 +80,24 @@ export async function buildClassificationStrategy(
                 })),
                 providers.embeddingProvider ?? new TransformersEmbeddingProvider()
             );
-        case 'llm':
-            return new LocalLlmClassificationStrategy(
-                categories.map((category) => ({
-                    categoryId: category.id,
-                    label: categoryRepresentativeText(category),
-                })),
-                providers.llmProvider ?? new OllamaLlmProvider()
+        case 'llm': {
+            const entries = categories.map((category) => ({
+                categoryId: category.id,
+                shortLabel: [category.nameEs, category.nameEn]
+                    .map((part) => part.trim())
+                    .filter((part) => part.length > 0)
+                    .join(' | '),
+                representativeText: categoryRepresentativeText(category),
+            }));
+            return LocalLlmClassificationStrategy.create(
+                entries,
+                providers.llmProvider ?? new OllamaLlmProvider(),
+                {
+                    embeddingProvider:
+                        providers.embeddingProvider ?? new TransformersEmbeddingProvider(),
+                }
             );
+        }
     }
 }
 
@@ -119,10 +129,14 @@ export async function refreshClassificationStrategy(
     }
 
     if (strategy instanceof LocalLlmClassificationStrategy) {
-        strategy.refreshCategories(
+        await strategy.refreshCategories(
             categories.map((category) => ({
                 categoryId: category.id,
-                label: categoryRepresentativeText(category),
+                shortLabel: [category.nameEs, category.nameEn]
+                    .map((part) => part.trim())
+                    .filter((part) => part.length > 0)
+                    .join(' | '),
+                representativeText: categoryRepresentativeText(category),
             }))
         );
     }

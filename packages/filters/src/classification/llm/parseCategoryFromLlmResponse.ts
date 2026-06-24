@@ -12,7 +12,14 @@ export function parseCategoryFromLlmResponse(
         return null;
     }
 
-    const firstToken = trimmed.split(/\s+/)[0]?.replace(/^["'`]+|["'`.,;:]+$/g, '') ?? '';
+    const normalized = trimmed
+        .replace(/^\s*[-*•]\s*/gm, '')
+        .replace(/^["'`]+|["'`]+$/g, '')
+        .trim();
+
+    const firstLine = normalized.split(/\r?\n/)[0]?.trim() ?? '';
+    const firstToken = firstLine.split(/\s+/)[0]?.replace(/^["'`]+|["'`.,;:]+$/g, '') ?? '';
+
     if (firstToken.toUpperCase() === noneToken.toUpperCase()) {
         return null;
     }
@@ -22,11 +29,35 @@ export function parseCategoryFromLlmResponse(
         return byFirstToken;
     }
 
-    const lowerRaw = trimmed.toLowerCase();
-    const contained = allowedCategoryIds.filter((id) => lowerRaw.includes(id.toLowerCase()));
-    if (contained.length === 1) {
-        return contained[0]!;
+    const mentioned = findMentionedCategoryIds(normalized, allowedCategoryIds);
+    if (mentioned.length === 1) {
+        return mentioned[0]!;
+    }
+
+    if (mentioned.length > 1) {
+        const onFirstLine = findMentionedCategoryIds(firstLine, allowedCategoryIds);
+        if (onFirstLine.length === 1) {
+            return onFirstLine[0]!;
+        }
     }
 
     return null;
+}
+
+/** Matches catalog ids as whole tokens. */
+function findMentionedCategoryIds(text: string, allowedCategoryIds: readonly string[]): string[] {
+    const found = new Set<string>();
+
+    for (const id of allowedCategoryIds) {
+        const pattern = new RegExp(`(^|[^0-9])${escapeRegExp(id)}([^0-9]|$)`);
+        if (pattern.test(text)) {
+            found.add(id);
+        }
+    }
+
+    return [...found];
+}
+
+function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

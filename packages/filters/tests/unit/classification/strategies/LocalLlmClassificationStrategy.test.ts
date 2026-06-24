@@ -13,7 +13,7 @@ const categories = [
 
 describe('LocalLlmClassificationStrategy', () => {
     it('asigna el categoryId devuelto por el LLM si es válido', async () => {
-        const strategy = new LocalLlmClassificationStrategy(
+        const strategy = LocalLlmClassificationStrategy.fromLlmCategories(
             categories,
             createStubLlmProvider('electronics')
         );
@@ -26,7 +26,7 @@ describe('LocalLlmClassificationStrategy', () => {
     });
 
     it('devuelve null si el LLM responde NONE', async () => {
-        const strategy = new LocalLlmClassificationStrategy(
+        const strategy = LocalLlmClassificationStrategy.fromLlmCategories(
             categories,
             createStubLlmProvider('NONE')
         );
@@ -38,7 +38,7 @@ describe('LocalLlmClassificationStrategy', () => {
     });
 
     it('devuelve null si el LLM devuelve un id fuera del catálogo', async () => {
-        const strategy = new LocalLlmClassificationStrategy(
+        const strategy = LocalLlmClassificationStrategy.fromLlmCategories(
             categories,
             createStubLlmProvider('categoria-inventada')
         );
@@ -51,7 +51,7 @@ describe('LocalLlmClassificationStrategy', () => {
     });
 
     it('incluye la descripción en el prompt enviado al LLM', async () => {
-        const strategy = new LocalLlmClassificationStrategy(
+        const strategy = LocalLlmClassificationStrategy.fromLlmCategories(
             categories,
             createStubLlmProvider((prompt) => {
                 expect(prompt).toContain('monitor de 27 pulgadas');
@@ -67,7 +67,7 @@ describe('LocalLlmClassificationStrategy', () => {
 
     it('devuelve null con descripción vacía sin llamar al LLM de forma útil', async () => {
         let called = false;
-        const strategy = new LocalLlmClassificationStrategy(
+        const strategy = LocalLlmClassificationStrategy.fromLlmCategories(
             categories,
             createStubLlmProvider(() => {
                 called = true;

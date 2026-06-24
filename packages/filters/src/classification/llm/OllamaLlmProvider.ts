@@ -35,7 +35,7 @@ export class OllamaLlmProvider implements LlmProvider {
                 model: this.model,
                 prompt,
                 stream: false,
-                options: { temperature: DEFAULT_TEMPERATURE },
+                options: { temperature: DEFAULT_TEMPERATURE, num_predict: 16 },
             }),
         });
 

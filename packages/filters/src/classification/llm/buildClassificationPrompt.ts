@@ -13,16 +13,17 @@ export function buildClassificationPrompt(description: string, categories: Promp
 
     return [
         'Eres un clasificador de bienes para el sistema de transporte MOVE.',
-        'Debes elegir una unica categoría del catálogo según la descripción del bien.',
+        'Debes elegir la categoría del catálogo que mejor describe el bien.',
+        'La lista está ordenada de más a menos similar a la descripción.',
         '',
-        'Las categorías que puedes elegir son las siguientes (debes usar exactamente el categoryId indicado):',
+        'Catálogo (usa exactamente el categoryId numérico):',
         catalogLines,
         '',
         `Descripción del bien: "${description}"`,
         '',
-        'Respondé con una sola línea:',
-        '- el categoryId exacto de la lista, o',
-        '- NONE si ninguna categoría aplica.',
-        'No agregues justificaciones ni texto adicional.',
+        'Respondé con una sola línea: el categoryId numérico de la mejor categoría de la lista.',
+        'Usá NONE solo si ninguna categoría de la lista aplica en absoluto.',
+        'Ejemplo de formato: 56',
+        'No uses guiones, viñetas ni explicaciones.',
     ].join('\n');
 }
