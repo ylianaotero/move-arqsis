@@ -207,7 +207,8 @@ services:
       dockerfile: deployment/Dockerfile.gps-simulator
     environment:
       - BASE_URL=http://api:8080
-      - MOVEMENT_MODE=drift
+      - MOVEMENT_MODE=route
+      - ROUTE_SPEED_METERS=500
       - LOG_LEVEL=info
     depends_on:
       - api

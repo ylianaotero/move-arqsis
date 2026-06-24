@@ -20,8 +20,13 @@ export interface Transfer {
     status: TransferStatus;
     createdAt: Date;
     scheduledAt: Date;
+    /** Display label (from booking route). */
     origin: string;
+    originLatitude: number | null;
+    originLongitude: number | null;
     destination: string;
+    destinationLatitude: number | null;
+    destinationLongitude: number | null;
     goods: TransferGoodSnapshot[];
     vehicleId: string | null;
     driverId: string | null;

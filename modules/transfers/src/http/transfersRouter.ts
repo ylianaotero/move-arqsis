@@ -3,6 +3,7 @@ import { Router, type Request, type Response } from 'express';
 import type { TransfersModule } from '../bootstrap/transfersModule';
 import { TransfersValidationError } from '../domain/errors';
 import { TransferStatus, type Transfer } from '../domain/Transfer';
+import { serializeTransferRoutePoint } from '../domain/transferRoute';
 import { Role } from '@move/shared/domain';
 import { requireRole } from '@move/shared/infrastructure';
 import type { ActiveTransferListItem } from '../application/ports/ActiveTransferListItem';
@@ -181,8 +182,16 @@ function serializeTransfer(transfer: Transfer): object {
         customerId: transfer.customerId,
         status: transfer.status,
         scheduledAt: transfer.scheduledAt.toISOString(),
-        origin: transfer.origin,
-        destination: transfer.destination,
+        origin: serializeTransferRoutePoint(
+            transfer.origin,
+            transfer.originLatitude,
+            transfer.originLongitude
+        ),
+        destination: serializeTransferRoutePoint(
+            transfer.destination,
+            transfer.destinationLatitude,
+            transfer.destinationLongitude
+        ),
         goods: transfer.goods,
         generatesAlerts: transfer.generatesAlerts,
         vehicleId: transfer.vehicleId,

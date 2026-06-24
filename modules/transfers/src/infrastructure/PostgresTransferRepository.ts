@@ -20,7 +20,11 @@ interface TransferRow {
     created_at: Date;
     scheduled_at: Date;
     origin: string;
+    origin_latitude: number | null;
+    origin_longitude: number | null;
     destination: string;
+    destination_latitude: number | null;
+    destination_longitude: number | null;
     goods: TransferGoodSnapshot[];
     vehicle_id: string | null;
     driver_id: string | null;
@@ -33,7 +37,8 @@ interface TransferRow {
 
 const TRANSFER_COLUMNS = `
     id, booking_id, customer_id, status, created_at,
-    scheduled_at, origin, destination, goods,
+    scheduled_at, origin, origin_latitude, origin_longitude,
+    destination, destination_latitude, destination_longitude, goods,
     vehicle_id, driver_id, assigned_at, started_at, completed_at,
     generates_alerts, categories
 `;
@@ -46,11 +51,12 @@ export class PostgresTransferRepository implements TransferRepository {
             `
             INSERT INTO transfers (
                 id, booking_id, customer_id, status, created_at,
-                scheduled_at, origin, destination, goods,
+                scheduled_at, origin, origin_latitude, origin_longitude,
+                destination, destination_latitude, destination_longitude, goods,
                 vehicle_id, driver_id, assigned_at, started_at, completed_at,
                 generates_alerts, categories
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
             ON CONFLICT (id) DO UPDATE SET
                 booking_id = EXCLUDED.booking_id,
                 customer_id = EXCLUDED.customer_id,
@@ -58,7 +64,11 @@ export class PostgresTransferRepository implements TransferRepository {
                 created_at = EXCLUDED.created_at,
                 scheduled_at = EXCLUDED.scheduled_at,
                 origin = EXCLUDED.origin,
+                origin_latitude = EXCLUDED.origin_latitude,
+                origin_longitude = EXCLUDED.origin_longitude,
                 destination = EXCLUDED.destination,
+                destination_latitude = EXCLUDED.destination_latitude,
+                destination_longitude = EXCLUDED.destination_longitude,
                 goods = EXCLUDED.goods,
                 vehicle_id = EXCLUDED.vehicle_id,
                 driver_id = EXCLUDED.driver_id,
@@ -76,7 +86,11 @@ export class PostgresTransferRepository implements TransferRepository {
                 transfer.createdAt,
                 transfer.scheduledAt,
                 transfer.origin,
+                transfer.originLatitude,
+                transfer.originLongitude,
                 transfer.destination,
+                transfer.destinationLatitude,
+                transfer.destinationLongitude,
                 JSON.stringify(transfer.goods),
                 transfer.vehicleId,
                 transfer.driverId,
@@ -223,7 +237,11 @@ function mapTransferRow(row: TransferRow): Transfer {
         createdAt: row.created_at,
         scheduledAt: row.scheduled_at,
         origin: row.origin,
+        originLatitude: row.origin_latitude,
+        originLongitude: row.origin_longitude,
         destination: row.destination,
+        destinationLatitude: row.destination_latitude,
+        destinationLongitude: row.destination_longitude,
         goods: row.goods ?? [],
         vehicleId: row.vehicle_id,
         driverId: row.driver_id,

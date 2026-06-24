@@ -135,7 +135,7 @@ Postgres queda en `localhost:5432` (`move` / `move` / base `move`). Telemetry en
 
 ### Simulador GPS
 
-Sube con el stack (`gps-simulator`). Descubre traslados `in_progress` y publica posiciones cada 10 s vía `http://api:8080`. Sin traslados activos, los logs muestran `idle`.
+Sube con el stack (`gps-simulator`). Descubre traslados `in_progress` y publica posiciones cada 10 s vía `http://api:8080`. Con `MOVEMENT_MODE=route` (default) avanza origen → destino usando las coordenadas expuestas por `GET /transfers` (~500 m cada tick). Si el traslado no tiene coords, cae a drift aleatorio en Montevideo. Sin traslados activos, los logs muestran `idle`.
 
 ```bash
 docker compose -f deployment/docker-compose.yml up --build -d

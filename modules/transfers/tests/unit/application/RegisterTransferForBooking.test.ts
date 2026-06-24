@@ -45,6 +45,11 @@ describe('RegisterTransferForBooking', () => {
         expect(transfer.status).toBe(TransferStatus.Requested);
         expect(transfer.scheduledAt.toISOString()).toBe(payload.date);
         expect(transfer.origin).toBe('Centro');
+        expect(transfer.originLatitude).toBe(-34.9058944);
+        expect(transfer.originLongitude).toBe(-56.1913092);
+        expect(transfer.destination).toBe('Pocitos');
+        expect(transfer.destinationLatitude).toBe(-34.923056);
+        expect(transfer.destinationLongitude).toBe(-56.159444);
         expect(transfer.goods).toEqual(payload.goods);
         expect(transfer.generatesAlerts).toBe(false);
         expect(await repository.list()).toHaveLength(1);

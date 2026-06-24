@@ -35,7 +35,11 @@ export class RegisterTransferForBooking {
             createdAt: this.deps.clock.now(),
             scheduledAt: new Date(payload.date),
             origin: formatGeoLocationLabel(payload.origin),
+            originLatitude: payload.origin.latitude,
+            originLongitude: payload.origin.longitude,
             destination: formatGeoLocationLabel(payload.destination),
+            destinationLatitude: payload.destination.latitude,
+            destinationLongitude: payload.destination.longitude,
             goods: payload.goods.map((good) => ({
                 description: good.description,
                 size: good.size,

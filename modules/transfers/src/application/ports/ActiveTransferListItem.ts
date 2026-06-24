@@ -1,3 +1,4 @@
+import type { TransferRoutePointResponse } from '../../domain/transferRoute';
 import type { TransferStatus } from '../../domain/Transfer';
 
 export interface ActiveTransferVehicleSummary {
@@ -19,8 +20,8 @@ export interface ActiveTransferAlertSummary {
 
 export interface ActiveTransferListItem {
     id: string;
-    origin: string;
-    destination: string;
+    origin: TransferRoutePointResponse;
+    destination: TransferRoutePointResponse;
     status: TransferStatus;
     vehicle: ActiveTransferVehicleSummary | null;
     driver: ActiveTransferDriverSummary | null;
