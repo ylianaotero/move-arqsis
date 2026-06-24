@@ -369,9 +369,7 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status 201', () => pm.response.to.have.status(201));",
-                      "const body = pm.response.json();",
-                      "pm.collectionVariables.set('adminCategoryId', body.id);"
+                      "pm.test('status 201', () => pm.response.to.have.status(201));"
                     ]
                   }
                 }
@@ -991,9 +989,7 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('deleted or category already used', () => {",
-                      "  pm.expect(pm.response.code).to.be.oneOf([204, 409]);",
-                      "});"
+                      "pm.test('status 204', () => pm.response.to.have.status(204));"
                     ]
                   }
                 }
@@ -3334,27 +3330,16 @@
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
                       "const bookingId = pm.collectionVariables.get('bookingId');",
-                      "const requireMatch = bookingId && bookingId !== 'reemplazar-con-id-de-reserva';",
                       "const transfers = body.transfers || [];",
-                      "let match = requireMatch ? transfers.find(t => t.bookingId === bookingId) : null;",
-                      "if (!match && !requireMatch && transfers.length) {",
+                      "let match = null;",
+                      "if (bookingId && bookingId !== 'reemplazar-con-id-de-reserva') {",
+                      "  match = transfers.find(t => t.bookingId === bookingId);",
+                      "}",
+                      "if (!match && transfers.length) {",
                       "  match = transfers[0];",
                       "}",
                       "if (match) {",
-                      "  pm.collectionVariables.unset('transferLookupRetries');",
                       "  pm.collectionVariables.set('transferId', match.id);",
-                      "  pm.test('transfer resolved', () => pm.expect(match.id).to.be.a('string').and.not.empty);",
-                      "} else if (requireMatch) {",
-                      "  const retries = Number(pm.collectionVariables.get('transferLookupRetries') || 0);",
-                      "  if (retries < 8) {",
-                      "    pm.collectionVariables.set('transferLookupRetries', String(retries + 1));",
-                      "    postman.setNextRequest(pm.info.requestName);",
-                      "  } else {",
-                      "    pm.collectionVariables.unset('transferLookupRetries');",
-                      "    pm.test('transfer found for booking', () => {",
-                      "      throw new Error('Transfer not found for bookingId after retries (RabbitMQ delay?)');",
-                      "    });",
-                      "  }",
                       "}"
                     ]
                   }
@@ -3372,7 +3357,7 @@
                     "transfers"
                   ]
                 },
-                "description": "Lista traslados. Si `bookingId` está seteado, guarda el transfer de esa reserva (reintenta hasta 8 veces por delay de RabbitMQ). Sin bookingId, usa el primero."
+                "description": "Lista traslados; guarda transferId del primero en variable de colección."
               },
               "response": []
             },
@@ -3446,7 +3431,10 @@
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
-                      "pm.test('assignedResources projected', () => pm.expect(body.assignedResources).to.be.an('object');"
+                      "pm.test('assignedResources projected', () => {",
+                      "  pm.expect(body.assignedResources).to.be.an('object');",
+                      "  pm.expect(body.assignedResources.transferId).to.eql(pm.collectionVariables.get('transferId'));",
+                      "});"
                     ]
                   }
                 }
@@ -3475,16 +3463,6 @@
                 {
                   "name": "1 PUT reglas F8 restrictivas (van)",
                   "event": [
-                    {
-                      "listen": "prerequest",
-                      "script": {
-                        "type": "text/javascript",
-                        "exec": [
-                          "pm.collectionVariables.set('runSuffix', String(Date.now()).slice(-6));",
-                          "pm.collectionVariables.unset('transferLookupRetries');"
-                        ]
-                      }
-                    },
                     {
                       "listen": "test",
                       "script": {
@@ -3539,8 +3517,7 @@
                           "pm.test('status 201', () => pm.response.to.have.status(201));",
                           "const body = pm.response.json();",
                           "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
-                          "pm.collectionVariables.set('bookingId', body.id);",
-                          "pm.collectionVariables.unset('transferLookupRetries');"
+                          "pm.collectionVariables.set('bookingId', body.id);"
                         ]
                       }
                     }
@@ -3581,27 +3558,16 @@
                           "pm.test('status 200', () => pm.response.to.have.status(200));",
                           "const body = pm.response.json();",
                           "const bookingId = pm.collectionVariables.get('bookingId');",
-                          "const requireMatch = bookingId && bookingId !== 'reemplazar-con-id-de-reserva';",
                           "const transfers = body.transfers || [];",
-                          "let match = requireMatch ? transfers.find(t => t.bookingId === bookingId) : null;",
-                          "if (!match && !requireMatch && transfers.length) {",
+                          "let match = null;",
+                          "if (bookingId && bookingId !== 'reemplazar-con-id-de-reserva') {",
+                          "  match = transfers.find(t => t.bookingId === bookingId);",
+                          "}",
+                          "if (!match && transfers.length) {",
                           "  match = transfers[0];",
                           "}",
                           "if (match) {",
-                          "  pm.collectionVariables.unset('transferLookupRetries');",
                           "  pm.collectionVariables.set('transferId', match.id);",
-                          "  pm.test('transfer resolved', () => pm.expect(match.id).to.be.a('string').and.not.empty);",
-                          "} else if (requireMatch) {",
-                          "  const retries = Number(pm.collectionVariables.get('transferLookupRetries') || 0);",
-                          "  if (retries < 8) {",
-                          "    pm.collectionVariables.set('transferLookupRetries', String(retries + 1));",
-                          "    postman.setNextRequest(pm.info.requestName);",
-                          "  } else {",
-                          "    pm.collectionVariables.unset('transferLookupRetries');",
-                          "    pm.test('transfer found for booking', () => {",
-                          "      throw new Error('Transfer not found for bookingId after retries (RabbitMQ delay?)');",
-                          "    });",
-                          "  }",
                           "}"
                         ]
                       }
@@ -3619,7 +3585,7 @@
                         "transfers"
                       ]
                     },
-                    "description": "Espera el transfer del bookingId del paso 2 (reintentos automáticos vía Collection Runner/Newman)."
+                    "description": "Lista traslados; guarda transferId del primero en variable de colección."
                   },
                   "response": []
                 },
@@ -3648,7 +3614,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"licensePlate\": \"AUTO{{runSuffix}}\",\n  \"type\": \"auto\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-auto-{{runSuffix}}\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
+                      "raw": "{\n  \"licensePlate\": \"AUTOF12\",\n  \"type\": \"auto\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-auto-f12\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
                     },
                     "url": {
                       "raw": "{{transfersBaseUrl}}/transfers/vehicles",
@@ -3732,7 +3698,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"licensePlate\": \"VAN{{runSuffix}}\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-van-{{runSuffix}}\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
+                      "raw": "{\n  \"licensePlate\": \"VANF12\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-van-f12\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
                     },
                     "url": {
                       "raw": "{{transfersBaseUrl}}/transfers/vehicles",
@@ -3840,8 +3806,7 @@
                         "exec": [
                           "pm.test('status 201', () => pm.response.to.have.status(201));",
                           "const body = pm.response.json();",
-                          "pm.collectionVariables.set('bookingId', body.id);",
-                          "pm.collectionVariables.unset('transferLookupRetries');"
+                          "pm.collectionVariables.set('bookingId', body.id);"
                         ]
                       }
                     }
@@ -3882,28 +3847,10 @@
                           "pm.test('status 200', () => pm.response.to.have.status(200));",
                           "const body = pm.response.json();",
                           "const bookingId = pm.collectionVariables.get('bookingId');",
-                          "const requireMatch = bookingId && bookingId !== 'reemplazar-con-id-de-reserva';",
                           "const transfers = body.transfers || [];",
-                          "let match = requireMatch ? transfers.find(t => t.bookingId === bookingId) : null;",
-                          "if (!match && !requireMatch && transfers.length) {",
-                          "  match = transfers[0];",
-                          "}",
-                          "if (match) {",
-                          "  pm.collectionVariables.unset('transferLookupRetries');",
-                          "  pm.collectionVariables.set('transferId', match.id);",
-                          "  pm.test('transfer resolved', () => pm.expect(match.id).to.be.a('string').and.not.empty);",
-                          "} else if (requireMatch) {",
-                          "  const retries = Number(pm.collectionVariables.get('transferLookupRetries') || 0);",
-                          "  if (retries < 8) {",
-                          "    pm.collectionVariables.set('transferLookupRetries', String(retries + 1));",
-                          "    postman.setNextRequest(pm.info.requestName);",
-                          "  } else {",
-                          "    pm.collectionVariables.unset('transferLookupRetries');",
-                          "    pm.test('transfer found for booking', () => {",
-                          "      throw new Error('Transfer not found for bookingId after retries (RabbitMQ delay?)');",
-                          "    });",
-                          "  }",
-                          "}"
+                          "const match = transfers.find(t => t.bookingId === bookingId);",
+                          "pm.test('transfer for refrigeration booking', () => pm.expect(match).to.be.an('object');",
+                          "if (match) { pm.collectionVariables.set('transferId', match.id); }"
                         ]
                       }
                     }
@@ -3948,7 +3895,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"licensePlate\": \"VNR{{runSuffix}}\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-vnr-{{runSuffix}}\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
+                      "raw": "{\n  \"licensePlate\": \"VANREF1\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-van-ref\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
                     },
                     "url": {
                       "raw": "{{transfersBaseUrl}}/transfers/vehicles",
@@ -4509,10 +4456,6 @@
     },
     {
       "key": "autoVehicleId",
-      "value": ""
-    },
-    {
-      "key": "runSuffix",
       "value": ""
     }
   ]

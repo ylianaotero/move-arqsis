@@ -1,15 +1,15 @@
 import { TRANSFER_ASSIGNED } from '@move/shared/domain';
 import { InMemoryEventBus } from '@move/shared/infrastructure';
+import { InMemoryAssignedResourcesStore } from '@move/bookings';
 import { describe, expect, it } from 'vitest';
 
-import { AssignedResourcesProjection } from '../../src/bootstrap/assignedResourcesProjection';
 import { registerTransferAssignedHandler } from '../../src/bootstrap/transferAssignedHandler';
 
 describe('transferAssignedHandler', () => {
-    it('projects assigned resources onto the booking read model', async () => {
+    it('persists assigned resources onto the booking read model', async () => {
         const bus = new InMemoryEventBus();
-        const projection = new AssignedResourcesProjection();
-        registerTransferAssignedHandler(bus, projection);
+        const store = new InMemoryAssignedResourcesStore();
+        registerTransferAssignedHandler(bus, store);
 
         await bus.publish({
             topic: TRANSFER_ASSIGNED,
@@ -24,10 +24,11 @@ describe('transferAssignedHandler', () => {
             occurredAt: new Date(),
         });
 
-        expect(projection.get('booking-1')).toEqual({
+        await expect(store.get('booking-1')).resolves.toEqual({
+            transferId: 'transfer-1',
             vehicleId: 'van-1',
             driverId: 'driver-laura',
-            assignedAt: '2026-06-16T10:00:00.000Z',
+            assignedAt: new Date('2026-06-16T10:00:00.000Z'),
         });
     });
 });

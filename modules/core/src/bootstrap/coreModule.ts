@@ -1,8 +1,11 @@
 import {
     EventBusOperatorNotifier,
+    InMemoryAssignedResourcesStore,
     InMemoryBookingRepository,
     InMemoryCustomerNotifier,
+    PostgresAssignedResourcesStore,
     PostgresBookingRepository,
+    type AssignedResourcesStore,
     type BookingRepository,
 } from '@move/bookings';
 import {
@@ -21,7 +24,6 @@ import {
     resolveRedisCacheTtlSeconds,
 } from '@move/shared/infrastructure';
 
-import { AssignedResourcesProjection } from './assignedResourcesProjection';
 import { createBookingCategorySnapshotProvider } from './bookingCategorySnapshotProvider';
 import { createBookingsModule, type BookingsModule } from './bookingsModule';
 import { createCatalogModule, type CatalogModule } from './catalogModule';
@@ -37,7 +39,7 @@ export interface CreateCoreModuleOptions {
     databaseUrl?: string;
     /** Cross-container events consumed by core (e.g. transfers.assigned via RabbitMQ). */
     eventSubscriber?: EventSubscriber;
-    assignedResourcesProjection?: AssignedResourcesProjection;
+    assignedResourcesStore?: AssignedResourcesStore;
 }
 
 export interface CoreModule {
@@ -45,7 +47,7 @@ export interface CoreModule {
     catalog: CatalogModule;
     eventBus: EventBus;
     customerNotifier: InMemoryCustomerNotifier;
-    assignedResourcesProjection: AssignedResourcesProjection;
+    assignedResourcesStore: AssignedResourcesStore;
 }
 
 export async function createCoreModule(
@@ -67,13 +69,16 @@ export async function createCoreModule(
         : { publish: async () => {} };
 
     const customerNotifier = new InMemoryCustomerNotifier();
-    const assignedResourcesProjection =
-        options.assignedResourcesProjection ?? new AssignedResourcesProjection();
+    const assignedResourcesStore =
+        options.assignedResourcesStore ??
+        (corePool
+            ? new PostgresAssignedResourcesStore(corePool)
+            : new InMemoryAssignedResourcesStore());
 
     registerCustomerRejectionHandler(localEventBus, customerNotifier);
 
     if (options.eventSubscriber) {
-        registerTransferAssignedHandler(options.eventSubscriber, assignedResourcesProjection);
+        registerTransferAssignedHandler(options.eventSubscriber, assignedResourcesStore);
     }
     let refreshClassifierCategories: () => Promise<void> = async () => {};
 
@@ -114,7 +119,7 @@ export async function createCoreModule(
         catalog: catalogModule,
         eventBus: localEventBus,
         customerNotifier,
-        assignedResourcesProjection,
+        assignedResourcesStore,
     };
 }
 

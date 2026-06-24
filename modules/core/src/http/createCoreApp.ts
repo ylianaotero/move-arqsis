@@ -2,7 +2,7 @@ import express, { type Express, type Request, type Response } from 'express';
 
 import type { BookingsModule } from '../bootstrap/bookingsModule';
 import type { CatalogModule } from '../bootstrap/catalogModule';
-import type { AssignedResourcesProjection } from '../bootstrap/assignedResourcesProjection';
+import type { AssignedResourcesStore } from '@move/bookings';
 import { errorHandler } from './middleware/errorHandler';
 import { createRouter } from './router';
 
@@ -11,7 +11,7 @@ const MAX_BODY_SIZE = '1mb';
 export interface CoreAppDeps {
     bookings: BookingsModule;
     catalog: CatalogModule;
-    assignedResourcesProjection: AssignedResourcesProjection;
+    assignedResourcesStore: AssignedResourcesStore;
 }
 
 export function createCoreApp(deps: CoreAppDeps): Express {
