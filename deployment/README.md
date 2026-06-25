@@ -202,6 +202,8 @@ Desde el host solo queda expuesto el gateway en **`http://localhost:8080`**. Pos
 
 Sube con el stack (`gps-simulator`, red `edge`). Descubre traslados `in_progress` vía gateway (`GET /transfers`, JWT operador con `MOVE_AUTH_PASSWORD` de `modules/api/.env`) y publica posiciones cada 10 s con `POST /telemetry/gps` (sin auth, F14). Con `MOVEMENT_MODE=route` (default) avanza origen → destino usando las coordenadas expuestas por `GET /transfers` (~500 m cada tick). Si el traslado no tiene coords, cae a drift aleatorio en Montevideo. Sin traslados activos, los logs muestran `idle`.
 
+Ocasionalmente (~4 % por tick, configurable) el simulador **se queda quieto ~6 min** en el mismo punto para disparar la alerta F15 de detención prolongada (`TELEMETRY_STOP_MINUTES` en telemetry es 5 por defecto). Variables opcionales: `GPS_PROLONGED_STOP_PROBABILITY`, `GPS_PROLONGED_STOP_MINUTES`, `GPS_PROLONGED_STOP_COOLDOWN_TICKS` (ver logs `prolonged stop started`).
+
 ```bash
 docker compose -f deployment/docker-compose.yml up --build -d
 docker compose -f deployment/docker-compose.yml logs -f gps-simulator
