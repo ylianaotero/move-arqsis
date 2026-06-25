@@ -16,14 +16,17 @@ import { QueryTransfers } from '../application/QueryTransfers';
 import { RegisterTransferForBooking } from '../application/RegisterTransferForBooking';
 import { StartTransfer } from '../application/StartTransfer';
 import type { ActiveAlertsProjection } from '../application/ports/ActiveAlertsProjection';
+import type { AssignableDriverLookup } from '../application/ports/AssignableDriverLookup';
 import type { TransferRepository } from '../application/ports/TransferRepository';
 import type { VehicleRepository } from '../application/ports/VehicleRepository';
 import type { ZoneRepository } from '../application/ports/ZoneRepository';
 import { registerActiveAlertsProjectionHandlers } from '../infrastructure/ActiveAlertsProjectionUpdater';
+import { InMemoryAssignableDriverLookup } from '../infrastructure/InMemoryAssignableDriverLookup';
 import { InMemoryActiveAlertsProjection } from '../infrastructure/InMemoryActiveAlertsProjection';
 import { InMemoryTransferRepository } from '../infrastructure/InMemoryTransferRepository';
 import { InMemoryVehicleRepository } from '../infrastructure/InMemoryVehicleRepository';
 import { InMemoryZoneRepository } from '../infrastructure/InMemoryZoneRepository';
+import { PostgresAssignableDriverLookup } from '../infrastructure/PostgresAssignableDriverLookup';
 import { PostgresActiveAlertsProjection } from '../infrastructure/PostgresActiveAlertsProjection';
 import { PostgresTransferRepository } from '../infrastructure/PostgresTransferRepository';
 import { PostgresVehicleRepository } from '../infrastructure/PostgresVehicleRepository';
@@ -54,6 +57,10 @@ export interface CreateTransfersModuleOptions {
     zoneRepository?: ZoneRepository;
     /** F18 v2: local projection of telemetry active alerts. */
     activeAlertsProjection?: ActiveAlertsProjection;
+    /** F12: read-only lookup of assignable drivers (users DB or in-memory stub). */
+    assignableDriverLookup?: AssignableDriverLookup;
+    /** When set (or via `USERS_DATABASE_URL` env), wires the Postgres users lookup. */
+    usersDatabaseUrl?: string;
 }
 
 /**
@@ -66,6 +73,7 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
     const vehicleRepository = createVehicleRepository(options);
     const zoneRepository = createZoneRepository(options);
     const activeAlertsProjection = createActiveAlertsProjection(options);
+    const assignableDriverLookup = createAssignableDriverLookup(options);
     const clock = new SystemClock();
     const idGenerator = new UuidGenerator();
 
@@ -103,6 +111,7 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
     const assignVehicleAndDriver = new AssignVehicleAndDriver({
         transferRepository: repository,
         vehicleRepository,
+        assignableDriverLookup,
         eventPublisher: crossContainerEventPublisher,
         clock,
     });
@@ -190,4 +199,19 @@ function createActiveAlertsProjection(
     }
 
     return new InMemoryActiveAlertsProjection();
+}
+
+function createAssignableDriverLookup(
+    options: CreateTransfersModuleOptions
+): AssignableDriverLookup {
+    if (options.assignableDriverLookup) {
+        return options.assignableDriverLookup;
+    }
+
+    const usersDatabaseUrl = options.usersDatabaseUrl ?? process.env.USERS_DATABASE_URL;
+    if (usersDatabaseUrl) {
+        return new PostgresAssignableDriverLookup(createPgPool(usersDatabaseUrl, 'api'));
+    }
+
+    return new InMemoryAssignableDriverLookup();
 }
