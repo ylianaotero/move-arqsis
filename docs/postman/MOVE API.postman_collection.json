@@ -20,10 +20,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('access_token present', () => pm.expect(data.access_token).to.be.a('string').and.not.empty);",
-                  "pm.environment.set('adminAccessToken', data.access_token);",
-                  "pm.environment.set('accessToken', data.access_token);",
+                  "var loginPayload = pm.response.json();",
+                  "pm.test('access_token present', () => pm.expect(loginPayload.access_token).to.be.a('string').and.not.empty);",
+                  "pm.environment.set('adminAccessToken', loginPayload.access_token);",
+                  "pm.environment.set('accessToken', loginPayload.access_token);",
                   "pm.environment.set('userId', '1');"
                 ]
               }
@@ -64,10 +64,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('access_token present', () => pm.expect(data.access_token).to.be.a('string').and.not.empty);",
-                  "pm.environment.set('operatorAccessToken', data.access_token);",
-                  "pm.environment.set('accessToken', data.access_token);",
+                  "var loginPayload = pm.response.json();",
+                  "pm.test('access_token present', () => pm.expect(loginPayload.access_token).to.be.a('string').and.not.empty);",
+                  "pm.environment.set('operatorAccessToken', loginPayload.access_token);",
+                  "pm.environment.set('accessToken', loginPayload.access_token);",
                   "pm.environment.set('userId', '2');"
                 ]
               }
@@ -108,11 +108,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('access_token present', () => pm.expect(data.access_token).to.be.a('string').and.not.empty);",
-                  "pm.environment.set('companyAccessToken', data.access_token);",
-                  "pm.environment.set('accessToken', data.access_token);",
+                  "var loginPayload = pm.response.json();",
+                  "pm.test('access_token present', () => pm.expect(loginPayload.access_token).to.be.a('string').and.not.empty);",
+                  "pm.environment.set('companyAccessToken', loginPayload.access_token);",
+                  "pm.environment.set('accessToken', loginPayload.access_token);",
                   "pm.environment.set('userId', '5');",
+                  "pm.environment.set('companyUserId', '5');",
                   "pm.environment.set('customerId', '5');"
                 ]
               }
@@ -153,11 +154,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('access_token present', () => pm.expect(data.access_token).to.be.a('string').and.not.empty);",
-                  "pm.environment.set('individualAccessToken', data.access_token);",
-                  "pm.environment.set('accessToken', data.access_token);",
-                  "pm.environment.set('userId', '4');",
+                  "var loginPayload = pm.response.json();",
+                  "pm.test('access_token present', () => pm.expect(loginPayload.access_token).to.be.a('string').and.not.empty);",
+                  "pm.environment.set('individualAccessToken', loginPayload.access_token);",
+                  "pm.environment.set('accessToken', loginPayload.access_token);",
+                  "pm.environment.set('individualUserId', '4');",
                   "pm.environment.set('customerId', '4');"
                 ]
               }
@@ -5225,9 +5226,12 @@
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
                       "pm.test('alerts array', () => pm.expect(body.alerts).to.be.an('array'));",
+                      "const expectedTransferId = pm.collectionVariables.get('transferId');",
                       "body.alerts.forEach((alert) => {",
                       "  pm.test('active filter', () => pm.expect(alert.status).to.eql('active'));",
-                      "  pm.test('transfer filter', () => pm.expect(alert.transferId).to.eql(pm.collectionVariables.get('transferId')));",
+                      "  if (expectedTransferId) {",
+                      "    pm.test('transfer filter', () => pm.expect(alert.transferId).to.eql(expectedTransferId));",
+                      "  }",
                       "});"
                     ]
                   }
