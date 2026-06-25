@@ -3827,6 +3827,7 @@
                       "const body = pm.response.json();",
                       "pm.test('returns generated id', () => pm.expect(body.id).to.be.a('string').and.not.empty);",
                       "pm.collectionVariables.set('vehicleId', body.id);",
+                      "pm.collectionVariables.set('demoVehicleId', body.id);",
                       "if (body.gpsDeviceId) { pm.collectionVariables.set('gpsDeviceId', body.gpsDeviceId); }"
                     ]
                   }
@@ -3963,6 +3964,22 @@
                       "pm.test('status 200', () => pm.response.to.have.status(200));"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Administrator');",
+                      "const __moveToken = pm.environment.get('adminAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -3988,12 +4005,12 @@
                     "{{vehicleId}}"
                   ]
                 },
-                "description": "[Requiere: POST crear vehículo] Usa `{{vehicleId}}`.\n\nF10: actualiza un vehículo existente."
+                "description": "[Requiere: POST crear vehículo] Usa `{{vehicleId}}`. Auth: Administrator.\n\nF10: actualiza un vehículo existente (alta/baja/modificación = administrador; consulta = operador)."
               },
               "response": []
             }
           ],
-          "description": "**Uso manual:** POST crear primero para GET/PUT/DELETE por id.\n\nCRUD de vehículos en el servicio **transfers** (`GET/POST /transfers/vehicles`). El gateway reenvía `/transfers/*` a transfers; no usar `/catalog/vehicles`.",
+          "description": "**Uso manual:** POST crear primero para GET/PUT/DELETE por id.\n\nCRUD F10 en **transfers** (`/transfers/vehicles`). **Administrator:** POST/PUT/DELETE. **Operator:** GET listado/detalle. F12 assign usa Operator.",
           "event": [
             {
               "listen": "prerequest",
@@ -4357,6 +4374,22 @@
                           "pm.collectionVariables.set('autoVehicleId', body.id);"
                         ]
                       }
+                    },
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.collectionVariables.set('authRole', 'Administrator');",
+                          "const __moveToken = pm.environment.get('adminAccessToken');",
+                          "if (__moveToken) {",
+                          "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                          "} else {",
+                          "  pm.request.headers.remove('Authorization');",
+                          "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                          "}"
+                        ]
+                      }
                     }
                   ],
                   "request": {
@@ -4381,7 +4414,7 @@
                         "vehicles"
                       ]
                     },
-                    "description": "[Standalone dentro E2E] Setea `autoVehicleId`.\n\nVehículo auto: no cumple regla allowedVehicleTypes van."
+                    "description": "[Standalone dentro E2E] Auth: Administrator. Setea `autoVehicleId`.\n\nF10 alta de vehículo (admin). Vehículo auto: no cumple regla allowedVehicleTypes van."
                   },
                   "response": []
                 },
@@ -4441,6 +4474,22 @@
                           "pm.collectionVariables.set('vehicleId', body.id);"
                         ]
                       }
+                    },
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.collectionVariables.set('authRole', 'Administrator');",
+                          "const __moveToken = pm.environment.get('adminAccessToken');",
+                          "if (__moveToken) {",
+                          "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                          "} else {",
+                          "  pm.request.headers.remove('Authorization');",
+                          "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                          "}"
+                        ]
+                      }
                     }
                   ],
                   "request": {
@@ -4465,7 +4514,7 @@
                         "vehicles"
                       ]
                     },
-                    "description": "[Standalone dentro E2E] Setea `vehicleId`.\n\nVehículo van: cumple jerarquía mínima van."
+                    "description": "[Standalone dentro E2E] Auth: Administrator. Setea `vehicleId`.\n\nF10 alta de vehículo (admin). Vehículo van: cumple jerarquía mínima van."
                   },
                   "response": []
                 },
@@ -4580,6 +4629,22 @@
                           "pm.collectionVariables.set('bookingId', body.id);"
                         ]
                       }
+                    },
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.collectionVariables.set('authRole', 'Individual');",
+                          "const __moveToken = pm.environment.get('individualAccessToken');",
+                          "if (__moveToken) {",
+                          "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                          "} else {",
+                          "  pm.request.headers.remove('Authorization');",
+                          "  console.warn('Falta individualAccessToken. Ejecutá POST login Individual en Auth.');",
+                          "}"
+                        ]
+                      }
                     }
                   ],
                   "request": {
@@ -4603,7 +4668,7 @@
                         "bookings"
                       ]
                     },
-                    "description": "[Requiere: paso 8] Nueva reserva + snapshot.\n\nNueva reserva cat. 56 con snapshot requiresRefrigeration: true del paso 8."
+                    "description": "[Requiere: paso 8] Auth: Individual. Nueva reserva + snapshot.\n\nNueva reserva cat. 56 con snapshot requiresRefrigeration: true del paso 8."
                   },
                   "response": []
                 },
@@ -4660,6 +4725,22 @@
                           "pm.collectionVariables.set('vehicleId', pm.response.json().id);"
                         ]
                       }
+                    },
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.collectionVariables.set('authRole', 'Administrator');",
+                          "const __moveToken = pm.environment.get('adminAccessToken');",
+                          "if (__moveToken) {",
+                          "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                          "} else {",
+                          "  pm.request.headers.remove('Authorization');",
+                          "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                          "}"
+                        ]
+                      }
                     }
                   ],
                   "request": {
@@ -4684,7 +4765,7 @@
                         "vehicles"
                       ]
                     },
-                    "description": "[Standalone dentro E2E] Setea `vehicleId`.\n\nVan disponible sin refrigeración para probar el rechazo F12."
+                    "description": "[Standalone dentro E2E] Auth: Administrator. Setea `vehicleId`.\n\nF10 alta de vehículo (admin). Van disponible sin refrigeración para probar el rechazo F12."
                   },
                   "response": []
                 },
@@ -4727,7 +4808,7 @@
                         "{{transferId}}"
                       ]
                     },
-                    "description": "[Requiere: pasos 10 y 11] Debe fallar refrigeración.\n\nVan del paso 6 tiene refrigerated: false; F12 rechaza por OR de refrigeración en el snapshot."
+                    "description": "[Requiere: pasos 10 y 11] Auth: Operator. Debe fallar refrigeración.\n\nVan del paso 11 sin refrigeración; F12 rechaza por OR de refrigeración en el snapshot."
                   },
                   "response": []
                 }
@@ -5375,6 +5456,22 @@
                   "pm.test('status 204', () => pm.response.to.have.status(204));"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Company');",
+                  "const __moveToken = pm.environment.get('companyAccessToken');",
+                  "if (__moveToken) {",
+                  "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                  "} else {",
+                  "  pm.request.headers.remove('Authorization');",
+                  "  console.warn('Falta companyAccessToken. Ejecutá POST login Company en Auth.');",
+                  "}"
+                ]
+              }
             }
           ],
           "request": {
@@ -5393,7 +5490,7 @@
                 "{{preRegisteredGoodId}}"
               ]
             },
-            "description": "[Requiere: POST preregistrar] Usa `{{preRegisteredGoodId}}`. Limpieza."
+            "description": "[Requiere: POST preregistrar] Usa `{{preRegisteredGoodId}}`. Auth: Company. Limpieza."
           },
           "response": []
         },
@@ -5405,7 +5502,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                  "const code = pm.response.code;",
+                  "pm.test('status 204 o 404 si ya no existe', () => pm.expect([204, 404]).to.include(code));"
                 ]
               }
             }
@@ -5414,17 +5512,17 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{transfersBaseUrl}}/transfers/vehicles/{{vehicleId}}",
+              "raw": "{{transfersBaseUrl}}/transfers/vehicles/{{demoVehicleId}}",
               "host": [
                 "{{transfersBaseUrl}}"
               ],
               "path": [
                 "transfers",
                 "vehicles",
-                "{{vehicleId}}"
+                "{{demoVehicleId}}"
               ]
             },
-            "description": "[Requiere: POST crear vehículo] Usa `{{vehicleId}}`. Limpieza."
+            "description": "[Requiere: POST crear vehículo] Usa `{{demoVehicleId}}` (no `vehicleId`, que E2E puede pisar). Auth: Administrator. Limpieza."
           },
           "response": []
         }
