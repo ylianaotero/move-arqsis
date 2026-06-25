@@ -16,6 +16,8 @@ Topología de despliegue de la arquitectura *service based* (ver [ADR 002](../do
 | `migrate-telemetry` | Migraciones SQL `move_telemetry` (one-shot) | — | `internal` | `deployment/Dockerfile.migrate-telemetry` |
 | `gps-simulator` | Cliente simulado GPS (F14 demo) | — | `edge` (solo `api`) | `deployment/Dockerfile.gps-simulator` |
 | `ollama` / `ollama-pull` | Modelo local para clasificación `llm` (R10); perfil Compose `llm` | — | `internal` | imagen oficial `ollama/ollama` |
+| `prometheus` | Scrape y persistencia de métricas (R4) | **9090** | `edge` + `internal` | imagen oficial `prom/prometheus` |
+| `grafana` | Dashboard MOVE Observability (R4) | **3001** | `edge` + `internal` | imagen oficial `grafana/grafana` |
 
 Cada servicio de aplicación corre en **su propio contenedor/proceso** (R7/R8). La persistencia relacional usa **PostgreSQL** ([ADR 005](../docs/adrs/005-almacenamiento-y-motores.md)): `core` y `transfers` reciben `DATABASE_URL` y comparten la instancia `postgres` con **schemas separados por servicio desplegable** (`core` para `bookings`+`catalog`, `transfers` — las tablas se crean en el Paso 2 de migraciones).
 
@@ -62,6 +64,23 @@ Compose define dos redes:
 Solo **`api` publica el puerto `8080`** al host. Los demás servicios no son alcanzables desde la máquina host ni desde internet; `api` los consume por DNS interno (`http://core:3000`, etc.). `gps-simulator` está en `edge` (no en `internal`): modela un cliente externo y solo llama a `http://api:8080` — no accede directo a `core`/`transfers`/`telemetry`.
 
 Para depurar Postgres/RabbitMQ desde el host: `docker compose exec postgres psql -U move -d move` (o el contenedor correspondiente).
+
+### Observabilidad (R4)
+
+Cada servicio expone métricas Prometheus en `GET /metrics` (implementación en `@move/shared/infrastructure/observability`). Las métricas en RAM del proceso son volátiles; **Prometheus** las scrapea cada 15 s y las persiste en el volumen `prometheus-data`.
+
+| URL (host) | Uso |
+| ---------- | --- |
+| http://localhost:8080/metrics | Métricas del gateway (único servicio de app publicado además de payments) |
+| http://localhost:9090 | UI de Prometheus (targets, consultas PromQL) |
+| http://localhost:3001 | Grafana — usuario `move` / contraseña `move`, dashboard **MOVE Observability (R4)** |
+
+Archivos de configuración:
+
+- `deployment/observability/prometheus.yml` — targets `api`, `core`, `transfers`, `telemetry`, `payments`
+- `deployment/observability/grafana/` — provisioning de datasource y dashboard
+
+Ver [ADR 007](../docs/adrs/007-observabilidad-prometheus-grafana.md).
 
 **Arranque y RabbitMQ:** `core`, `transfers` y `telemetry` esperan `rabbitmq` healthy (puerto AMQP 5672 escuchando) y reconectan con backoff (`RABBITMQ_CONNECT_RETRIES` / `RABBITMQ_CONNECT_DELAY_MS`). `api` arranca cuando los tres servicios reportan `/health` OK. Si corrés Newman justo después de `up`, el stack puede tardar ~1–2 min en quedar listo.
 
