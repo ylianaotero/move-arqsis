@@ -35,11 +35,9 @@ export {
     GEO,
 };
 
-export const baseUrl = (__ENV.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
-export const gpsBaseUrl = (
-    __ENV.GPS_BASE_URL ||
-    (baseUrl.includes(':8080') ? baseUrl : 'http://localhost:8080')
-).replace(/\/$/, '');
+// Docker exposes the gateway on :8080; core :3000 is internal only.
+export const baseUrl = (__ENV.BASE_URL || 'http://localhost:8080').replace(/\/$/, '');
+export const gpsBaseUrl = (__ENV.GPS_BASE_URL || baseUrl).replace(/\/$/, '');
 
 export const duration = __ENV.DURATION || '2m';
 export const profile = (__ENV.PROFILE || 'all').toLowerCase();

@@ -308,16 +308,17 @@ Ids útiles tras el seed:
 
 ### k6 (script único: `deployment/k6/loadtest.js`)
 
-Requiere [k6](https://k6.io/docs/get-started/installation/) y `npm run seed` previo.
+Requiere [k6](https://k6.io/docs/get-started/installation/), `npm run seed` previo y **`MOVE_AUTH_PASSWORD`** (Auth0; ver `modules/api/.env`). Con Docker, el gateway está en **`:8080`** (`core :3000` no se publica al host).
 
 ```bash
+export MOVE_AUTH_PASSWORD='...'
 npm run seed
 
 # R2 + R1 + carga de fondo (default)
 npm run bench:k6
 
-# Vía gateway (Docker)
-npm run bench:k6:gateway
+# Solo R2 (listados + detalle + GPS + escrituras fondo)
+npm run bench:k6:r2
 
 # Solo un requisito no funcional
 npm run bench:k6:r1
@@ -337,8 +338,8 @@ Perfil con variable `PROFILE`: `all` (default), `r2`, `r1`, `r3`, `r8`.
 | `r3` | POST GPS en zona roja → alerta activa | &lt;5000ms |
 | `r8` | Pico GPS 50× + salud listados | GPS &lt;3000ms, listas &lt;500ms |
 
-Variables: `BASE_URL` (core, default `:3000`), `GPS_BASE_URL` (default `:8080`), `DURATION`, `BOOKINGS_PER_MINUTE`, `DRIVER_GPS_VUS`, `FREQUENT_COMPANY_RATE`, `INFREQUENT_COMPANY_RATE`, `LOAD_MULTIPLIER`.
+Variables: `BASE_URL` (default `http://localhost:8080`), `GPS_BASE_URL`, `DURATION`, `BOOKINGS_PER_MINUTE`, `DRIVER_GPS_VUS`, `FREQUENT_COMPANY_RATE`, `INFREQUENT_COMPANY_RATE`, `LOAD_MULTIPLIER`.
 
-Las peticiones usan headers `x-user-id` / `x-user-role` (sin Auth0), alineados con los tests de integración de core.
+El script hace login JWT en `setup()` (`operator@move.com`, `individual@move.com`, `company@move.com`) vía `POST /auth/login`. GPS sigue sin auth en `/telemetry/gps`.
 
 **R10 (comparación de clasificadores F4.1)** queda aparte: no usa k6 ni el seed de carga. Es el script `npm run bench:r10:classify` (`scripts/benchmark-classification-strategies.ts`), que compara estrategias `keyword` / `semantic` / `llm` con casos etiquetados y requiere Ollama si probás `llm`. Ver sección de clasificación más arriba en este README.
