@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "25822767-a5cd-4dca-8b8f-e736f91f71b6",
     "name": "MOVE API",
-    "description": "Colección maestra de la API de MOVE. Las carpetas se organizan por módulo/recurso (igual que los routers: /catalog, /bookings, /transfers, /telemetry).\n\n**URLs:** `baseUrl` apunta a **core** directo (`http://localhost:3000` con `npm run core:dev`). Con Docker Compose usar `gatewayUrl` / `transfersBaseUrl` / `telemetryBaseUrl` (`http://localhost:8080`) — el gateway reenvía `/bookings`, `/catalog`, `/transfers` y `/telemetry`.\n\n**Listados F7 (cliente):** `GET /bookings?customerId=...&pageSize=50` → `{ items, page, pageSize, totalItems, totalPages }`.\n\n**Listados operador (sin customerId):** `GET /bookings?pageSize=50` → todas las reservas paginadas (más recientes primero). F19: añadir `status=REQUIRES_MANUAL_CLASSIFICATION` (FIFO, paginado).\n\n**Demo GPS (F14–F16):** Transfers (vehículo con `gpsDeviceId` → assign → `in_progress`) + carpeta **Telemetry** o `npm run demo:gps`.\n\nLevantar stack: `docker compose -f deployment/docker-compose.yml up --build` o `npm run api:dev` + servicios. Seed R2: `npm run seed:volume`.\n\n**Reglas F8 (vehículo):** `PUT /catalog/categories/:id/rules` incluye `requiresRefrigeration` y `allowedVehicleTypes`. Al crear una reserva (`READY_FOR_PAYMENT`), core publica `bookings.created` con snapshot F8; transfers valida F12 sin consultar catalog.\n\n**Demo F12 + F8:** carpeta **Transfers → F12 → F12 validación reglas F8 (E2E)** (requiere RabbitMQ y migraciones 014/015). Ejecutar **Vehículos (F10)** antes del happy path si `vehicleId` no está seteado.",
+    "description": "Colección maestra MOVE. Usar environment `MOVE API.docker` (gateway `:8080`). Headers `x-user-id` / `x-user-role` por carpeta. Bookings con GeoLocation. Requiere stack actualizado (`docker compose up --build`). Carpeta **Limpieza** al final. R2 opcional: `npm run seed:volume`.\n\n**Demo GPS (F14–F16):** Transfers (vehículo con `gpsDeviceId` → assign → `in_progress`) + carpeta **Telemetry** o `npm run demo:gps`.\n\nLevantar stack: `docker compose -f deployment/docker-compose.yml up --build` o `npm run api:dev` + servicios. Seed R2: `npm run seed:volume`.\n\n**Reglas F8 (vehículo):** `PUT /catalog/categories/:id/rules` incluye `requiresRefrigeration` y `allowedVehicleTypes`. Al crear una reserva (`READY_FOR_PAYMENT`), core publica `bookings.created` con snapshot F8; transfers valida F12 sin consultar catalog.\n\n**Demo F12 + F8:** carpeta **Transfers → F12 → F12 validación reglas F8 (E2E)** (requiere RabbitMQ y migraciones 014/015). Ejecutar **Vehículos (F10)** antes del happy path si `vehicleId` no está seteado.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "33095968",
     "_collection_link": "https://go.postman.co/collection/33095968-25822767-a5cd-4dca-8b8f-e736f91f71b6?source=collection_link"
@@ -369,7 +369,8 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status 201', () => pm.response.to.have.status(201));"
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('adminCategoryId', pm.response.json().id);"
                     ]
                   }
                 }
@@ -489,14 +490,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/catalog/categories/56",
+                  "raw": "{{baseUrl}}/catalog/categories/{{adminCategoryId}}",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "catalog",
                     "categories",
-                    "56"
+                    "{{adminCategoryId}}"
                   ]
                 },
                 "description": "Obtiene una categoría por id sin cargar reglas asociadas."
@@ -982,155 +983,66 @@
               ]
             },
             {
-              "name": "DELETE reglas de categoría",
+              "name": "PUT upsert reglas categoría admin (temporal)",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status 204', () => pm.response.to.have.status(204));"
+                      "pm.test('status 200', () => pm.response.to.have.status(200));"
                     ]
                   }
                 }
               ],
               "request": {
-                "method": "DELETE",
-                "header": [],
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"requiresRefrigeration\": false,\n  \"allowedVehicleTypes\": [\"van\"],\n  \"costSurchargePercent\": 0,\n  \"generatesAlerts\": false\n}"
+                },
                 "url": {
-                  "raw": "{{baseUrl}}/catalog/categories/56/rules",
+                  "raw": "{{baseUrl}}/catalog/categories/{{adminCategoryId}}/rules",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "catalog",
                     "categories",
-                    "56",
+                    "{{adminCategoryId}}",
                     "rules"
                   ]
                 },
-                "description": "Elimina la regla asociada. Si la categoría ya fue usada en reservas, devuelve 409."
+                "description": "Reglas mínimas en la categoría admin de prueba para poder borrarlas al final."
               },
-              "response": [
-                {
-                  "name": "DELETE reglas de categoría",
-                  "originalRequest": {
-                    "method": "DELETE",
-                    "header": [],
-                    "url": {
-                      "raw": "{{baseUrl}}/catalog/categories/56/rules",
-                      "host": [
-                        "{{baseUrl}}"
-                      ],
-                      "path": [
-                        "catalog",
-                        "categories",
-                        "56",
-                        "rules"
-                      ]
-                    }
-                  },
-                  "status": "No Content",
-                  "code": 204,
-                  "_postman_previewlanguage": null,
-                  "header": [
-                    {
-                      "key": "X-Powered-By",
-                      "value": "Express"
-                    },
-                    {
-                      "key": "Date",
-                      "value": "Mon, 08 Jun 2026 20:16:58 GMT"
-                    },
-                    {
-                      "key": "Connection",
-                      "value": "keep-alive"
-                    },
-                    {
-                      "key": "Keep-Alive",
-                      "value": "timeout=5"
-                    }
-                  ],
-                  "cookie": [],
-                  "body": null
-                }
-              ]
-            },
-            {
-              "name": "DELETE categoría admin",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status 204', () => pm.response.to.have.status(204));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "DELETE",
-                "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/catalog/categories/{{adminCategoryId}}",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "categories",
-                    "{{adminCategoryId}}"
-                  ]
-                },
-                "description": "Elimina una categoría admin. Si ya fue usada en reservas, devuelve 409."
-              },
-              "response": [
-                {
-                  "name": "DELETE categoría admin",
-                  "originalRequest": {
-                    "method": "DELETE",
-                    "header": [],
-                    "url": {
-                      "raw": "{{baseUrl}}/catalog/categories/{{adminCategoryId}}",
-                      "host": [
-                        "{{baseUrl}}"
-                      ],
-                      "path": [
-                        "catalog",
-                        "categories",
-                        "{{adminCategoryId}}"
-                      ]
-                    }
-                  },
-                  "status": "No Content",
-                  "code": 204,
-                  "_postman_previewlanguage": null,
-                  "header": [
-                    {
-                      "key": "X-Powered-By",
-                      "value": "Express"
-                    },
-                    {
-                      "key": "Date",
-                      "value": "Mon, 08 Jun 2026 20:16:03 GMT"
-                    },
-                    {
-                      "key": "Connection",
-                      "value": "keep-alive"
-                    },
-                    {
-                      "key": "Keep-Alive",
-                      "value": "timeout=5"
-                    }
-                  ],
-                  "cookie": [],
-                  "body": null
-                }
-              ]
+              "response": []
             }
           ],
-          "description": "F8 — categorías MOVE y reglas por categoría (monitoreo, alertas, recargo, **refrigeración** y **tipos de vehículo** para F12)."
+          "description": "F8 — categorías MOVE y reglas por categoría (monitoreo, alertas, recargo, **refrigeración** y **tipos de vehículo** para F12).",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Administrator');",
+                  "pm.collectionVariables.set('authUserId', 'admin-user');",
+                  "const url = pm.request.url.toString();",
+                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                  "if (!skipAuth) {",
+                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'admin-user' });",
+                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Administrator' });",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Preregistro de bienes (F3)",
@@ -1144,10 +1056,12 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 201', () => pm.response.to.have.status(201));",
-                      "const body = pm.response.json();",
-                      "pm.test('returns generated id', () => pm.expect(body.id).to.be.a('string').and.not.empty);",
-                      "pm.test('category is Computer Monitors', () => pm.expect(body.categoryId).to.eql('56'));",
-                      "pm.collectionVariables.set('preRegisteredGoodId', body.id);"
+                      "if (pm.response.code === 201) {",
+                      "  const body = pm.response.json();",
+                      "  pm.test('returns generated id', () => pm.expect(body.id).to.be.a('string').and.not.empty);",
+                      "  pm.test('category is Computer Monitors', () => pm.expect(body.categoryId).to.eql('56'));",
+                      "  pm.collectionVariables.set('preRegisteredGoodId', body.id);",
+                      "}"
                     ]
                   }
                 }
@@ -1162,7 +1076,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"description\": \"Monitor HP 24 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 500,\n  \"size\": 2,\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\"\n}"
+                  "raw": "{\n  \"description\": \"Monitor HP 24 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 500,\n  \"size\": 2,\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444}\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods",
@@ -1446,7 +1360,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"description\": \"Monitor Dell 27 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 650,\n  \"size\": 3,\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Cordón\"\n}"
+                  "raw": "{\n  \"description\": \"Monitor Dell 27 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 650,\n  \"size\": 3,\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Cordón\",\"latitude\":-34.9095,\"longitude\":-56.1752}\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
@@ -1529,83 +1443,24 @@
                   "body": "{\n    \"id\": \"bd674dc6-22e0-4513-b3ab-ba8f571a2a35\",\n    \"companyId\": \"company-1\",\n    \"description\": \"Monitor Dell 27 pulgadas\",\n    \"categoryId\": \"56\",\n    \"categoryName\": \"Monitores de Computadora\",\n    \"value\": 650,\n    \"size\": 3,\n    \"origin\": \"Depósito central\",\n    \"destination\": \"Cordón\",\n    \"createdAt\": \"2026-06-05T16:18:51.554Z\",\n    \"updatedAt\": \"2026-06-05T16:19:31.452Z\"\n}"
                 }
               ]
-            },
+            }
+          ],
+          "event": [
             {
-              "name": "DELETE bien preregistrado",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status 204', () => pm.response.to.have.status(204));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "DELETE",
-                "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "companies",
-                    "{{companyId}}",
-                    "goods",
-                    "{{preRegisteredGoodId}}"
-                  ]
-                },
-                "description": "Borra el bien preregistrado guardado. Nota: si lo corrés, las reservas de empresa por `goodId` fallarán hasta volver a ejecutar el POST de preregistro."
-              },
-              "response": [
-                {
-                  "name": "DELETE bien preregistrado",
-                  "originalRequest": {
-                    "method": "DELETE",
-                    "header": [],
-                    "url": {
-                      "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
-                      "host": [
-                        "{{baseUrl}}"
-                      ],
-                      "path": [
-                        "catalog",
-                        "companies",
-                        "{{companyId}}",
-                        "goods",
-                        "{{preRegisteredGoodId}}"
-                      ]
-                    }
-                  },
-                  "status": "No Content",
-                  "code": 204,
-                  "_postman_previewlanguage": "Text",
-                  "header": [
-                    {
-                      "key": "X-Powered-By",
-                      "value": "Express"
-                    },
-                    {
-                      "key": "Date",
-                      "value": "Fri, 05 Jun 2026 16:40:46 GMT"
-                    },
-                    {
-                      "key": "Connection",
-                      "value": "keep-alive"
-                    },
-                    {
-                      "key": "Keep-Alive",
-                      "value": "timeout=5"
-                    }
-                  ],
-                  "cookie": [],
-                  "body": ""
-                }
-              ]
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Company');",
+                  "pm.collectionVariables.set('authUserId', 'user-1');",
+                  "const url = pm.request.url.toString();",
+                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                  "if (!skipAuth) {",
+                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'user-1' });",
+                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Company' });",
+                  "}"
+                ]
+              }
             }
           ]
         },
@@ -1807,10 +1662,40 @@
               },
               "response": []
             }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Operator');",
+                  "pm.collectionVariables.set('authUserId', 'operator-user');",
+                  "const url = pm.request.url.toString();",
+                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                  "if (!skipAuth) {",
+                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
+                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
+                  "}"
+                ]
+              }
+            }
           ]
         }
       ],
-      "description": "Módulo catalog. Datos maestros de la empresa (preregistro de bienes F3, categorías F8)."
+      "description": "Módulo catalog. Datos maestros de la empresa (preregistro de bienes F3, categorías F8).",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('authRole', 'Operator');",
+              "pm.collectionVariables.set('authUserId', 'test-user');"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Bookings",
@@ -1830,7 +1715,7 @@
                       "const body = pm.response.json();",
                       "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
                       "pm.test('classified as Computer Monitors', () => pm.expect(body.inferredCategoryId).to.eql('56'));",
-                      "pm.collectionVariables.set('bookingId', body.id);"
+                      "if (pm.response.code === 201) { pm.collectionVariables.set('bookingId', pm.response.json().id); }"
                     ]
                   }
                 }
@@ -1845,7 +1730,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": \"Centro\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
+                  "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -1933,7 +1818,7 @@
                       "const body = pm.response.json();",
                       "pm.test('requires manual classification', () => pm.expect(body.status).to.eql('REQUIRES_MANUAL_CLASSIFICATION'));",
                       "pm.test('no inferred category', () => pm.expect(body.inferredCategoryId).to.eql(null));",
-                      "pm.collectionVariables.set('bookingId', body.id);"
+                      "if (pm.response.code === 201) { pm.collectionVariables.set('bookingId', pm.response.json().id); }"
                     ]
                   }
                 }
@@ -1948,7 +1833,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": \"Centro\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus imposible de clasificar\" }\n  ]\n}"
+                  "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus imposible de clasificar\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2023,6 +1908,24 @@
                   "body": "{\n    \"id\": \"3e92cf71-6924-4fd5-ba0d-5de6574753e0\",\n    \"customerId\": \"cust-2\",\n    \"companyId\": null,\n    \"origin\": \"Centro\",\n    \"destination\": \"Pocitos\",\n    \"date\": \"2027-06-05T16:20:26.245Z\",\n    \"inferredCategoryId\": null,\n    \"inferredCategoryName\": null,\n    \"goods\": [\n        {\n            \"description\": \"xyzzy qwerty plumbus\",\n            \"categoryId\": null,\n            \"categoryName\": null\n        }\n    ],\n    \"status\": \"REQUIRES_MANUAL_CLASSIFICATION\",\n    \"createdAt\": \"2026-06-05T16:20:26.261Z\"\n}"
                 }
               ]
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Individual');",
+                  "pm.collectionVariables.set('authUserId', 'cust-1');",
+                  "const url = pm.request.url.toString();",
+                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                  "if (!skipAuth) {",
+                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'cust-1' });",
+                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Individual' });",
+                  "}"
+                ]
+              }
             }
           ]
         },
@@ -2168,6 +2071,46 @@
               "response": []
             },
             {
+              "name": "POST reserva pendiente para rechazar (F19)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "pm.test('requires manual classification', () => pm.expect(pm.response.json().status).to.eql('REQUIRES_MANUAL_CLASSIFICATION'));",
+                      "pm.collectionVariables.set('pendingRejectBookingId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"cust-reject\",\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"objeto imposible de clasificar xyz\" }\n  ]\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/bookings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bookings"
+                  ]
+                },
+                "description": "Crea una reserva pendiente exclusiva para el flujo de rechazo (no reutilizar la ya clasificada)."
+              },
+              "response": []
+            },
+            {
               "name": "POST rechazar reserva (operador)",
               "event": [
                 {
@@ -2185,13 +2128,13 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/bookings/{{bookingId}}/reject",
+                  "raw": "{{baseUrl}}/bookings/{{pendingRejectBookingId}}/reject",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "bookings",
-                    "{{bookingId}}",
+                    "{{pendingRejectBookingId}}",
                     "reject"
                   ]
                 },
@@ -2210,10 +2153,10 @@
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
                       "pm.test('paginated page', () => pm.expect(body.items).to.be.an('array'));",
-                      "const bookingId = pm.collectionVariables.get('bookingId');",
-                      "if (bookingId && bookingId !== 'reemplazar-con-id-de-reserva') {",
-                      "  pm.test('classified/rejected booking left queue', () => {",
-                      "    pm.expect(body.items.some(b => b.id === bookingId)).to.be.false;",
+                      "const rejectId = pm.collectionVariables.get('pendingRejectBookingId');",
+                      "if (rejectId) {",
+                      "  pm.test('rejected booking left queue', () => {",
+                      "    pm.expect(body.items.some(b => b.id === rejectId)).to.be.false;",
                       "  });",
                       "}"
                     ]
@@ -2243,7 +2186,25 @@
               "response": []
             }
           ],
-          "description": "F19 — Clasificación de reservas no reconocidas.\n\nFlujo: POST reserva particular (requiere operador) → **GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION** (sin customerId) → POST classify o POST reject.\n\nRutas: classify/reject bajo `/bookings/:id/...` (no `/operator`)."
+          "description": "F19 — Clasificación de reservas no reconocidas.\n\nFlujo: POST reserva particular (requiere operador) → **GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION** (sin customerId) → POST classify o POST reject.\n\nRutas: classify/reject bajo `/bookings/:id/...` (no `/operator`).",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Operator');",
+                  "pm.collectionVariables.set('authUserId', 'operator-user');",
+                  "const url = pm.request.url.toString();",
+                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                  "if (!skipAuth) {",
+                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
+                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Cliente Empresa (F4.2)",
@@ -2257,14 +2218,16 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 201', () => pm.response.to.have.status(201));",
-                      "const body = pm.response.json();",
-                      "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
-                      "pm.test('uses pre-registered category', () => pm.expect(body.goods[0].categoryId).to.eql('56'));",
-                      "pm.test('preloads value and size', () => {",
-                      "  pm.expect(body.goods[0].value).to.eql(650);",
-                      "  pm.expect(body.goods[0].size).to.eql(3);",
-                      "});",
-                      "pm.collectionVariables.set('bookingId', body.id);"
+                      "if (pm.response.code === 201) {",
+                      "  const body = pm.response.json();",
+                      "  pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
+                      "  pm.test('uses pre-registered category', () => pm.expect(body.goods[0].categoryId).to.eql('56'));",
+                      "  pm.test('preloads value and size', () => {",
+                      "    pm.expect(body.goods[0].value).to.eql(650);",
+                      "    pm.expect(body.goods[0].size).to.eql(3);",
+                      "  });",
+                      "  pm.collectionVariables.set('bookingId', body.id);",
+                      "}"
                     ]
                   }
                 }
@@ -2279,7 +2242,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\"\n  ]\n}"
+                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\"\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2380,7 +2343,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\",\n    { \"description\": \"un perfume\" }\n  ]\n}"
+                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\",\n    { \"description\": \"un perfume\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2481,7 +2444,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus\" }\n  ]\n}"
+                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2557,6 +2520,24 @@
                 }
               ]
             }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Company');",
+                  "pm.collectionVariables.set('authUserId', 'user-1');",
+                  "const url = pm.request.url.toString();",
+                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                  "if (!skipAuth) {",
+                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'user-1' });",
+                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Company' });",
+                  "}"
+                ]
+              }
+            }
           ]
         },
         {
@@ -2586,7 +2567,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": \"Centro\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"2020-01-01T00:00:00.000Z\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
+                  "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"2020-01-01T00:00:00.000Z\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2686,7 +2667,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\", \"description\": \"un monitor\" }\n  ]\n}"
+                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\", \"description\": \"un monitor\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -3003,6 +2984,24 @@
               },
               "response": []
             }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Operator');",
+                  "pm.collectionVariables.set('authUserId', 'operator-user');",
+                  "const url = pm.request.url.toString();",
+                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                  "if (!skipAuth) {",
+                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
+                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
+                  "}"
+                ]
+              }
+            }
           ]
         },
         {
@@ -3062,8 +3061,14 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status 200', () => pm.response.to.have.status(200));",
-                      "pm.test('booking id', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('loadtestBookingId')));"
+                      "const seeded = pm.response.code === 200;",
+                      "pm.test(seeded ? 'status 200' : 'seed opcional (404 sin npm run seed:volume)', () => {",
+                      "  if (seeded) pm.response.to.have.status(200);",
+                      "  else pm.expect(pm.response.code).to.eql(404);",
+                      "});",
+                      "if (seeded) {",
+                      "  pm.test('booking id', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('loadtestBookingId')));",
+                      "}"
                     ]
                   }
                 }
@@ -3095,9 +3100,9 @@
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
-                      "pm.test('paginated F19 from seed', () => {",
+                      "pm.test('paginated F19 from seed (opcional)', () => {",
                       "  pm.expect(body.items).to.be.an('array');",
-                      "  pm.expect(body.items.length).to.be.at.least(1);",
+                      "  pm.expect(body).to.have.property('totalItems');",
                       "});"
                     ]
                   }
@@ -3126,10 +3131,40 @@
               "response": []
             }
           ],
-          "description": "Requests para medir R2 con datos sintéticos. Ejecutar `DATABASE_URL=... npm run seed:volume` antes."
+          "description": "Requests para medir R2 con datos sintéticos. Ejecutar `DATABASE_URL=... npm run seed:volume` antes.",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Operator');",
+                  "pm.collectionVariables.set('authUserId', 'operator-user');",
+                  "const url = pm.request.url.toString();",
+                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                  "if (!skipAuth) {",
+                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
+                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
+                  "}"
+                ]
+              }
+            }
+          ]
         }
       ],
-      "description": "Módulo bookings. Crear reservas (F4.1 cliente particular, F4.2 cliente empresa), clasificación manual por operador (F19) y consultar reservas (F7)."
+      "description": "Módulo bookings. Crear reservas (F4.1 cliente particular, F4.2 cliente empresa), clasificación manual por operador (F19) y consultar reservas (F7).",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('authRole', 'Operator');",
+              "pm.collectionVariables.set('authUserId', 'test-user');"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Transfers",
@@ -3281,40 +3316,27 @@
                 "description": "F10: actualiza un vehículo existente."
               },
               "response": []
-            },
-            {
-              "name": "DELETE vehículo",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status 204', () => pm.response.to.have.status(204));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "DELETE",
-                "header": [],
-                "url": {
-                  "raw": "{{transfersBaseUrl}}/transfers/vehicles/{{vehicleId}}",
-                  "host": [
-                    "{{transfersBaseUrl}}"
-                  ],
-                  "path": [
-                    "transfers",
-                    "vehicles",
-                    "{{vehicleId}}"
-                  ]
-                },
-                "description": "F10: elimina un vehículo."
-              },
-              "response": []
             }
           ],
-          "description": "CRUD de vehículos en el servicio **transfers** (`GET/POST /transfers/vehicles`). El gateway reenvía `/transfers/*` a transfers; no usar `/catalog/vehicles`."
+          "description": "CRUD de vehículos en el servicio **transfers** (`GET/POST /transfers/vehicles`). El gateway reenvía `/transfers/*` a transfers; no usar `/catalog/vehicles`.",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Administrator');",
+                  "pm.collectionVariables.set('authUserId', 'admin-user');",
+                  "const url = pm.request.url.toString();",
+                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                  "if (!skipAuth) {",
+                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'admin-user' });",
+                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Administrator' });",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "F12 Asignar vehículo y conductor",
@@ -3532,7 +3554,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": \"Centro\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
+                      "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
                     },
                     "url": {
                       "raw": "{{baseUrl}}/bookings",
@@ -3821,7 +3843,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"customerId\": \"cust-2\",\n  \"origin\": \"Centro\",\n  \"destination\": \"Cordón\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor para frio\" }\n  ]\n}"
+                      "raw": "{\n  \"customerId\": \"cust-2\",\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Cordón\",\"latitude\":-34.9095,\"longitude\":-56.1752},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor para frio\" }\n  ]\n}"
                     },
                     "url": {
                       "raw": "{{baseUrl}}/bookings",
@@ -3849,7 +3871,7 @@
                           "const bookingId = pm.collectionVariables.get('bookingId');",
                           "const transfers = body.transfers || [];",
                           "const match = transfers.find(t => t.bookingId === bookingId);",
-                          "pm.test('transfer for refrigeration booking', () => pm.expect(match).to.be.an('object');",
+                          "pm.test('transfer for refrigeration booking', () => pm.expect(match).to.be.an('object'));",
                           "if (match) { pm.collectionVariables.set('transferId', match.id); }"
                         ]
                       }
@@ -3954,10 +3976,46 @@
                   },
                   "response": []
                 }
+              ],
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Administrator');",
+                      "pm.collectionVariables.set('authUserId', 'admin-user');",
+                      "const url = pm.request.url.toString();",
+                      "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                      "if (!skipAuth) {",
+                      "  pm.request.headers.upsert({ key: 'x-user-id', value: 'admin-user' });",
+                      "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Administrator' });",
+                      "}"
+                    ]
+                  }
+                }
               ]
             }
           ],
-          "description": "F12 — asignar vehículo y conductor. Requiere transfer en status requested (vía bookings.created + RabbitMQ). Valida reglas F8 del snapshot. Happy path: GET listar → GET detalle → PATCH assign → GET booking assignedResources."
+          "description": "F12 — asignar vehículo y conductor. Requiere transfer en status requested (vía bookings.created + RabbitMQ). Valida reglas F8 del snapshot. Happy path: GET listar → GET detalle → PATCH assign → GET booking assignedResources.",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Operator');",
+                  "pm.collectionVariables.set('authUserId', 'operator-user');",
+                  "const url = pm.request.url.toString();",
+                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                  "if (!skipAuth) {",
+                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
+                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "F13 Iniciar traslado",
@@ -4003,6 +4061,24 @@
                 "description": "F13: iniciar traslado asignado. Requiere F12 previo. El conductor y el vehículo deben coincidir con la asignación."
               },
               "response": []
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Operator');",
+                  "pm.collectionVariables.set('authUserId', 'operator-user');",
+                  "const url = pm.request.url.toString();",
+                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                  "if (!skipAuth) {",
+                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
+                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
+                  "}"
+                ]
+              }
             }
           ]
         },
@@ -4051,6 +4127,24 @@
               },
               "response": []
             }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Operator');",
+                  "pm.collectionVariables.set('authUserId', 'operator-user');",
+                  "const url = pm.request.url.toString();",
+                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                  "if (!skipAuth) {",
+                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
+                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
+                  "}"
+                ]
+              }
+            }
           ]
         },
         {
@@ -4075,10 +4169,12 @@
                       "  const item = body.items[0];",
                       "  pm.test('monitor fields', () => {",
                       "    pm.expect(item).to.have.property('origin');",
+                      "    if (typeof item.origin === 'string') pm.expect(item.origin).to.be.a('string');",
+                      "    else pm.expect(item.origin).to.have.property('label');",
                       "    pm.expect(item).to.have.property('destination');",
                       "    pm.expect(item).to.have.property('status');",
                       "    pm.expect(item).to.have.property('vehicle');",
-                      "  pm.expect(item).to.have.property('driver');",
+                      "    pm.expect(item).to.have.property('driver');",
                       "    pm.expect(item).to.have.property('hasActiveAlerts');",
                       "    pm.expect(item).to.have.property('activeAlerts');",
                       "  });",
@@ -4180,10 +4276,40 @@
               },
               "response": []
             }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Operator');",
+                  "pm.collectionVariables.set('authUserId', 'operator-user');",
+                  "const url = pm.request.url.toString();",
+                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                  "if (!skipAuth) {",
+                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
+                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
+                  "}"
+                ]
+              }
+            }
           ]
         }
       ],
-      "description": "Módulo transfers. Vehículos (F10), asignación (F12), inicio (F13), finalización (F17) y consulta operativa (F18)."
+      "description": "Módulo transfers. Vehículos (F10), asignación (F12), inicio (F13), finalización (F17) y consulta operativa (F18).",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('authRole', 'Operator');",
+              "pm.collectionVariables.set('authUserId', 'test-user');"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Telemetry",
@@ -4362,10 +4488,175 @@
               },
               "response": []
             }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Operator');",
+                  "pm.collectionVariables.set('authUserId', 'operator-user');",
+                  "const url = pm.request.url.toString();",
+                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+                  "if (!skipAuth) {",
+                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
+                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
+                  "}"
+                ]
+              }
+            }
           ]
         }
       ],
       "description": "Módulo telemetry (F14–F16). Ingesta GPS y consulta de alertas vía gateway (`telemetryBaseUrl`, default `:8080`).\n\n**Guion demo:**\n1. Bookings → reserva clasificada (crea traslado vía RabbitMQ).\n2. Transfers → vehículo con `gpsDeviceId` → `GET /transfers` → F12 assign → F13 start.\n3. (Opcional F15) crear zona roja (F9 API) y ajustar `demoLat`/`demoLng` dentro del polígono.\n4. Telemetry → POST GPS (o `npm run demo:gps`).\n5. GET alerts → verificar `red_zone_entry` o `prolonged_stop`.\n6. Transfers → F18 `?active=true` para vista operador."
+    },
+    {
+      "name": "Limpieza (ejecutar al final)",
+      "description": "Opcional. Ejecutar solo al terminar todos los flujos E2E. Borra categoría admin, su regla y el bien preregistrado; elimina el vehículo de demo.",
+      "item": [
+        {
+          "name": "DELETE reglas categoría admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/catalog/categories/{{adminCategoryId}}/rules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "catalog",
+                "categories",
+                "{{adminCategoryId}}",
+                "rules"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE categoría admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/catalog/categories/{{adminCategoryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "catalog",
+                "categories",
+                "{{adminCategoryId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE bien preregistrado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "catalog",
+                "companies",
+                "{{companyId}}",
+                "goods",
+                "{{preRegisteredGoodId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE vehículo demo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{transfersBaseUrl}}/transfers/vehicles/{{vehicleId}}",
+              "host": [
+                "{{transfersBaseUrl}}"
+              ],
+              "path": [
+                "transfers",
+                "vehicles",
+                "{{vehicleId}}"
+              ]
+            }
+          },
+          "response": []
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('authRole', 'Administrator');",
+              "pm.collectionVariables.set('authUserId', 'admin-user');",
+              "const url = pm.request.url.toString();",
+              "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
+              "if (!skipAuth) {",
+              "  pm.request.headers.upsert({ key: 'x-user-id', value: 'admin-user' });",
+              "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Administrator' });",
+              "}"
+            ]
+          }
+        }
+      ]
     }
   ],
   "event": [
@@ -4384,10 +4675,18 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:3000"
+      "value": "http://localhost:8080"
     },
     {
       "key": "gatewayUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "transfersBaseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "telemetryBaseUrl",
       "value": "http://localhost:8080"
     },
     {
@@ -4408,15 +4707,15 @@
     },
     {
       "key": "adminCategoryId",
-      "value": "reemplazar-con-id-creado"
+      "value": ""
     },
     {
       "key": "bookingId",
-      "value": "reemplazar-con-id-de-reserva"
+      "value": ""
     },
     {
-      "key": "transfersBaseUrl",
-      "value": "http://localhost:8080"
+      "key": "pendingRejectBookingId",
+      "value": ""
     },
     {
       "key": "bookingListPage",
@@ -4432,15 +4731,11 @@
     },
     {
       "key": "vehicleId",
-      "value": "reemplazar-con-id-de-vehiculo"
+      "value": ""
     },
     {
       "key": "transferId",
-      "value": "reemplazar-con-id-de-traslado"
-    },
-    {
-      "key": "telemetryBaseUrl",
-      "value": "http://localhost:8080"
+      "value": ""
     },
     {
       "key": "gpsDeviceId",
@@ -4457,6 +4752,18 @@
     {
       "key": "autoVehicleId",
       "value": ""
+    },
+    {
+      "key": "authRole",
+      "value": "Operator"
+    },
+    {
+      "key": "authUserId",
+      "value": "test-user"
+    },
+    {
+      "key": "driverId",
+      "value": "driver-laura"
     }
   ]
 }
