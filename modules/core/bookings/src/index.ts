@@ -54,6 +54,7 @@ export type {
 export { QuoteBooking } from './application/QuoteBooking';
 export type { QuoteBookingDeps } from './application/QuoteBooking';
 export type { CategorySurchargeResolver } from './application/ports/CategorySurchargeResolver';
+export type { FrequentCustomerRanking } from './application/ports/FrequentCustomerRanking';
 export {
     parseGeoLocation,
     validateGeoLocation,
@@ -72,3 +73,19 @@ export { PipelineGoodsClassifier } from './infrastructure/PipelineGoodsClassifie
 export { EventBusOperatorNotifier } from './infrastructure/EventBusOperatorNotifier';
 export { InMemoryCustomerNotifier } from './infrastructure/InMemoryCustomerNotifier';
 export type { CustomerEmailRecord } from './infrastructure/InMemoryCustomerNotifier';
+export { InMemoryFrequentCustomerRanking } from './infrastructure/InMemoryFrequentCustomerRanking';
+export {
+    FrequentCustomerRankingService,
+    createFrequentCustomerRanking,
+} from './infrastructure/FrequentCustomerRankingService';
+export type {
+    FrequentCustomerRankingServiceDeps,
+    FrequentCustomerRankingLifecycle,
+} from './infrastructure/FrequentCustomerRankingService';
+export {
+    resolveRankingConfig,
+    DEFAULT_TOP_FREQUENT_CUSTOMERS_LIMIT,
+    DEFAULT_RANKING_WINDOW_DAYS,
+    DEFAULT_RANKING_REFRESH_INTERVAL_MS,
+} from './infrastructure/rankingConfig';
+export type { RankingConfig } from './infrastructure/rankingConfig';
