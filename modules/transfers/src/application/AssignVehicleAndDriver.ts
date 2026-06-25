@@ -1,5 +1,5 @@
 import type { Clock, EventPublisher } from '@move/shared/application';
-import { TRANSFER_ASSIGNED } from '@move/shared/domain';
+import { Role, TRANSFER_ASSIGNED } from '@move/shared/domain';
 
 import {
     TransfersConflictError,
@@ -8,6 +8,7 @@ import {
 } from '../domain/errors';
 import { TransferStatus, totalGoodsLoad, type Transfer } from '../domain/Transfer';
 import { validateVehicleForTransfer } from '../domain/vehicleCategoryRules';
+import type { AssignableDriverLookup } from './ports/AssignableDriverLookup';
 import type { TransferRepository } from './ports/TransferRepository';
 import type { VehicleRepository } from './ports/VehicleRepository';
 
@@ -20,14 +21,15 @@ export interface AssignVehicleAndDriverInput {
 export interface AssignVehicleAndDriverDeps {
     transferRepository: TransferRepository;
     vehicleRepository: VehicleRepository;
+    assignableDriverLookup: AssignableDriverLookup;
     eventPublisher: EventPublisher;
     clock: Clock;
 }
 
 /**
  * F12: assign vehicle and driver to the transfer that fulfils a reservation. Validates vehicle
- * capacity and schedule conflicts for both resources. Runs entirely in transfers; publishes
- * transfers.assigned so core can project assignedResources for F7.
+ * capacity, driver identity (users DB), and schedule conflicts for both resources. Runs entirely
+ * in transfers; publishes transfers.assigned so core can project assignedResources for F7.
  */
 export class AssignVehicleAndDriver {
     constructor(private readonly deps: AssignVehicleAndDriverDeps) {}
@@ -81,6 +83,17 @@ export class AssignVehicleAndDriver {
         );
         if (categoryRuleErrors.length > 0) {
             throw new TransfersValidationError(categoryRuleErrors);
+        }
+
+        const driver = await this.deps.assignableDriverLookup.findById(driverId!);
+        if (!driver) {
+            throw new TransfersNotFoundError('Driver does not exist.');
+        }
+        if (driver.role !== Role.Driver) {
+            throw new TransfersValidationError(['Driver must have the Driver role.']);
+        }
+        if (!driver.isActive) {
+            throw new TransfersConflictError('Driver is not active.');
         }
 
         const vehicleConflicts = await this.deps.transferRepository.findScheduleConflicts(

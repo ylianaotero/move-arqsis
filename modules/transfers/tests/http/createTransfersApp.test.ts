@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTransfersApp } from '../../src/http/createTransfersServer';
 import { createTransfersModule, type TransfersModule } from '../../src/bootstrap/transfersModule';
+import { createTestAssignableDriverLookup } from '../shared/assignableDriverFixtures';
 import { ZoneType } from '../../src/domain/Zone';
 import type { BookingCategorySnapshot } from '@move/shared/domain';
 import { Role } from '@move/shared/domain';
@@ -42,7 +43,9 @@ function validVehicleBody(overrides: Record<string, unknown> = {}): object {
 }
 
 beforeEach(async () => {
-    transfersModule = createTransfersModule();
+    transfersModule = createTransfersModule({
+        assignableDriverLookup: createTestAssignableDriverLookup(),
+    });
     server = createServer(createTransfersApp(transfersModule));
     await new Promise<void>((resolve) => {
         server.listen(0, '127.0.0.1', resolve);

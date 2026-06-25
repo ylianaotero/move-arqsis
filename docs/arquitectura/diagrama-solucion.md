@@ -169,7 +169,7 @@ Al pasar a `READY_FOR_PAYMENT`, **core** cotiza con distancia en línea recta (`
 
 ### Disponibilidad del vehículo (`available`)
 
-- **F12 (asignar):** Al asignar vehículo y conductor, el vehículo pasa a `available: false`.
+- **F12 (asignar):** Al asignar vehículo y conductor, el vehículo pasa a `available: false`. El `driverId` debe existir en `api.users` (BD `postgres-users`, consulta read-only desde `transfers`), tener rol `Driver` y estar activo (`is_active`); además se verifican conflictos de agenda del conductor.
 - **F17 (finalizar):** Al completar el traslado (`in_progress` → `completed`), el vehículo vuelve a `available: true`.
 
 La disponibilidad refleja si el vehículo puede recibir una nueva asignación (F12). Los conflictos de agenda por horario se verifican aparte (`findScheduleConflicts`).
@@ -423,7 +423,7 @@ duplicada (ver [ADR 002](../adrs/002-service-based-architecture.md)).
 | POST     | `/bookings/:bookingId/reject`                 | Operador rechaza la reserva; publica `bookings.rejected`                                                                                                                                                                                 | F19         |
 | GET      | `/transfers`                                  | Lista traslados. Con `?active=true` → traslados activos paginados (`assigned` + `in_progress`) con vehículo/conductor, `hasActiveAlerts` y `activeAlerts` (proyección local vía eventos `telemetry.alert.*`) | F18         |
 | GET      | `/transfers/:transferId`                      | Detalle de un traslado                                                                                                                                                                                                                   | F12 / F18   |
-| PATCH    | `/transfers/:transferId`                      | Asignar vehículo y conductor (`{ vehicleId, driverId }`) al traslado que cumple la reserva                                                                                                                                                | F12         |
+| PATCH    | `/transfers/:transferId`                      | Asignar vehículo y conductor (`{ vehicleId, driverId }`) al traslado que cumple la reserva; valida conductor en `api.users` (rol `Driver`, activo) y reglas/capacidad del vehículo                                                                                                                                                | F12         |
 | PATCH    | `/transfers/:transferId`                      | Iniciar traslado (`{ status: "in_progress", driverId, vehicleId }`); valida que conductor y vehículo coincidan con la asignación                                                                                                        | F13         |
 | PATCH    | `/transfers/:transferId`                      | Finalizar traslado (`{ status: "completed", driverId, vehicleId }`); libera el vehículo (`available: true`)                                                                                                                              | F17         |
 | GET/POST | `/transfers/vehicles`                         | CRUD vehículos (F10)                                                                                                                                                                                                                     | F10         |

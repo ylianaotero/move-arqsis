@@ -198,7 +198,9 @@ services:
     environment:
       - PORT=3100
       - DATABASE_URL=postgres://move:move@postgres:5432/move
+      - USERS_DATABASE_URL=postgres://move:move@postgres-users:5432/move
       - PG_POOL_MAX=5
+      - USERS_PG_POOL_MAX=2
       - RABBITMQ_URL=amqp://move:move@rabbitmq:5672
       - RABBITMQ_CONNECT_RETRIES=30
       - RABBITMQ_CONNECT_DELAY_MS=2000
@@ -219,6 +221,8 @@ services:
       start_period: 90s
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      migrate-api:
         condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
