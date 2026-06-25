@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "25822767-a5cd-4dca-8b8f-e736f91f71b6",
     "name": "MOVE API",
-    "description": "Colección maestra MOVE. Usar environment `MOVE API.docker` (gateway `:8080`). Auth JWT vía carpeta **Auth** (`POST /auth/login`) + Bearer token automático. Bookings con GeoLocation; F3 preregistro con origin/destination string. Requiere stack actualizado (`docker compose up --build`). Carpeta **Limpieza** al final. R2 opcional: `npm run seed:volume`.\n\n**Demo GPS (F14–F16):** Transfers (vehículo con `gpsDeviceId` → assign → `in_progress`) + carpeta **Telemetry** o `npm run demo:gps`.\n\nLevantar stack: `docker compose -f deployment/docker-compose.yml up --build` o `npm run api:dev` + servicios. Seed R2: `npm run seed:volume`.\n\n**Reglas F8 (vehículo):** `PUT /catalog/categories/:id/rules` incluye `requiresRefrigeration` y `allowedVehicleTypes`. Al crear una reserva (`READY_FOR_PAYMENT`), core publica `bookings.created` con snapshot F8; transfers valida F12 sin consultar catalog.\n\n**Demo F12 + F8:** carpeta **Transfers → F12 → F12 validación reglas F8 (E2E)** (requiere RabbitMQ y migraciones 014/015). Ejecutar **Vehículos (F10)** antes del happy path si `vehicleId` no está seteado.\n\n---\n**Leyenda manual:** `[Auth]` login previo · `[Standalone]` un solo Send · `[Requiere: …]` correr pasos antes · `[Opcional]` mejora con datos previos. Siempre: environment + `authPassword` + logins en carpeta **Auth**.",
+    "description": "Colección maestra MOVE. Usar environment `MOVE API.docker` (gateway `:8080`). Auth JWT vía carpeta **Auth** (`POST /auth/login`) + Bearer token automático. Carpeta **Registro e ingreso de clientes** cubre registro (empresa/particular, duplicados) e ingreso (login, rol, rechazos). Bookings con GeoLocation; F3 preregistro con origin/destination string. Requiere stack actualizado (`docker compose up --build`). Carpeta **Limpieza** al final. R2 opcional: `npm run seed:volume`.\n\n**Demo GPS (F14–F16):** Transfers (vehículo con `gpsDeviceId` → assign → `in_progress`) + carpeta **Telemetry** o `npm run demo:gps`.\n\nLevantar stack: `docker compose -f deployment/docker-compose.yml up --build` o `npm run api:dev` + servicios. Seed R2: `npm run seed:volume`.\n\n**Reglas F8 (vehículo):** `PUT /catalog/categories/:id/rules` incluye `requiresRefrigeration` y `allowedVehicleTypes`. Al crear una reserva (`READY_FOR_PAYMENT`), core publica `bookings.created` con snapshot F8; transfers valida F12 sin consultar catalog.\n\n**Demo F12 + F8:** carpeta **Transfers → F12 → F12 validación reglas F8 (E2E)** (requiere RabbitMQ y migraciones 014/015). Ejecutar **Vehículos (F10)** antes del happy path si `vehicleId` no está seteado.\n\n---\n**Leyenda manual:** `[Auth]` login previo · `[Standalone]` un solo Send · `[Requiere: …]` correr pasos antes · `[Opcional]` mejora con datos previos. Siempre: environment + `authPassword` + logins en carpeta **Auth**.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "33095968",
     "_collection_link": "https://go.postman.co/collection/33095968-25822767-a5cd-4dca-8b8f-e736f91f71b6?source=collection_link"
@@ -192,6 +192,490 @@
         }
       ],
       "description": "**Uso manual:** Correr los logins que necesites antes de probar endpoints (mínimo el rol del request).\n\nObtiene JWT de Auth0 vía `POST /auth/login`. Ejecutar **antes** del resto de la colección (Newman la incluye al inicio). Configurar `authPassword` en el environment (usuarios seed: `deployment/migrations_api/001_users_schema.sql`). El gateway resuelve el usuario local por `email` en el JWT (Auth0 debe incluir `email` en el access token).",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('authRole', 'none');",
+              "pm.request.headers.remove('Authorization');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Registro e ingreso de clientes",
+      "item": [
+        {
+          "name": "Registro",
+          "item": [
+            {
+              "name": "POST register Company (201)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const suffix = Date.now().toString(36);",
+                      "pm.collectionVariables.set('registerCompanyEmail', 'company.new.' + suffix + '@move.test');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "pm.test('user registered', () => pm.expect(body.message).to.include('registered successfully'));",
+                      "pm.test('role is Company', () => pm.expect(body.user.role).to.eql('Company'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"New Company Client\",\n  \"email\": \"{{registerCompanyEmail}}\",\n  \"password\": \"{{authPassword}}\",\n  \"birthdate\": \"1990-01-15\",\n  \"phone\": \"099111222\",\n  \"role\": \"Company\"\n}"
+                },
+                "url": {
+                  "raw": "{{gatewayUrl}}/auth/register",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "[Standalone] Registra un cliente **empresa** nuevo vía `POST /auth/register`. Email único por ejecución (`registerCompanyEmail`). Requiere `authPassword` en el environment."
+              },
+              "response": []
+            },
+            {
+              "name": "POST register Individual (201)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const suffix = Date.now().toString(36);",
+                      "pm.collectionVariables.set('registerIndividualEmail', 'individual.new.' + suffix + '@move.test');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "pm.test('user registered', () => pm.expect(body.message).to.include('registered successfully'));",
+                      "pm.test('role is Individual', () => pm.expect(body.user.role).to.eql('Individual'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"New Individual Client\",\n  \"email\": \"{{registerIndividualEmail}}\",\n  \"password\": \"{{authPassword}}\",\n  \"birthdate\": \"1992-06-20\",\n  \"phone\": \"099333444\",\n  \"role\": \"Individual\"\n}"
+                },
+                "url": {
+                  "raw": "{{gatewayUrl}}/auth/register",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "[Standalone] Registra un cliente **particular** nuevo vía `POST /auth/register`. Email único por ejecución (`registerIndividualEmail`). Requiere `authPassword` en el environment."
+              },
+              "response": []
+            },
+            {
+              "name": "POST register cliente existente (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 409', () => pm.response.to.have.status(409));",
+                      "pm.test('user already exists', () => pm.expect(pm.response.json().error).to.include('already exists'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Duplicate Client\",\n  \"email\": \"{{companyEmail}}\",\n  \"password\": \"{{authPassword}}\",\n  \"birthdate\": \"1990-01-15\",\n  \"phone\": \"099111222\",\n  \"role\": \"Company\"\n}"
+                },
+                "url": {
+                  "raw": "{{gatewayUrl}}/auth/register",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "[Standalone] Intenta registrar un email ya presente en la BD local (`companyEmail` del seed). Debe rechazarse con **409 Conflict**."
+              },
+              "response": []
+            }
+          ],
+          "description": "Registro de clientes empresa y particular. El email duplicado usa el usuario seed `company@move.com`."
+        },
+        {
+          "name": "Ingreso exitoso",
+          "item": [
+            {
+              "name": "POST login Company (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const loginPayload = pm.response.json();",
+                      "pm.test('access_token present', () => pm.expect(loginPayload.access_token).to.be.a('string').and.not.empty);",
+                      "pm.environment.set('companyAccessToken', loginPayload.access_token);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{companyEmail}}\",\n  \"password\": \"{{authPassword}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{gatewayUrl}}/auth/login",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "[Standalone] Login de cliente empresa registrado (seed). Guarda JWT en `companyAccessToken`."
+              },
+              "response": []
+            },
+            {
+              "name": "GET /catalog/categories — Company rol válido (200)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Company');",
+                      "const token = pm.environment.get('companyAccessToken');",
+                      "if (token) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta companyAccessToken. Ejecutá POST login Company antes.');",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('categories array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/catalog/categories",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "categories"
+                  ]
+                },
+                "description": "[Requiere: POST login Company] Verifica que un cliente **Company** autenticado accede a un recurso permitido para su rol."
+              },
+              "response": []
+            },
+            {
+              "name": "POST login Individual (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const loginPayload = pm.response.json();",
+                      "pm.test('access_token present', () => pm.expect(loginPayload.access_token).to.be.a('string').and.not.empty);",
+                      "pm.environment.set('individualAccessToken', loginPayload.access_token);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{individualEmail}}\",\n  \"password\": \"{{authPassword}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{gatewayUrl}}/auth/login",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "[Standalone] Login de cliente particular registrado (seed). Guarda JWT en `individualAccessToken`."
+              },
+              "response": []
+            },
+            {
+              "name": "GET /catalog/categories — Individual rol válido (200)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Individual');",
+                      "const token = pm.environment.get('individualAccessToken');",
+                      "if (token) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta individualAccessToken. Ejecutá POST login Individual antes.');",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('categories array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/catalog/categories",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "categories"
+                  ]
+                },
+                "description": "[Requiere: POST login Individual] Verifica que un cliente **Individual** autenticado accede a un recurso permitido para su rol."
+              },
+              "response": []
+            }
+          ],
+          "description": "Ingreso de clientes registrados y verificación de rol válido sobre un endpoint protegido."
+        },
+        {
+          "name": "Ingreso rechazado",
+          "item": [
+            {
+              "name": "POST login credenciales inválidas (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 401', () => pm.response.to.have.status(401));",
+                      "pm.test('invalid credentials', () => pm.expect(pm.response.json().error).to.eql('Invalid credentials'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{companyEmail}}\",\n  \"password\": \"wrong-password-not-valid\"\n}"
+                },
+                "url": {
+                  "raw": "{{gatewayUrl}}/auth/login",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "[Standalone] Usuario registrado pero contraseña incorrecta. Debe responder **401** con `Invalid credentials`."
+              },
+              "response": []
+            },
+            {
+              "name": "POST login usuario no registrado (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 401', () => pm.response.to.have.status(401));",
+                      "pm.test('invalid credentials', () => pm.expect(pm.response.json().error).to.eql('Invalid credentials'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{unregisteredEmail}}\",\n  \"password\": \"{{authPassword}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{gatewayUrl}}/auth/login",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "[Standalone] Email inexistente en Auth0 (`unregisteredEmail`). Debe responder **401** — no permite ingreso a usuarios no registrados."
+              },
+              "response": []
+            },
+            {
+              "name": "GET /users — Individual rol inválido (403)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Individual');",
+                      "const token = pm.environment.get('individualAccessToken');",
+                      "if (token) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta individualAccessToken. Ejecutá POST login Individual en Ingreso exitoso.');",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 403', () => pm.response.to.have.status(403));",
+                      "pm.test('insufficient permissions', () => pm.expect(pm.response.json().error).to.include('Insufficient permissions'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/users",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ]
+                },
+                "description": "[Requiere: POST login Individual en Ingreso exitoso] Cliente autenticado intenta un recurso solo **Administrator**. Debe responder **403 Forbidden** — rol inválido para el recurso."
+              },
+              "response": []
+            }
+          ],
+          "description": "Casos en los que el ingreso o el acceso autenticado debe rechazarse: credenciales inválidas, usuario inexistente y rol insuficiente."
+        }
+      ],
+      "description": "Criterios de aceptación: **Registro de cliente** (empresa/particular, sin duplicados) e **Ingreso** (login exitoso con rol válido, rechazo por credenciales/usuario inexistente/rol inválido).\n\nRequiere `authPassword` y usuarios seed (`deployment/migrations_api/001_users_schema.sql`). Los registros nuevos usan emails únicos por ejecución.",
       "event": [
         {
           "listen": "prerequest",
@@ -6055,6 +6539,14 @@
     },
     {
       "key": "runSuffix",
+      "value": ""
+    },
+    {
+      "key": "registerCompanyEmail",
+      "value": ""
+    },
+    {
+      "key": "registerIndividualEmail",
       "value": ""
     },
     {
