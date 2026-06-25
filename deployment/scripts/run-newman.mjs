@@ -97,6 +97,55 @@ async function waitForReady(url, label, attempts = 60, delayMs = 2000, okStatuse
 await waitForReady('http://localhost:8080/health', 'Gateway');
 await waitForReady('http://localhost:8080/catalog/categories', 'Core (catalog)', 60, 2000, [200, 401]);
 
+async function loginSeedUser(email) {
+    const response = await fetch('http://localhost:8080/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: authPassword }),
+    });
+    if (!response.ok) {
+        console.error(`Login ${email} falló (HTTP ${response.status}). Revisá Auth0 en modules/api/.env.`);
+        process.exit(1);
+    }
+    const body = await response.json();
+    if (!body.access_token) {
+        console.error(`Login ${email} sin access_token.`);
+        process.exit(1);
+    }
+    return body.access_token;
+}
+
+async function assertStackMatchesCollection() {
+    const companyToken = await loginSeedUser('company@move.com');
+    const f3Probe = await fetch('http://localhost:8080/catalog/users/5/goods', {
+        headers: { Authorization: `Bearer ${companyToken}` },
+    });
+    if (f3Probe.status === 404) {
+        console.error('El core en Docker no expone GET /catalog/users/:userId/goods (HTTP 404).');
+        console.error('La colección Postman ya usa rutas F3 por userId; el contenedor core está desactualizado.');
+        console.error('Rebuild + migraciones:');
+        console.error('  docker compose -f deployment/docker-compose.yml up --build -d');
+        process.exit(1);
+    }
+
+    const operatorToken = await loginSeedUser('operator@move.com');
+    const bookingsProbe = await fetch('http://localhost:8080/bookings?pageSize=1', {
+        headers: { Authorization: `Bearer ${operatorToken}` },
+    });
+    if (bookingsProbe.status >= 500) {
+        const detail = (await bookingsProbe.text()).slice(0, 400);
+        console.error(`Bookings responde HTTP ${bookingsProbe.status} (esperado 200).`);
+        console.error('Posible desincronización core/BD (migración 019_user_owned_preregistration.sql).');
+        console.error('  docker compose -f deployment/docker-compose.yml up --build -d');
+        console.error('  docker logs deployment-core-1');
+        if (detail) console.error(detail);
+        process.exit(1);
+    }
+    console.log('Stack compatible con la colección (F3 users/goods + bookings OK)');
+}
+
+await assertStackMatchesCollection();
+
 const result = fs.existsSync(localNewman)
     ? spawnSync(localNewman, newmanArgs, { stdio: 'inherit', cwd: root })
     : spawnSync('npx', ['--yes', 'newman@6.2.1', ...newmanArgs], { stdio: 'inherit', cwd: root });

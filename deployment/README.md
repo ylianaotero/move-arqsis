@@ -41,6 +41,8 @@ Migraciones SQL (orden lexicográfico):
 | `015_transfer_categories.sql` | Snapshot `categories` en transfers (desde `bookings.created`) |
 | `016_booking_assigned_resources.sql` | Proyección F7 de `transfers.assigned` en `core.bookings` (`assigned_transfer_id`, `assigned_vehicle_id`, `assigned_driver_id`, `assigned_at`) |
 | `017_booking_geo_and_cost.sql` | F5: coordenadas en `core.bookings` (`origin_*`, `destination_*`) y columna `cost` |
+| `018_transfer_route_coordinates.sql` | Coordenadas de ruta en transfers |
+| `019_user_owned_preregistration.sql` | F3: `pre_registered_goods.company_id` → `user_id`; rutas `/catalog/users/:userId/goods`; drop `bookings.company_id` |
 
 Para regenerar el seed tras cambiar el CSV: `npm run generate:categories-seed`.
 
