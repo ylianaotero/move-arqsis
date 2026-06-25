@@ -2,20 +2,20 @@
 
 Topología de despliegue de la arquitectura *service based* (ver [ADR 002](../docs/adrs/002-service-based-architecture.md)):
 
-| Servicio    | Contiene              | Puerto | Imagen / Dockerfile             |
-| ----------- | --------------------- | ------ | ------------------------------- |
-| `api`       | Gateway HTTP (punto de entrada externo) | 8080   | `deployment/Dockerfile.api`     |
-| `core`      | `CoreModule` (`bookings` + `catalog`) | 3000   | `deployment/Dockerfile.core`    |
-| `transfers` | `transfers`           | 3100   | `deployment/Dockerfile.transfers` |
-| `telemetry` | GPS + alertas (F14–F16) | 3200 | `deployment/Dockerfile.telemetry` |
-| `postgres-telemetry` | PostgreSQL dedicado telemetry | 5433 | imagen oficial `postgres:16-alpine` |
-| `postgres`  | PostgreSQL compartida (`core` + `transfers`) | 5432   | imagen oficial `postgres:16-alpine` |
-| `rabbitmq`  | Broker de eventos entre servicios | 5672 / 15672 (UI) | imagen oficial `rabbitmq:3-management-alpine` |
-| `redis`     | Caché de catálogo y preregistros (R2/R1) | 6379 | imagen oficial `redis:7-alpine` |
-| `migrate`   | Migraciones SQL `move` (one-shot) | —      | `deployment/Dockerfile.migrate` |
-| `migrate-telemetry` | Migraciones SQL `move_telemetry` (one-shot) | — | `deployment/Dockerfile.migrate-telemetry` |
-| `gps-simulator` | Simulador GPS (siempre con el stack) | — | `deployment/Dockerfile.gps-simulator` |
-| `ollama` / `ollama-pull` | Modelo local para clasificación `llm` (R10); perfil Compose `llm` | 11434 (red interna) | imagen oficial `ollama/ollama` |
+| Servicio    | Contiene              | Puerto (host) | Red Compose | Imagen / Dockerfile             |
+| ----------- | --------------------- | ------------- | ----------- | ------------------------------- |
+| `api`       | Gateway HTTP (punto de entrada externo) | **8080** (único publicado) | `edge` + `internal` | `deployment/Dockerfile.api`     |
+| `core`      | `CoreModule` (`bookings` + `catalog`) | — (solo interno) | `internal` | `deployment/Dockerfile.core`    |
+| `transfers` | `transfers`           | — | `internal` | `deployment/Dockerfile.transfers` |
+| `telemetry` | GPS + alertas (F14–F16) | — | `internal` | `deployment/Dockerfile.telemetry` |
+| `postgres-telemetry` | PostgreSQL dedicado telemetry | — | `internal` | imagen oficial `postgres:16-alpine` |
+| `postgres`  | PostgreSQL compartida (`core` + `transfers`) | — | `internal` | imagen oficial `postgres:16-alpine` |
+| `rabbitmq`  | Broker de eventos entre servicios | — | `internal` | imagen oficial `rabbitmq:3-management-alpine` |
+| `redis`     | Caché de catálogo y preregistros (R2/R1) | — | `internal` | imagen oficial `redis:7-alpine` |
+| `migrate`   | Migraciones SQL `move` (one-shot) | — | `internal` | `deployment/Dockerfile.migrate` |
+| `migrate-telemetry` | Migraciones SQL `move_telemetry` (one-shot) | — | `internal` | `deployment/Dockerfile.migrate-telemetry` |
+| `gps-simulator` | Cliente simulado GPS (F14 demo) | — | `edge` (solo `api`) | `deployment/Dockerfile.gps-simulator` |
+| `ollama` / `ollama-pull` | Modelo local para clasificación `llm` (R10); perfil Compose `llm` | — | `internal` | imagen oficial `ollama/ollama` |
 
 Cada servicio de aplicación corre en **su propio contenedor/proceso** (R7/R8). La persistencia relacional usa **PostgreSQL** ([ADR 005](../docs/adrs/005-almacenamiento-y-motores.md)): `core` y `transfers` reciben `DATABASE_URL` y comparten la instancia `postgres` con **schemas separados por servicio desplegable** (`core` para `bookings`+`catalog`, `transfers` — las tablas se crean en el Paso 2 de migraciones).
 
@@ -49,6 +49,21 @@ Para regenerar el seed tras cambiar el CSV: `npm run generate:categories-seed`.
 - `core` (módulos de negocio `bookings` y `catalog`, carpetas dentro de `modules/core/`) se compone en `@move/core` (`createCoreModule()`) y **sirve su propio HTTP** (`modules/core/src/server.ts`). No depende de `api`.
 - `transfers` se levanta solo de la misma forma (`modules/transfers/src/server.ts`).
 - `api` es el **único punto de entrada externo** de MOVE: un gateway HTTP que **consume a los demás servicios por red** (reenvía `/bookings` y `/catalog` a `core`, `/transfers` a `transfers`). No importa ningún servicio en tiempo de compilación.
+
+### Redes Docker (seguridad)
+
+Compose define dos redes:
+
+| Red | `internal` | Quién vive ahí |
+| --- | ---------- | -------------- |
+| **`edge`** | no | `api` (cara pública), `gps-simulator` (cliente simulado) |
+| **`internal`** | sí | `core`, `transfers`, `telemetry`, Postgres, Redis, RabbitMQ, Ollama |
+
+Solo **`api` publica el puerto `8080`** al host. Los demás servicios no son alcanzables desde la máquina host ni desde internet; `api` los consume por DNS interno (`http://core:3000`, etc.). `gps-simulator` está en `edge` (no en `internal`): modela un cliente externo y solo llama a `http://api:8080` — no accede directo a `core`/`transfers`/`telemetry`.
+
+Para depurar Postgres/RabbitMQ desde el host: `docker compose exec postgres psql -U move -d move` (o el contenedor correspondiente).
+
+**Arranque y RabbitMQ:** `core`, `transfers` y `telemetry` esperan `rabbitmq` healthy (puerto AMQP 5672 escuchando) y reconectan con backoff (`RABBITMQ_CONNECT_RETRIES` / `RABBITMQ_CONNECT_DELAY_MS`). `api` arranca cuando los tres servicios reportan `/health` OK. Si corrés Newman justo después de `up`, el stack puede tardar ~1–2 min en quedar listo.
 
 Los repositorios usan **Postgres** cuando `DATABASE_URL` está definida (`coreModule` / `transfersModule`); si no, **InMemory** (tests locales sin Docker).
 
@@ -156,17 +171,18 @@ curl "http://localhost:8080/transfers"
 docker compose -f deployment/docker-compose.yml up --build -d
 ```
 
-Postgres queda en `localhost:5432` (`move` / `move` / base `move`). Telemetry en `localhost:5433` (`move_telemetry`). RabbitMQ en `localhost:5672` (UI de gestión en `http://localhost:15672`, usuario/contraseña `move`/`move`).
+Desde el host solo queda expuesto el gateway en **`http://localhost:8080`**. Postgres, Redis, RabbitMQ y los servicios de aplicación viven en la red `internal` (sin puertos publicados). Acceso a BD/broker: `docker compose exec <servicio> ...`.
 
 ### Simulador GPS
 
-Sube con el stack (`gps-simulator`). Descubre traslados `in_progress` y publica posiciones cada 10 s vía `http://api:8080`. Con `MOVEMENT_MODE=route` (default) avanza origen → destino usando las coordenadas expuestas por `GET /transfers` (~500 m cada tick). Si el traslado no tiene coords, cae a drift aleatorio en Montevideo. Sin traslados activos, los logs muestran `idle`.
+Sube con el stack (`gps-simulator`, red `edge`). Descubre traslados `in_progress` vía gateway (`GET /transfers`, JWT operador con `MOVE_AUTH_PASSWORD` de `modules/api/.env`) y publica posiciones cada 10 s con `POST /telemetry/gps` (sin auth, F14). Con `MOVEMENT_MODE=route` (default) avanza origen → destino usando las coordenadas expuestas por `GET /transfers` (~500 m cada tick). Si el traslado no tiene coords, cae a drift aleatorio en Montevideo. Sin traslados activos, los logs muestran `idle`.
 
 ```bash
 docker compose -f deployment/docker-compose.yml up --build -d
+docker compose -f deployment/docker-compose.yml logs -f gps-simulator
 ```
 
-Alternativa en el host: `npm run demo:gps` (misma lógica, `BASE_URL=http://localhost:8080`).
+Alternativa en el host: `npm run demo:gps` (misma lógica, `BASE_URL=http://localhost:8080`, `MOVE_AUTH_PASSWORD` en el entorno).
 
 **Flujo manual (Postman):** carpeta **Telemetry** en `docs/postman/MOVE API.postman_collection.json`. Guion: zona (F9) → vehículo con `gpsDeviceId` → reserva → F12 assign → F13 start → ver GPS/alertas (o esperar el simulador del compose).
 
@@ -197,7 +213,7 @@ curl http://localhost:8080/transfers
 
 Respuesta esperada en `/transfers`: un objeto con `transfers` conteniendo al menos un registro con `status: "REQUESTED"` y el `bookingId` de la reserva creada.
 
-En la UI de Rabbit (`15672`) podés inspeccionar el exchange `move.domain.events` y la cola `move.transfers`.
+En la UI de Rabbit podés inspeccionar el exchange `move.domain.events` y la cola `move.transfers` (acceso vía `docker compose exec rabbitmq` o publicando `15672` en un override local).
 
 ## Comunicación entre servicios
 
@@ -232,10 +248,10 @@ Ningún servicio debería leer las tablas internas de otro: propiedad de schema 
 
 Script para cargar datos sintéticos: **reservas** (listados F7/F19), **vehículos**, **traslados `in_progress`** y **proyección telemetry** alineada con k6 (`k6-gps-vu-1` … `k6-gps-vu-N`). Los ids usan el prefijo `loadtest` por defecto.
 
-Requisitos: Postgres levantado (Docker dev en `5432`). Para ingestas GPS reales en k6, también `TELEMETRY_DATABASE_URL` (Docker telemetry en `5433`).
+Requisitos: Postgres accesible. Con el stack Docker por defecto las BDs **no** publican puertos al host; para `npm run seed:volume` desde la máquina local usá servicios en `npm run *:dev`, un `docker-compose.override.yml` que exponga `5432`/`5433`, o `docker compose exec postgres psql ...` para inspección.
 
 ```bash
-# Prueba rápida (~10k reservas + 50 conductores GPS)
+# Prueba rápida (~10k reservas + 50 conductores GPS) — URLs válidas si Postgres está en localhost (dev u override)
 DATABASE_URL=postgres://move:move@localhost:5432/move \
 TELEMETRY_DATABASE_URL=postgres://move:move@localhost:5433/move_telemetry \
   npm run seed:volume -- --bookings 10000 --customers 500
