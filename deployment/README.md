@@ -271,129 +271,74 @@ La cola F19 se consulta con `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION
 
 Ningún servicio debería leer las tablas internas de otro: propiedad de schema por servicio desplegable (`core` vs `transfers`; ver ADR 002 y ADR 005).
 
-## Seed de volumen (pruebas R2 + flota GPS)
+## Seed y benchmarks (único flujo)
 
-Script para cargar datos sintéticos: **reservas** (listados F7/F19), **vehículos**, **traslados `in_progress`** y **proyección telemetry** alineada con k6 (`k6-gps-vu-1` … `k6-gps-vu-N`). Los ids usan el prefijo `loadtest` por defecto.
+Un solo script carga **todo** lo necesario para R1, R2, R3 y R8. Por defecto **borra** datos previos con prefijo `loadtest` y vuelve a sembrar (~50k reservas, top-20 empresa con bienes F3, flota GPS, zona roja R3).
 
-Requisitos: Postgres accesible. Con el stack Docker por defecto las BDs **no** publican puertos al host; para `npm run seed:volume` desde la máquina local usá servicios en `npm run *:dev`, un `docker-compose.override.yml` que exponga `5432`/`5433`, o `docker compose exec postgres psql ...` para inspección.
+Requisitos: Postgres accesible (`DATABASE_URL`, `TELEMETRY_DATABASE_URL` si hay GPS). Con Docker sin puertos expuestos, usá `npm run *:dev` o un override que publique `5432`/`5433`.
 
 ```bash
-# Prueba rápida (~10k reservas + 50 conductores GPS) — URLs válidas si Postgres está en localhost (dev u override)
+# Seed completo (~50k reservas + 50 conductores GPS) — limpia y recarga
 DATABASE_URL=postgres://move:move@localhost:5432/move \
 TELEMETRY_DATABASE_URL=postgres://move:move@localhost:5433/move_telemetry \
-  npm run seed:volume -- --bookings 10000 --customers 500
+  npm run seed
 
-# Volumen serio para R2 (~50k, default) + flota GPS (50 VUs k6)
-DATABASE_URL=postgres://move:move@localhost:5432/move \
-TELEMETRY_DATABASE_URL=postgres://move:move@localhost:5433/move_telemetry \
-  npm run seed:volume
+# Prueba rápida
+npm run seed -- --bookings 10000 --gps-drivers 20
 
-# Solo reservas (sin flota GPS)
-npm run seed:volume -- --gps-drivers 0
+# Sin borrar datos previos
+npm run seed -- --no-clean
 
-# Ver parámetros sin escribir
-npm run seed:volume -- --dry-run
-
-# Borrar datos de carga (reservas, transfers, vehicles, proyección telemetry)
-DATABASE_URL=postgres://move:move@localhost:5432/move \
-TELEMETRY_DATABASE_URL=postgres://move:move@localhost:5433/move_telemetry \
-  npm run seed:volume -- --clean --bookings 1
+# Ver parámetros
+npm run seed -- --dry-run
 ```
 
-Opciones: `--bookings`, `--customers`, `--gps-drivers` (default 50, alineado con `DRIVER_GPS_VUS` en k6), `--goods-min`, `--goods-max`, `--f19-percent`, `--batch`, `--prefix`.
+Opciones: `--bookings`, `--customers`, `--gps-drivers`, `--goods-min`, `--goods-max`, `--f19-percent`, `--batch`, `--prefix`, `--no-clean`.
 
 Ids útiles tras el seed:
 
 | Uso | Valor |
 | --- | ----- |
-| Cliente con muchas reservas (F7 listado) | `loadtest-customer-heavy` |
-| Ejemplo de reserva por id | `loadtest-booking-00000000` |
+| R2 listado F7 (cliente con más reservas) | `loadtest-top-01` |
+| R1 top-20 empresa | `loadtest-top-01` … `loadtest-top-20` |
+| R1 empresa infrecuente | `loadtest-company-infrequent` |
+| Bien preregistrado top | `loadtest-good-top-01-a` |
+| Ejemplo reserva por id | `loadtest-booking-00000000` |
 | Cola F19 | `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` |
 
-Ejemplo `EXPLAIN ANALYZE` tras el seed:
+### k6 (script único: `deployment/k6/loadtest.js`)
+
+Requiere [k6](https://k6.io/docs/get-started/installation/) y `npm run seed` previo.
 
 ```bash
-docker exec deployment-postgres-1 psql -U move -d move -c "
-SET search_path TO core;
-EXPLAIN (ANALYZE, BUFFERS)
-SELECT id FROM bookings
-WHERE customer_id = 'loadtest-customer-heavy'
-ORDER BY created_at DESC
-LIMIT 50;
-"
+npm run seed
+
+# R2 + R1 + carga de fondo (default)
+npm run bench:k6
+
+# Vía gateway (Docker)
+npm run bench:k6:gateway
+
+# Solo un requisito no funcional
+npm run bench:k6:r1
+npm run bench:k6:r3
+npm run bench:k6:r8
+
+# Stress R2 (5 min)
+npm run bench:k6:stress
 ```
 
-Cola F19 (debe usar `Index Scan` en `idx_bookings_status_created_at`, no `Seq Scan`):
+Perfil con variable `PROFILE`: `all` (default), `r2`, `r1`, `r3`, `r8`.
 
-```bash
-docker exec deployment-postgres-1 psql -U move -d move -c "
-SET search_path TO core;
-EXPLAIN (ANALYZE, BUFFERS)
-SELECT id FROM bookings
-WHERE status = 'REQUIRES_MANUAL_CLASSIFICATION'
-ORDER BY created_at DESC
-LIMIT 50;
-"
-```
+| PROFILE | Qué mide | Umbrales p95 |
+| --- | --- | --- |
+| `all` / `r2` | Listados, detalle, GPS fondo, escrituras particulares | listas &lt;500ms, detalle &lt;300ms |
+| `all` / `r1` | POST F4.2 empresa frecuente vs infrecuente | &lt;600ms / &lt;1000ms |
+| `r3` | POST GPS en zona roja → alerta activa | &lt;5000ms |
+| `r8` | Pico GPS 50× + salud listados | GPS &lt;3000ms, listas &lt;500ms |
 
-### k6 (R2 — perfil letra)
+Variables: `BASE_URL` (core, default `:3000`), `GPS_BASE_URL` (default `:8080`), `DURATION`, `BOOKINGS_PER_MINUTE`, `DRIVER_GPS_VUS`, `FREQUENT_COMPANY_RATE`, `INFREQUENT_COMPANY_RATE`, `LOAD_MULTIPLIER`.
 
-Requiere [k6](https://k6.io/docs/get-started/installation/) instalado localmente.
+Las peticiones usan headers `x-user-id` / `x-user-role` (sin Auth0), alineados con los tests de integración de core.
 
-Perfil según letra: **100 reservas/min** de fondo + **50 conductores** concurrentes (`POST /telemetry/gps` cada 10 s vía gateway) mientras se miden listados y detalle.
-
-Requiere **telemetry** levantado (Docker Compose o `npm run telemetry:dev` + gateway). Tras `npm run seed:volume` con `TELEMETRY_DATABASE_URL`, los VUs 1–50 reciben **201** en GPS; sin seed, **403** (dispositivo no registrado).
-
-```bash
-# Requiere seed previo (~50k reservas)
-npm run seed:volume
-
-# Core directo para lecturas; GPS vía gateway :8080 (default GPS_BASE_URL)
-npm run bench:r2:k6
-
-# Todo vía gateway (recomendado con Docker)
-npm run bench:r2:k6:gateway
-
-# Stress (5 min, más VUs lectores)
-npm run bench:r2:k6:stress
-
-# Escenarios individuales
-k6 run deployment/k6/r2-list.js
-k6 run deployment/k6/r2-read.js
-k6 run deployment/k6/r2-mixed.js
-```
-
-Variables: `BASE_URL`, `GPS_BASE_URL` (default `http://localhost:8080` si `BASE_URL` no es gateway), `CUSTOMER_ID`, `BOOKING_ID`, `DURATION`, `BOOKINGS_PER_MINUTE` (default 100), `DRIVER_GPS_VUS` (default 50), `GPS_INTERVAL_SECONDS` (default 10), `CUSTOMER_LIST_VUS`, `OPERATOR_QUEUE_VUS`, `BOOKING_DETAIL_VUS`.
-
-Objetivos R2: listados (cliente y cola operador) p95 &lt; 500 ms, detalle por id p95 &lt; 300 ms.
-
-### k6 (R3 — alertas F15/F16 en &lt; 5 s)
-
-Mide el tiempo **POST `/telemetry/gps` dentro de zona roja → GET `/telemetry/alerts` con `red_zone_entry` activa**. Umbral k6: **p95 &lt; 5000 ms**.
-
-Requiere flota GPS + zona roja de benchmark (el seed las crea cuando `--gps-drivers` &gt; 0):
-
-```bash
-TELEMETRY_DATABASE_URL=postgres://move:move@localhost:5433/move_telemetry \
-  npm run seed:volume -- --bookings 100 --gps-drivers 20 --clean
-
-npm run bench:r3:k6:gateway
-```
-
-Variables: `GPS_BASE_URL`, `SEED_PREFIX` (default `loadtest`), `R3_VUS`, `R3_ITERATIONS`.
-
-### k6 (R8 — pico GPS 50×)
-
-Simula **50×** el throughput nominal de GPS (50 conductores / 10 s ≈ 5 req/s → **250 req/s**) reutilizando los mismos `k6-gps-vu-*` del seed. Comprueba que telemetry ingiere y que listados de bookings siguen bajo SLA R2.
-
-```bash
-TELEMETRY_DATABASE_URL=postgres://move:move@localhost:5433/move_telemetry \
-  npm run seed:volume -- --bookings 5000 --gps-drivers 50 --clean
-
-npm run bench:r8:k6:gateway
-
-# Prueba rápida local (×5, 30 s)
-npm run bench:r8:k6:smoke
-```
-
-Variables: `LOAD_MULTIPLIER` (default 50), `BASE_DRIVERS`, `BASE_INTERVAL_SECONDS`, `DURATION`, `R8_GPS_P95_MS` (default 3000), `R8_GPS_FAIL_RATE` (default 0.02), `BOOKING_HEALTH_VUS`.
+**R10 (comparación de clasificadores F4.1)** queda aparte: no usa k6 ni el seed de carga. Es el script `npm run bench:r10:classify` (`scripts/benchmark-classification-strategies.ts`), que compara estrategias `keyword` / `semantic` / `llm` con casos etiquetados y requiere Ollama si probás `llm`. Ver sección de clasificación más arriba en este README.
