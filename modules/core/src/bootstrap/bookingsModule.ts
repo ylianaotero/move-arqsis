@@ -14,6 +14,8 @@ import {
     type GoodsClassifier,
     type PreRegisteredGoodsProvider,
     type OperatorNotifier,
+    type FrequentCustomerRanking,
+    type CompanyBookingObserver,
 } from '@move/bookings';
 import type { EventPublisher } from '@move/shared/application';
 import {
@@ -49,6 +51,9 @@ export interface CreateBookingsModuleOptions {
     categorySnapshotProvider?: BookingCategorySnapshotProvider;
     /** Resolves F8 cost surcharges for F5 quoting. */
     surchargeResolver?: CategorySurchargeResolver;
+    /** R1: weekly enterprise customer ranking (top-N frequent tier). */
+    frequentCustomerRanking?: FrequentCustomerRanking;
+    companyBookingObserver?: CompanyBookingObserver;
 }
 
 export interface BookingsModule {
@@ -63,6 +68,7 @@ export interface BookingsModule {
     individualStrategyId: ClassificationStrategyId;
     categories: MoveCategory[];
     categoriesCount: number;
+    frequentCustomerRanking?: FrequentCustomerRanking;
 }
 
 export async function createBookingsModule(
@@ -114,6 +120,8 @@ export async function createBookingsModule(
         eventPublisher: crossContainerEventPublisher,
         categorySnapshotProvider,
         quoteBooking,
+        frequentCustomerRanking: options.frequentCustomerRanking,
+        companyBookingObserver: options.companyBookingObserver,
     });
 
     const classifyBookingByOperator = new ClassifyBookingByOperator({
@@ -144,6 +152,7 @@ export async function createBookingsModule(
         individualStrategyId,
         categories,
         categoriesCount: categories.length,
+        frequentCustomerRanking: options.frequentCustomerRanking,
     };
 }
 

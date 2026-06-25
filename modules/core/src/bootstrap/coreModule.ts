@@ -7,6 +7,7 @@ import {
     PostgresBookingRepository,
     type AssignedResourcesStore,
     type BookingRepository,
+    type FrequentCustomerRanking,
 } from '@move/bookings';
 import {
     PostgresCategoryRepository,
@@ -33,6 +34,8 @@ import { createBookingsModule, type BookingsModule } from './bookingsModule';
 import { createCatalogModule, type CatalogModule } from './catalogModule';
 import { createPreRegisteredGoodsProvider } from './preRegisteredGoodsProvider';
 import { createBookingRuleUsageChecker } from './bookingRuleUsageChecker';
+import { createFrequentCustomerRankingWiring } from './frequentCustomerRanking';
+import { createPrometheusCompanyBookingObserver } from './prometheusCompanyBookingObserver';
 import { registerCustomerRejectionHandler } from './customerRejectionHandler';
 import { registerTransferAssignedHandler } from './transferAssignedHandler';
 import { ObservedLlmProvider } from '../infrastructure/ObservedLlmProvider';
@@ -55,6 +58,7 @@ export interface CoreModule {
     eventBus: EventBus;
     customerNotifier: InMemoryCustomerNotifier;
     assignedResourcesStore: AssignedResourcesStore;
+    frequentCustomerRanking: FrequentCustomerRanking;
 }
 
 export async function createCoreModule(
@@ -103,14 +107,27 @@ export async function createCoreModule(
         registerTransferAssignedHandler(options.eventSubscriber, assignedResourcesStore);
     }
     let refreshClassifierCategories: () => Promise<void> = async () => {};
+    const cacheStore = corePool ? await createOptionalCacheStore() : undefined;
 
     const catalogModule =
         options.catalogModule ??
         (await createDefaultCatalogModule(
             bookingRepository,
             corePool,
-            () => refreshClassifierCategories()
+            () => refreshClassifierCategories(),
+            cacheStore
         ));
+
+    const { ranking: frequentCustomerRanking } = await createFrequentCustomerRankingWiring({
+        pool: corePool,
+        cache: cacheStore,
+        catalogReader: catalogModule.catalogReader,
+        metrics: options.observability?.metrics,
+    });
+
+    const companyBookingObserver = options.observability
+        ? createPrometheusCompanyBookingObserver(options.observability.metrics)
+        : undefined;
 
     const bookingsModule = options.bookingsModule
         ? await options.bookingsModule(catalogModule)
@@ -120,6 +137,8 @@ export async function createCoreModule(
               crossContainerEventPublisher,
               localEventPublisher: localEventBus,
               operatorNotifier: new EventBusOperatorNotifier(localEventBus),
+              frequentCustomerRanking,
+              companyBookingObserver,
               providers: options.observability
                   ? {
                         llmProvider: new ObservedLlmProvider(
@@ -152,13 +171,15 @@ export async function createCoreModule(
         eventBus: localEventBus,
         customerNotifier,
         assignedResourcesStore,
+        frequentCustomerRanking,
     };
 }
 
 async function createDefaultCatalogModule(
     bookingRepository: BookingRepository,
     corePool?: ReturnType<typeof createPgPool>,
-    onCategoriesChanged?: () => Promise<void>
+    onCategoriesChanged?: () => Promise<void>,
+    cacheStore?: Awaited<ReturnType<typeof createOptionalCacheStore>>
 ): Promise<CatalogModule> {
     const ruleUsageChecker = createBookingRuleUsageChecker(bookingRepository);
 
@@ -169,7 +190,7 @@ async function createDefaultCatalogModule(
     const pgCategoryRepository = new PostgresCategoryRepository(corePool);
     const existingCategories = await pgCategoryRepository.list();
 
-    const cacheStore = await createOptionalCacheStore();
+    const resolvedCacheStore = cacheStore ?? (await createOptionalCacheStore());
 
     return createCatalogModule({
         ruleUsageChecker,
@@ -177,7 +198,7 @@ async function createDefaultCatalogModule(
         categoryRuleRepository: new PostgresCategoryRuleRepository(corePool),
         companyPreRegistrationRepository: new PostgresCompanyPreRegistrationRepository(corePool),
         nextAdminCategoryId: nextAdminCategoryId(existingCategories),
-        cacheStore,
+        cacheStore: resolvedCacheStore,
         cacheTtlSeconds: resolveRedisCacheTtlSeconds(),
         onCategoriesChanged,
     });
