@@ -77,6 +77,7 @@ services:
       - TELEMETRY_URL=http://telemetry:3200
       - DATABASE_URL=postgres://move:move@postgres-users:5432/move
       - PG_POOL_MAX=5
+      - PAYMENTS_URL=http://payments:3300
     env_file:
       - ../modules/api/.env
     ports:
@@ -89,6 +90,8 @@ services:
       transfers:
         condition: service_started
       telemetry:
+        condition: service_started
+      payments:
         condition: service_started
 
   core:
@@ -248,8 +251,57 @@ services:
       - api
     restart: unless-stopped
 
+  postgres-payments:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: move
+      POSTGRES_PASSWORD: move
+      POSTGRES_DB: move_payments
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres-payments-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U move -d move_payments"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  migrate-payments:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.migrate-payments
+    environment:
+      PAYMENTS_DATABASE_URL: postgres://move:move@postgres-payments:5432/move_payments
+    depends_on:
+      postgres-payments:
+        condition: service_healthy
+    restart: "no"
+
+  payments:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.payments      
+    env_file:
+      - ../modules/payments/.env
+    environment:
+      - PORT=3300
+      - PAYMENTS_DATABASE_URL=postgres://move:move@postgres-payments:5432/move_payments
+      - RABBITMQ_URL=amqp://move:move@rabbitmq:5672
+      - PG_POOL_MAX=5
+    ports:
+      - "3300:3300"
+    depends_on:
+      migrate-payments:
+        condition: service_completed_successfully
+      postgres-payments:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
 volumes:
   postgres-data:
   postgres-telemetry-data:
   postgres-users-data:
   ollama-data:
+  postgres-payments-data:
