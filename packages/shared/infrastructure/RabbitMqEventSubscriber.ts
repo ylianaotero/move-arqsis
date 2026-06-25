@@ -1,8 +1,8 @@
 import type { Channel, ChannelModel, ConsumeMessage } from 'amqplib';
-import amqp from 'amqplib';
 
 import type { DomainEvent, EventSubscriber } from '../application/EventBus';
 
+import { connectAmqpWithRetry } from './amqpConnect';
 import { deserializeDomainEvent } from './RabbitMqEventPublisher';
 import { MOVE_EVENTS_EXCHANGE } from './rabbitMqConfig';
 
@@ -45,7 +45,7 @@ export class RabbitMqEventSubscriber implements EventSubscriber {
             return;
         }
 
-        this.connection = await amqp.connect(this.url);
+        this.connection = await connectAmqpWithRetry(this.url);
         this.connection.on('error', (error) => {
             console.error('[rabbitmq] subscriber connection error', error);
         });
