@@ -1,8 +1,13 @@
 import express, { type Express, type Request, type Response } from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
+import {
+    setupServiceObservability,
+    type ServiceObservability,
+} from '@move/shared/infrastructure';
 import { createAuthRouter } from './http/controllers/AuthController';
 import { createUsersRouter } from './http/controllers/UsersController';
 import { createAuthMiddleware } from './infrastructure/auth0/Auth0Middleware';
+import { Auth0Client } from './infrastructure/auth0/Auth0Client';
 import { UserRepository } from './domain/User';
 
 export interface GatewayTargets {
@@ -14,13 +19,26 @@ export interface GatewayTargets {
     telemetry: string;
 }
 
+export interface GatewayAppResult {
+    app: Express;
+    observability: ServiceObservability;
+}
+
 /**
  * MOVE HTTP gateway: the single external entry point. It hosts no domain logic; each path prefix is
  * forwarded over the network to the service that owns it (ADR 002). `api` runs in its own container
  * and consumes the other services by URL, so it does not depend on them at build time.
  */
-export function createGatewayApp(targets: GatewayTargets, userRepository: UserRepository): Express {
+export function createGatewayApp(
+    targets: GatewayTargets,
+    userRepository: UserRepository
+): GatewayAppResult {
     const app = express();
+    const observability = setupServiceObservability(app, 'api-gateway');
+    const auth0Client = new Auth0Client({
+        logger: observability.logger,
+        metrics: observability.metrics,
+    });
 
     app.get('/health', (_req: Request, res: Response) => {
         res.status(200).json({ status: 'ok', service: 'api-gateway' });
@@ -28,7 +46,10 @@ export function createGatewayApp(targets: GatewayTargets, userRepository: UserRe
 
     const authMiddleware = createAuthMiddleware(userRepository);
     const usersRouter = createUsersRouter(userRepository, authMiddleware);
-    const authRouter = createAuthRouter(userRepository);
+    const authRouter = createAuthRouter(userRepository, {
+        logger: observability.logger,
+        auth0Client,
+    });
 
     app.use('/auth', authRouter);
     app.use('/users', usersRouter);
@@ -44,6 +65,7 @@ export function createGatewayApp(targets: GatewayTargets, userRepository: UserRe
             res.status(401).json({ error: 'Invalid or missing token' });
             return;
         }
+        observability.logger.error({ err: err?.message ?? 'unknown' }, 'gateway error');
         res.status(500).json({ error: 'Internal server error' });
     });
 
@@ -51,7 +73,7 @@ export function createGatewayApp(targets: GatewayTargets, userRepository: UserRe
         res.status(404).json({ error: 'Not found' });
     });
 
-    return app;
+    return { app, observability };
 }
 
 function createPrefixProxy(target: string, prefix: string) {

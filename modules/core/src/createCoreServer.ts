@@ -1,6 +1,11 @@
 import { createServer, type Server } from 'http';
 
-import { RabbitMqEventSubscriber, resolveRabbitMqUrl } from '@move/shared/infrastructure';
+import {
+    createServiceObservability,
+    RabbitMqEventSubscriber,
+    registerDomainEventObserver,
+    resolveRabbitMqUrl,
+} from '@move/shared/infrastructure';
 
 import { createCoreModule, type CreateCoreModuleOptions } from './bootstrap/coreModule';
 import { createCoreApp } from './http/createCoreApp';
@@ -17,6 +22,7 @@ export interface CreateCoreServerOptions extends CreateCoreModuleOptions {
 export async function createCoreServer(options: CreateCoreServerOptions = {}): Promise<Server> {
     const { startCrossContainerSubscriber = true, ...moduleOptions } = options;
 
+    const observability = createServiceObservability('core');
     const rabbitMqUrl = resolveRabbitMqUrl();
     const crossContainerSubscriber =
         startCrossContainerSubscriber && rabbitMqUrl
@@ -26,7 +32,16 @@ export async function createCoreServer(options: CreateCoreServerOptions = {}): P
     const coreModule = await createCoreModule({
         ...moduleOptions,
         eventSubscriber: crossContainerSubscriber,
+        observability,
     });
+
+    if (crossContainerSubscriber) {
+        registerDomainEventObserver(
+            crossContainerSubscriber,
+            observability.logger,
+            observability.metrics
+        );
+    }
 
     if (
         crossContainerSubscriber instanceof RabbitMqEventSubscriber &&
@@ -35,5 +50,6 @@ export async function createCoreServer(options: CreateCoreServerOptions = {}): P
         await crossContainerSubscriber.start();
     }
 
-    return createServer(createCoreApp(coreModule));
+    const { app } = createCoreApp(coreModule, observability);
+    return createServer(app);
 }

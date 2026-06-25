@@ -1,4 +1,4 @@
-import { SystemClock, UuidGenerator, createPgPool, RabbitMqEventPublisher, resolveRabbitMqUrl, RabbitMqEventSubscriber } from '@move/shared/infrastructure';
+import { SystemClock, UuidGenerator, createPgPool, ObservedEventPublisher, RabbitMqEventPublisher, resolveRabbitMqUrl, RabbitMqEventSubscriber, registerDomainEventObserver, type ServiceObservability } from '@move/shared/infrastructure';
 import type { EventPublisher, EventSubscriber } from '@move/shared/application';
 
 import { DetectGpsSituations } from '../application/DetectGpsSituations';
@@ -88,6 +88,7 @@ export function createTelemetryModule(options: CreateTelemetryModuleOptions = {}
 export interface CreateTelemetryRuntimeOptions extends CreateTelemetryModuleOptions {
     eventSubscriber?: EventSubscriber;
     skipBootstrapSync?: boolean;
+    observability?: ServiceObservability;
 }
 
 export async function bootstrapTelemetryRuntime(
@@ -100,15 +101,30 @@ export async function bootstrapTelemetryRuntime(
         options.skipBootstrapSync ?? process.env.TELEMETRY_SKIP_BOOTSTRAP_SYNC === '1';
 
     const rabbitMqUrl = resolveRabbitMqUrl();
-    const eventPublisher =
+    const rawEventPublisher =
         options.eventPublisher ??
         (rabbitMqUrl ? new RabbitMqEventPublisher(rabbitMqUrl) : undefined);
+    const eventPublisher =
+        rawEventPublisher && options.observability
+            ? new ObservedEventPublisher(
+                  rawEventPublisher,
+                  options.observability.logger,
+                  options.observability.metrics
+              )
+            : rawEventPublisher;
     const eventSubscriber =
         options.eventSubscriber ??
         (rabbitMqUrl ? new RabbitMqEventSubscriber(rabbitMqUrl, 'move.telemetry') : undefined);
 
     if (eventSubscriber) {
         registerTelemetryProjectionHandlers(eventSubscriber, projection);
+        if (options.observability) {
+            registerDomainEventObserver(
+                eventSubscriber,
+                options.observability.logger,
+                options.observability.metrics
+            );
+        }
         if (eventSubscriber instanceof RabbitMqEventSubscriber) {
             await eventSubscriber.start();
         }
@@ -118,10 +134,17 @@ export async function bootstrapTelemetryRuntime(
         try {
             await seedTelemetryProjectionFromTransfers(projection, transfersBaseUrl);
         } catch (error) {
-            console.warn(
-                'Telemetry bootstrap sync from transfers failed — projection may be incomplete until RabbitMQ events arrive.',
-                error
-            );
+            if (options.observability) {
+                options.observability.logger.warn(
+                    { err: error instanceof Error ? error.message : String(error) },
+                    'telemetry bootstrap sync from transfers failed'
+                );
+            } else {
+                console.warn(
+                    'Telemetry bootstrap sync from transfers failed — projection may be incomplete until RabbitMQ events arrive.',
+                    error
+                );
+            }
         }
     }
 

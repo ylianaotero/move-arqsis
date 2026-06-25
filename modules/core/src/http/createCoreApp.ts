@@ -3,6 +3,10 @@ import express, { type Express, type Request, type Response } from 'express';
 import type { BookingsModule } from '../bootstrap/bookingsModule';
 import type { CatalogModule } from '../bootstrap/catalogModule';
 import type { AssignedResourcesStore } from '@move/bookings';
+import {
+    setupServiceObservability,
+    type ServiceObservability,
+} from '@move/shared/infrastructure';
 import { errorHandler } from './middleware/errorHandler';
 import { createRouter } from './router';
 
@@ -14,8 +18,14 @@ export interface CoreAppDeps {
     assignedResourcesStore: AssignedResourcesStore;
 }
 
-export function createCoreApp(deps: CoreAppDeps): Express {
+export interface CoreAppResult {
+    app: Express;
+    observability: ServiceObservability;
+}
+
+export function createCoreApp(deps: CoreAppDeps, existingObservability?: ServiceObservability): CoreAppResult {
     const app = express();
+    const observability = setupServiceObservability(app, 'core', existingObservability);
 
     app.use(express.json({ limit: MAX_BODY_SIZE }));
     app.use(createRouter(deps));
@@ -25,5 +35,5 @@ export function createCoreApp(deps: CoreAppDeps): Express {
     });
     app.use(errorHandler);
 
-    return app;
+    return { app, observability };
 }

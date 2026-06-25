@@ -1,8 +1,12 @@
 import { Request, Response } from 'express';
+import type { Logger } from '@move/shared/application';
 import { ProcessPaymentUseCase } from '../../application/ProcessPaymentUseCase';
 
 export class PaymentController {
-    constructor(private readonly processPaymentUseCase: ProcessPaymentUseCase) {}
+    constructor(
+        private readonly processPaymentUseCase: ProcessPaymentUseCase,
+        private readonly logger?: Logger
+    ) {}
 
     async process(req: Request, res: Response): Promise<void> {
         try {
@@ -17,12 +21,12 @@ export class PaymentController {
                 amount,
                 currency,
                 customId,
-                paymentMethodId
+                paymentMethodId,
             });
 
             res.status(200).json(result);
         } catch (error: any) {
-            console.error('Error processing payment:', error);
+            this.logger?.error({ err: error?.message ?? error }, 'payment processing failed');
             res.status(500).json({ error: 'Internal server error' });
         }
     }
