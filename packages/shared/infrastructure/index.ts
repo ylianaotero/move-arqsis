@@ -28,3 +28,4 @@ export {
 } from './pgPoolConfig';
 export type { PgPoolOptions } from './pgPoolConfig';
 export * from './http/requireRole';
+export * from './observability';
