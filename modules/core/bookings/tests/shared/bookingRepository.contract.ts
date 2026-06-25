@@ -17,6 +17,7 @@ export function sampleBooking(overrides: Partial<Booking> = {}): Booking {
         status: BookingStatus.ReadyForPayment,
         cost: null,
         createdAt: new Date('2026-01-01T12:00:00Z'),
+        updatedAt: new Date('2026-01-01T12:00:00Z'),
         ...overrides,
     };
 }
