@@ -1,7 +1,14 @@
 import express, { type Express, type Request, type Response } from 'express';
 import { createServer, type Server } from 'http';
 
-import { resolveRabbitMqUrl, RabbitMqEventSubscriber } from '@move/shared/infrastructure';
+import {
+    createServiceObservability,
+    resolveRabbitMqUrl,
+    RabbitMqEventSubscriber,
+    registerDomainEventObserver,
+    setupServiceObservability,
+    type ServiceObservability,
+} from '@move/shared/infrastructure';
 
 import {
     createTransfersModule,
@@ -16,8 +23,12 @@ import { createZonesRouter } from './zonesRouter';
 const MAX_BODY_SIZE = '1mb';
 
 /** Builds the transfers HTTP app: health probe, transfers, vehicles and zones. */
-export function createTransfersApp(module: TransfersModule): Express {
+export function createTransfersApp(
+    module: TransfersModule,
+    existingObservability?: ServiceObservability
+): Express {
     const app = express();
+    setupServiceObservability(app, 'transfers', existingObservability);
     app.use(express.json({ limit: MAX_BODY_SIZE }));
 
     app.get('/health', (_req: Request, res: Response) => {
@@ -39,6 +50,7 @@ export function createTransfersApp(module: TransfersModule): Express {
 export async function createTransfersServer(
     options: CreateTransfersModuleOptions = {}
 ): Promise<Server> {
+    const observability = createServiceObservability('transfers');
     const rabbitMqUrl = resolveRabbitMqUrl();
     const rabbitSubscriber = rabbitMqUrl
         ? new RabbitMqEventSubscriber(rabbitMqUrl, 'move.transfers')
@@ -50,8 +62,13 @@ export async function createTransfersServer(
     });
 
     if (rabbitSubscriber) {
+        registerDomainEventObserver(
+            rabbitSubscriber,
+            observability.logger,
+            observability.metrics
+        );
         await rabbitSubscriber.start();
     }
 
-    return createServer(createTransfersApp(module));
+    return createServer(createTransfersApp(module, observability));
 }

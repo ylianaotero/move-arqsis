@@ -16,6 +16,8 @@ Topología de despliegue de la arquitectura *service based* (ver [ADR 002](../do
 | `migrate-telemetry` | Migraciones SQL `move_telemetry` (one-shot) | — | `internal` | `deployment/Dockerfile.migrate-telemetry` |
 | `gps-simulator` | Cliente simulado GPS (F14 demo) | — | `edge` (solo `api`) | `deployment/Dockerfile.gps-simulator` |
 | `ollama` / `ollama-pull` | Modelo local para clasificación `llm` (R10); perfil Compose `llm` | — | `internal` | imagen oficial `ollama/ollama` |
+| `prometheus` | Scrape y persistencia de métricas (R4) | **9090** | `edge` + `internal` | imagen oficial `prom/prometheus` |
+| `grafana` | Dashboard MOVE Observability (R4) | **3001** | `edge` + `internal` | imagen oficial `grafana/grafana` |
 
 Cada servicio de aplicación corre en **su propio contenedor/proceso** (R7/R8). La persistencia relacional usa **PostgreSQL** ([ADR 005](../docs/adrs/005-almacenamiento-y-motores.md)): `core` y `transfers` reciben `DATABASE_URL` y comparten la instancia `postgres` con **schemas separados por servicio desplegable** (`core` para `bookings`+`catalog`, `transfers` — las tablas se crean en el Paso 2 de migraciones).
 
@@ -62,6 +64,29 @@ Compose define dos redes:
 Solo **`api` publica el puerto `8080`** al host. Los demás servicios no son alcanzables desde la máquina host ni desde internet; `api` los consume por DNS interno (`http://core:3000`, etc.). `gps-simulator` está en `edge` (no en `internal`): modela un cliente externo y solo llama a `http://api:8080` — no accede directo a `core`/`transfers`/`telemetry`.
 
 Para depurar Postgres/RabbitMQ desde el host: `docker compose exec postgres psql -U move -d move` (o el contenedor correspondiente).
+
+### Observabilidad (R4)
+
+Cada servicio expone métricas Prometheus en `GET /metrics` (implementación en `@move/shared/infrastructure/observability`). Las métricas en RAM del proceso son volátiles; **Prometheus** las scrapea cada 15 s y las persiste en el volumen `prometheus-data`.
+
+| URL (host) | Uso |
+| ---------- | --- |
+| http://localhost:8080/metrics | Métricas del gateway (único servicio de app publicado además de payments) |
+| http://localhost:9090 | UI de Prometheus (targets, consultas PromQL) |
+| http://localhost:3001 | Grafana — usuario `move` / contraseña `move`. Tras login abre el dashboard **MOVE Observability (R4)** (o menú **Dashboards → MOVE**). |
+
+**Si Prometheus o Grafana “se ven vacíos”**
+
+- **Prometheus (`9090`)** no muestra gráficos en la portada. Ir a **Status → Targets** (los 5 servicios deben estar **UP**) o a la pestaña **Graph**, escribir `up` o `http_requests_total` y pulsar **Execute**.
+- **Grafana (`3001`)** la home por defecto no es el dashboard. Ir a **Dashboards → MOVE → MOVE Observability (R4)**. El primer panel debe mostrar 5 targets **UP**; los de `rate(...)` solo tienen curva si hubo tráfico HTTP reciente (healthchecks de Docker ya generan algo en “HTTP requests acumulados”).
+- Para generar datos de negocio: `npm run test:postman`, `npm run demo:reserva` o `npm run demo:gps` contra `localhost:8080`.
+
+Archivos de configuración:
+
+- `deployment/observability/prometheus.yml` — targets `api`, `core`, `transfers`, `telemetry`, `payments`
+- `deployment/observability/grafana/` — provisioning de datasource y dashboard
+
+Ver [ADR 007](../docs/adrs/007-observabilidad-prometheus-grafana.md).
 
 **Arranque y RabbitMQ:** `core`, `transfers` y `telemetry` esperan `rabbitmq` healthy (puerto AMQP 5672 escuchando) y reconectan con backoff (`RABBITMQ_CONNECT_RETRIES` / `RABBITMQ_CONNECT_DELAY_MS`). `api` arranca cuando los tres servicios reportan `/health` OK. Si corrés Newman justo después de `up`, el stack puede tardar ~1–2 min en quedar listo.
 
@@ -176,6 +201,8 @@ Desde el host solo queda expuesto el gateway en **`http://localhost:8080`**. Pos
 ### Simulador GPS
 
 Sube con el stack (`gps-simulator`, red `edge`). Descubre traslados `in_progress` vía gateway (`GET /transfers`, JWT operador con `MOVE_AUTH_PASSWORD` de `modules/api/.env`) y publica posiciones cada 10 s con `POST /telemetry/gps` (sin auth, F14). Con `MOVEMENT_MODE=route` (default) avanza origen → destino usando las coordenadas expuestas por `GET /transfers` (~500 m cada tick). Si el traslado no tiene coords, cae a drift aleatorio en Montevideo. Sin traslados activos, los logs muestran `idle`.
+
+Ocasionalmente (~4 % por tick, configurable) el simulador **se queda quieto ~6 min** en el mismo punto para disparar la alerta F15 de detención prolongada (`TELEMETRY_STOP_MINUTES` en telemetry es 5 por defecto). Variables opcionales: `GPS_PROLONGED_STOP_PROBABILITY`, `GPS_PROLONGED_STOP_MINUTES`, `GPS_PROLONGED_STOP_COOLDOWN_TICKS` (ver logs `prolonged stop started`).
 
 ```bash
 docker compose -f deployment/docker-compose.yml up --build -d

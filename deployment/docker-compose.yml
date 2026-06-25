@@ -348,6 +348,8 @@ services:
       - "5435:5432"
     volumes:
       - postgres-payments-data:/var/lib/postgresql/data
+    networks:
+      - internal
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U move -d move_payments"]
       interval: 3s
@@ -360,6 +362,8 @@ services:
       dockerfile: deployment/Dockerfile.migrate-payments
     environment:
       PAYMENTS_DATABASE_URL: postgres://move:move@postgres-payments:5432/move_payments
+    networks:
+      - internal
     depends_on:
       postgres-payments:
         condition: service_healthy
@@ -378,6 +382,8 @@ services:
       - PG_POOL_MAX=5
     ports:
       - "3300:3300"
+    networks:
+      - internal
     depends_on:
       migrate-payments:
         condition: service_completed_successfully
@@ -386,9 +392,58 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    networks:
+      - edge
+      - internal
+    depends_on:
+      api:
+        condition: service_started
+      core:
+        condition: service_started
+      transfers:
+        condition: service_started
+      telemetry:
+        condition: service_started
+      payments:
+        condition: service_started
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: move
+      GF_SECURITY_ADMIN_PASSWORD: move
+      GF_USERS_DEFAULT_THEME: light
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/move-r4.json
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3001:3000"
+    networks:
+      - edge
+      - internal
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
 volumes:
   postgres-data:
   postgres-telemetry-data:
   postgres-users-data:
   ollama-data:
   postgres-payments-data:
+  prometheus-data:
+  grafana-data:

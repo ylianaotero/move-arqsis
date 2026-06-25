@@ -10,6 +10,7 @@
  *   npm run demo:gps
  *   BASE_URL=http://localhost:8080 npm run demo:gps
  *   MOVEMENT_MODE=drift npm run demo:gps
+ *   GPS_PROLONGED_STOP_PROBABILITY=0.08 npm run demo:gps
  */
 
 import { advanceAlongRoute, hasRouteCoordinates, type GeoCoordinate } from './gpsRoute';
@@ -56,7 +57,7 @@ interface ActiveDevice {
     destination: TransferRoutePoint;
 }
 
-interface DeviceState {
+export interface DeviceState {
     transferId: string;
     latitude: number;
     longitude: number;
@@ -64,6 +65,10 @@ interface DeviceState {
     headingLng: number;
     movement: 'route' | 'drift' | 'line';
     routeDestination?: GeoCoordinate;
+    /** Ticks left holding position still (prolonged-stop demo). */
+    stopTicksRemaining: number;
+    /** Ticks before another random stop may start. */
+    stopCooldownTicks: number;
 }
 
 interface SimulatorConfig {
@@ -75,6 +80,12 @@ interface SimulatorConfig {
     logLevel: 'debug' | 'info' | 'warn';
     operatorEmail: string;
     authPassword: string;
+    /** Per-tick chance to start a prolonged stop while moving (0 disables). */
+    prolongedStopProbability: number;
+    /** How long to hold position when a stop starts (minutes). */
+    prolongedStopMinutes: number;
+    prolongedStopDurationTicks: number;
+    prolongedStopCooldownTicks: number;
 }
 
 function loadConfig(): SimulatorConfig {
@@ -93,9 +104,20 @@ function loadConfig(): SimulatorConfig {
         process.env.AUTH_PASSWORD ??
         '';
 
+    const intervalMs = GPS_INTERVAL_MS;
+    const prolongedStopMinutes = readPositiveInt(process.env.GPS_PROLONGED_STOP_MINUTES, 6);
+    const prolongedStopProbability = readProbability(
+        process.env.GPS_PROLONGED_STOP_PROBABILITY,
+        0.04
+    );
+    const prolongedStopCooldownTicks = readPositiveInt(
+        process.env.GPS_PROLONGED_STOP_COOLDOWN_TICKS,
+        90
+    );
+
     return {
         baseUrl: (process.env.BASE_URL ?? DEFAULT_BASE_URL).replace(/\/$/, ''),
-        intervalMs: GPS_INTERVAL_MS,
+        intervalMs,
         vehiclesCacheMs: vehiclesCacheSeconds * 1000,
         movementMode,
         routeSpeedMeters: readPositiveInt(
@@ -105,6 +127,10 @@ function loadConfig(): SimulatorConfig {
         logLevel,
         operatorEmail: process.env.GPS_OPERATOR_EMAIL ?? 'operator@move.com',
         authPassword,
+        prolongedStopProbability,
+        prolongedStopMinutes,
+        prolongedStopDurationTicks: minutesToTicks(prolongedStopMinutes, intervalMs),
+        prolongedStopCooldownTicks,
     };
 }
 
@@ -114,6 +140,21 @@ function readPositiveInt(raw: string | undefined, fallback: number): number {
     }
     const parsed = Number(raw);
     return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
+function readProbability(raw: string | undefined, fallback: number): number {
+    if (!raw) {
+        return fallback;
+    }
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1) {
+        return fallback;
+    }
+    return parsed;
+}
+
+export function minutesToTicks(minutes: number, intervalMs: number): number {
+    return Math.max(2, Math.ceil((minutes * 60_000) / intervalMs));
 }
 
 function log(config: SimulatorConfig, level: 'debug' | 'info' | 'warn', message: string): void {
@@ -136,6 +177,10 @@ function clamp(value: number, min: number, max: number): number {
     return Math.min(max, Math.max(min, value));
 }
 
+function emptyStopFields(): Pick<DeviceState, 'stopTicksRemaining' | 'stopCooldownTicks'> {
+    return { stopTicksRemaining: 0, stopCooldownTicks: 0 };
+}
+
 function initialDriftState(transferId: string): DeviceState {
     const latitude = randomInRange(BBOX.latMin, BBOX.latMax);
     const longitude = randomInRange(BBOX.lngMin, BBOX.lngMax);
@@ -146,6 +191,7 @@ function initialDriftState(transferId: string): DeviceState {
         headingLat: Math.random() > 0.5 ? 1 : -1,
         headingLng: Math.random() > 0.5 ? 1 : -1,
         movement: 'drift',
+        ...emptyStopFields(),
     };
 }
 
@@ -165,6 +211,7 @@ function initialRouteState(
             latitude: destination.latitude!,
             longitude: destination.longitude!,
         },
+        ...emptyStopFields(),
     };
 }
 
@@ -244,6 +291,48 @@ function advancePosition(config: SimulatorConfig, state: DeviceState): DeviceSta
     return advanceDrift(state);
 }
 
+export interface ProlongedStopTickConfig {
+    prolongedStopProbability: number;
+    prolongedStopDurationTicks: number;
+    prolongedStopCooldownTicks: number;
+}
+
+/** Advances one simulator tick: may hold position for prolonged-stop detection (F15). */
+export function tickDevicePosition(
+    movementConfig: SimulatorConfig,
+    state: DeviceState,
+    random: () => number = Math.random
+): DeviceState {
+    if (state.stopTicksRemaining > 0) {
+        const stopTicksRemaining = state.stopTicksRemaining - 1;
+        return {
+            ...state,
+            stopTicksRemaining,
+            ...(stopTicksRemaining === 0
+                ? { stopCooldownTicks: movementConfig.prolongedStopCooldownTicks }
+                : {}),
+        };
+    }
+
+    let next = { ...state };
+    if (next.stopCooldownTicks > 0) {
+        next = { ...next, stopCooldownTicks: next.stopCooldownTicks - 1 };
+    }
+
+    if (
+        movementConfig.prolongedStopProbability > 0 &&
+        next.stopCooldownTicks === 0 &&
+        random() < movementConfig.prolongedStopProbability
+    ) {
+        return {
+            ...next,
+            stopTicksRemaining: movementConfig.prolongedStopDurationTicks,
+        };
+    }
+
+    return advancePosition(movementConfig, next);
+}
+
 async function fetchJson<T>(url: string, accessToken?: string): Promise<T> {
     const headers: Record<string, string> = {};
     if (accessToken) {
@@ -298,7 +387,9 @@ class GpsSimulator {
             this.config,
             'info',
             `Starting (baseUrl=${this.config.baseUrl}, interval=${this.config.intervalMs}ms, ` +
-                `movement=${this.config.movementMode}, routeStep=${this.config.routeSpeedMeters}m)`
+                `movement=${this.config.movementMode}, routeStep=${this.config.routeSpeedMeters}m, ` +
+                `prolongedStopP=${this.config.prolongedStopProbability}, ` +
+                `prolongedStopMin=${this.config.prolongedStopMinutes})`
         );
         log(this.config, 'info', 'Waiting for in_progress transfers — create them via Postman/operador.');
 
@@ -403,8 +494,26 @@ class GpsSimulator {
             );
         }
 
-        const next = advancePosition(this.config, state);
+        const previous = state;
+        const next = tickDevicePosition(this.config, state);
         this.deviceStates.set(device.gpsDeviceId, next);
+
+        if (next.stopTicksRemaining > 0 && previous.stopTicksRemaining === 0) {
+            log(
+                this.config,
+                'info',
+                `Device ${device.gpsDeviceId} prolonged stop started (~${this.config.prolongedStopMinutes} min) ` +
+                    `at lat=${next.latitude.toFixed(5)} lng=${next.longitude.toFixed(5)}`
+            );
+        } else if (next.stopTicksRemaining === 0 && previous.stopTicksRemaining === 1) {
+            log(this.config, 'info', `Device ${device.gpsDeviceId} resumed movement after prolonged stop`);
+        } else if (next.stopTicksRemaining > 0) {
+            log(
+                this.config,
+                'debug',
+                `Device ${device.gpsDeviceId} holding position (${next.stopTicksRemaining} ticks left)`
+            );
+        }
 
         const recordedAt = new Date().toISOString();
         const response = await fetch(`${this.config.baseUrl}/telemetry/gps`, {
@@ -462,7 +571,12 @@ async function main(): Promise<void> {
     await simulator.run();
 }
 
-main().catch((error) => {
-    console.error('[gps-simulator] Fatal error:', error);
-    process.exit(1);
-});
+const isCliEntry =
+    typeof process.argv[1] === 'string' && process.argv[1].includes('gps-simulator');
+
+if (isCliEntry) {
+    main().catch((error) => {
+        console.error('[gps-simulator] Fatal error:', error);
+        process.exit(1);
+    });
+}

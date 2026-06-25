@@ -1,11 +1,18 @@
 import Stripe from 'stripe';
+import type { Logger } from '@move/shared/application';
+import { logExternalCall, type MoveMetricsRegistry } from '@move/shared/infrastructure';
 import { PaymentGateway, ProcessPaymentRequest, ProcessPaymentResult } from '../../domain/PaymentGateway';
 import { PaymentStatus } from '../../domain/Payment';
+
+export interface StripePaymentAdapterOptions {
+    logger?: Logger;
+    metrics?: MoveMetricsRegistry;
+}
 
 export class StripePaymentAdapter implements PaymentGateway {
     private stripe: Stripe;
 
-    constructor(secretKey: string) {
+    constructor(secretKey: string, private readonly options: StripePaymentAdapterOptions = {}) {
         this.stripe = new Stripe(secretKey, {
             apiVersion: '2025-02-24.acacia',
         });
@@ -13,48 +20,64 @@ export class StripePaymentAdapter implements PaymentGateway {
 
     async processPayment(request: ProcessPaymentRequest): Promise<ProcessPaymentResult> {
         try {
-            // Convert amount to cents (Stripe requires integer amounts in the smallest currency unit)
+            const result = await this.callStripe(request);
+            return result;
+        } catch (error: any) {
+            if (this.options.logger) {
+                this.options.logger.error({ target: 'stripe', err: error }, 'stripe payment failed');
+            } else {
+                console.error('Stripe Error:', error);
+            }
+            if (error.type === 'StripeCardError') {
+                return {
+                    status: PaymentStatus.REJECTED,
+                    externalId: error.payment_intent?.id,
+                    operationMessage: error.message || 'Card declined',
+                };
+            }
+
+            return {
+                status: PaymentStatus.ERROR,
+                operationMessage: error.message || 'Error communicating with Stripe',
+            };
+        }
+    }
+
+    private async callStripe(request: ProcessPaymentRequest): Promise<ProcessPaymentResult> {
+        const execute = async () => {
             const amountInCents = Math.round(request.amount * 100);
 
             const params: Stripe.PaymentIntentCreateParams = {
                 amount: amountInCents,
                 currency: request.currency.toLowerCase(),
                 metadata: {
-                    customId: request.customId
-                }
+                    customId: request.customId,
+                },
             };
 
-            // If a payment method is provided, attempt to confirm synchronously (e.g. for testing)
             if (request.paymentMethodId) {
                 params.payment_method = request.paymentMethodId;
                 params.confirm = true;
                 params.automatic_payment_methods = {
                     enabled: true,
-                    allow_redirects: 'never'
+                    allow_redirects: 'never',
                 };
             }
 
             const paymentIntent = await this.stripe.paymentIntents.create(params);
-
             return this.mapStripeStatusToPaymentResult(paymentIntent);
+        };
 
-        } catch (error: any) {
-            console.error('Stripe Error:', error);
-            // Check if it's a card error (declined)
-            if (error.type === 'StripeCardError') {
-                return {
-                    status: PaymentStatus.REJECTED,
-                    externalId: error.payment_intent?.id,
-                    operationMessage: error.message || 'Card declined'
-                };
-            }
-
-            // Other errors (network, API, etc.)
-            return {
-                status: PaymentStatus.ERROR,
-                operationMessage: error.message || 'Error communicating with Stripe'
-            };
+        if (this.options.logger && this.options.metrics) {
+            return logExternalCall(
+                this.options.logger,
+                this.options.metrics,
+                { target: 'stripe', operation: 'payment_intents.create' },
+                execute
+            );
         }
+
+        return execute();
     }
 
     private mapStripeStatusToPaymentResult(paymentIntent: Stripe.PaymentIntent): ProcessPaymentResult {

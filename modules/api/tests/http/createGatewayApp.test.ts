@@ -30,7 +30,7 @@ beforeEach(async () => {
             telemetry: 'http://127.0.0.1:3200',
         },
         stubUserRepository
-    );
+    ).app;
     server = createServer(app);
     await new Promise<void>((resolve) => {
         server.listen(0, '127.0.0.1', resolve);
@@ -72,7 +72,7 @@ describe('createGatewayApp', () => {
                     telemetry: 'http://127.0.0.1:3200',
                 },
                 stubUserRepository
-            )
+            ).app
         );
         const gatewayPort = await listen(gatewayServer);
 

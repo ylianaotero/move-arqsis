@@ -35,7 +35,7 @@ function main(): void {
     const pool = createPgPool(databaseUrl, "api");
     const userRepository = new PostgresUserRepository(pool);
 
-    const app = createGatewayApp({ core, transfers, telemetry }, userRepository);
+    const app = createGatewayApp({ core, transfers, telemetry }, userRepository).app;
 
     app.listen(port, () => {
         console.log(

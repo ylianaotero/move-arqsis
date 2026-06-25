@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import Stripe from 'stripe';
+import type { Logger } from '@move/shared/application';
 import { PaymentRepository } from '../../domain/PaymentRepository';
 import { PaymentStatus } from '../../domain/Payment';
 import { EventPublisher } from '@move/shared/application';
@@ -11,7 +12,8 @@ export class StripeWebhookController {
         secretKey: string,
         private readonly webhookSecret: string,
         private readonly paymentRepository: PaymentRepository,
-        private readonly eventBus: EventPublisher
+        private readonly eventBus: EventPublisher,
+        private readonly logger?: Logger
     ) {
         this.stripe = new Stripe(secretKey, {
             apiVersion: '2025-02-24.acacia',
@@ -31,7 +33,10 @@ export class StripeWebhookController {
             // requires the raw body (Buffer) from express
             event = this.stripe.webhooks.constructEvent(req.body, sig, this.webhookSecret);
         } catch (err: any) {
-            console.error(`Webhook signature verification failed: ${err.message}`);
+            this.logger?.warn(
+                { target: 'stripe', operation: 'webhook.verify', err: err.message },
+                'webhook signature verification failed'
+            );
             res.status(400).send(`Webhook Error: ${err.message}`);
             return;
         }
@@ -44,11 +49,17 @@ export class StripeWebhookController {
                 const paymentIntent = event.data.object as Stripe.PaymentIntent;
                 await this.updatePaymentStatus(paymentIntent.id, PaymentStatus.REJECTED, 'Payment failed via webhook');
             }
-            // we can handle other events if needed
 
+            this.logger?.info(
+                { target: 'stripe', operation: 'webhook', eventType: event.type },
+                'stripe webhook processed'
+            );
             res.json({ received: true });
         } catch (error: any) {
-            console.error('Error processing webhook event:', error);
+            this.logger?.error(
+                { target: 'stripe', operation: 'webhook', err: error?.message ?? error },
+                'webhook processing failed'
+            );
             res.status(500).send('Internal server error processing webhook');
         }
     }
@@ -56,7 +67,7 @@ export class StripeWebhookController {
     private async updatePaymentStatus(externalId: string, status: PaymentStatus, message: string) {
         const payment = await this.paymentRepository.findByExternalId(externalId);
         if (!payment) {
-            console.warn(`Payment not found for externalId: ${externalId}`);
+            this.logger?.warn({ externalId }, 'payment not found for stripe webhook');
             return;
         }
 

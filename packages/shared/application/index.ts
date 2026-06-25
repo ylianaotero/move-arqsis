@@ -1,3 +1,4 @@
+export type { Logger } from './Logger';
 export type { CacheStore } from './CacheStore';
 export type { Clock } from './Clock';
 export type { IdGenerator } from './IdGenerator';

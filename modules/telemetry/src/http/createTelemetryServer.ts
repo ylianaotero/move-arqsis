@@ -2,6 +2,12 @@ import express, { type Express, type Request, type Response } from 'express';
 import { createServer, type Server } from 'http';
 
 import {
+    createServiceObservability,
+    setupServiceObservability,
+    type ServiceObservability,
+} from '@move/shared/infrastructure';
+
+import {
     bootstrapTelemetryRuntime,
     type CreateTelemetryRuntimeOptions,
     type TelemetryModule,
@@ -12,8 +18,12 @@ import { errorHandler } from './middleware/errorHandler';
 
 const MAX_BODY_SIZE = '1mb';
 
-export function createTelemetryApp(module: TelemetryModule): Express {
+export function createTelemetryApp(
+    module: TelemetryModule,
+    existingObservability?: ServiceObservability
+): Express {
     const app = express();
+    setupServiceObservability(app, 'telemetry', existingObservability);
     app.use(express.json({ limit: MAX_BODY_SIZE }));
 
     app.get('/health', (_req: Request, res: Response) => {
@@ -34,6 +44,10 @@ export function createTelemetryApp(module: TelemetryModule): Express {
 export async function createTelemetryServer(
     options: CreateTelemetryRuntimeOptions = {}
 ): Promise<Server> {
-    const { module } = await bootstrapTelemetryRuntime(options);
-    return createServer(createTelemetryApp(module));
+    const observability = createServiceObservability('telemetry');
+    const { module } = await bootstrapTelemetryRuntime({
+        ...options,
+        observability,
+    });
+    return createServer(createTelemetryApp(module, observability));
 }

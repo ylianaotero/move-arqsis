@@ -14,14 +14,17 @@ import {
     PostgresCompanyPreRegistrationRepository,
 } from '@move/catalog';
 import type { MoveCategory } from '@move/shared/domain';
-import type { EventBus, EventSubscriber } from '@move/shared/application';
+import type { EventBus, EventPublisher, EventSubscriber } from '@move/shared/application';
 import {
     createOptionalCacheStore,
     createPgPool,
     InMemoryEventBus,
+    ObservedEventPublisher,
     RabbitMqEventPublisher,
+    registerDomainEventObserver,
     resolveRabbitMqUrl,
     resolveRedisCacheTtlSeconds,
+    type ServiceObservability,
 } from '@move/shared/infrastructure';
 
 import { createBookingCategorySnapshotProvider } from './bookingCategorySnapshotProvider';
@@ -32,6 +35,8 @@ import { createPreRegisteredGoodsProvider } from './preRegisteredGoodsProvider';
 import { createBookingRuleUsageChecker } from './bookingRuleUsageChecker';
 import { registerCustomerRejectionHandler } from './customerRejectionHandler';
 import { registerTransferAssignedHandler } from './transferAssignedHandler';
+import { ObservedLlmProvider } from '../infrastructure/ObservedLlmProvider';
+import { OllamaLlmProvider } from '@move/filters';
 
 export interface CreateCoreModuleOptions {
     catalogModule?: CatalogModule;
@@ -41,6 +46,7 @@ export interface CreateCoreModuleOptions {
     /** Cross-container events consumed by core (e.g. transfers.assigned via RabbitMQ). */
     eventSubscriber?: EventSubscriber;
     assignedResourcesStore?: AssignedResourcesStore;
+    observability?: ServiceObservability;
 }
 
 export interface CoreModule {
@@ -61,12 +67,27 @@ export async function createCoreModule(
         : new InMemoryBookingRepository();
 
     const localEventBus = new InMemoryEventBus((topic, error) => {
-        console.error(`Event handler failed for ${topic}`, error);
+        if (options.observability) {
+            options.observability.logger.error({ topic, err: error }, 'event handler failed');
+        } else {
+            console.error(`Event handler failed for ${topic}`, error);
+        }
     });
 
+    if (options.observability) {
+        registerDomainEventObserver(localEventBus, options.observability.logger, options.observability.metrics);
+    }
+
     const rabbitMqUrl = resolveRabbitMqUrl();
-    const crossContainerEventPublisher = rabbitMqUrl
-        ? new RabbitMqEventPublisher(rabbitMqUrl)
+    const rabbitPublisher = rabbitMqUrl ? new RabbitMqEventPublisher(rabbitMqUrl) : undefined;
+    const crossContainerEventPublisher: EventPublisher = rabbitPublisher
+        ? options.observability
+            ? new ObservedEventPublisher(
+                  rabbitPublisher,
+                  options.observability.logger,
+                  options.observability.metrics
+              )
+            : rabbitPublisher
         : { publish: async () => {} };
 
     const customerNotifier = new InMemoryCustomerNotifier();
@@ -99,6 +120,15 @@ export async function createCoreModule(
               crossContainerEventPublisher,
               localEventPublisher: localEventBus,
               operatorNotifier: new EventBusOperatorNotifier(localEventBus),
+              providers: options.observability
+                  ? {
+                        llmProvider: new ObservedLlmProvider(
+                            new OllamaLlmProvider(),
+                            options.observability.logger,
+                            options.observability.metrics
+                        ),
+                    }
+                  : undefined,
               isValidCategoryId: (categoryId) =>
                   catalogModule.catalogReader.categoryExists(categoryId),
               categorySnapshotProvider: createBookingCategorySnapshotProvider(
