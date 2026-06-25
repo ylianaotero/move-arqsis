@@ -15,6 +15,7 @@ import {
     type PreRegisteredGoodsProvider,
     type OperatorNotifier,
     type FrequentCustomerRanking,
+    type CompanyBookingObserver,
 } from '@move/bookings';
 import type { EventPublisher } from '@move/shared/application';
 import {
@@ -52,6 +53,7 @@ export interface CreateBookingsModuleOptions {
     surchargeResolver?: CategorySurchargeResolver;
     /** R1: weekly enterprise customer ranking (top-N frequent tier). */
     frequentCustomerRanking?: FrequentCustomerRanking;
+    companyBookingObserver?: CompanyBookingObserver;
 }
 
 export interface BookingsModule {
@@ -119,6 +121,7 @@ export async function createBookingsModule(
         categorySnapshotProvider,
         quoteBooking,
         frequentCustomerRanking: options.frequentCustomerRanking,
+        companyBookingObserver: options.companyBookingObserver,
     });
 
     const classifyBookingByOperator = new ClassifyBookingByOperator({

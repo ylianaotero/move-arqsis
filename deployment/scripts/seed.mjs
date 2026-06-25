@@ -23,6 +23,29 @@ const TOP_01_HISTORICAL = 4_500;
 const INFREQUENT_WEEKLY = 8;
 const GPS_DRIVERS_DEFAULT = 50;
 
+/** Representative MOVE category ids (from product-categories.csv) for varied seed data. */
+const SEED_CATEGORY_IDS = [
+    '1',
+    '5',
+    '12',
+    '23',
+    '34',
+    '45',
+    '56',
+    '78',
+    '99',
+    '120',
+    '140',
+    '166',
+    '180',
+    '200',
+    '215',
+];
+
+function pickSeedCategory(index) {
+    return SEED_CATEGORY_IDS[Math.abs(index) % SEED_CATEGORY_IDS.length];
+}
+
 const GEO = {
     centro: { label: 'Centro', lat: -34.9058944, lng: -56.1913092 },
     pocitos: { label: 'Pocitos', lat: -34.923056, lng: -56.159444 },
@@ -175,7 +198,7 @@ async function insertPreRegisteredGoods(client, prefix, now) {
             id: topGoodId(prefix, i, 'a'),
             userId,
             description: `Monitor corporativo ${i}`,
-            categoryId: '56',
+            categoryId: pickSeedCategory(i),
             value: 500,
             size: 2,
         });
@@ -183,7 +206,7 @@ async function insertPreRegisteredGoods(client, prefix, now) {
             id: topGoodId(prefix, i, 'b'),
             userId,
             description: `Silla oficina ${i}`,
-            categoryId: '166',
+            categoryId: pickSeedCategory(i + TOP_COUNT),
             value: 120,
             size: 3,
         });
@@ -193,7 +216,7 @@ async function insertPreRegisteredGoods(client, prefix, now) {
         id: `${prefix}-good-infrequent-a`,
         userId: `${prefix}-company-infrequent`,
         description: 'Caja miscelanea',
-        categoryId: '166',
+        categoryId: pickSeedCategory(99),
         value: 80,
         size: 1,
     });
@@ -331,7 +354,7 @@ function buildBookingPlan(options) {
             status: 'READY_FOR_PAYMENT',
             createdAt: hoursAgo(2 + (vu % 24)),
             route: routeForIndex(vu),
-            categoryId: '56',
+            categoryId: pickSeedCategory(vu),
             forGps: true,
         });
     }
@@ -343,7 +366,7 @@ function buildBookingPlan(options) {
                 status: 'READY_FOR_PAYMENT',
                 createdAt: hoursAgo(1 + (w % (7 * 24))),
                 route: routeForIndex(w + i),
-                categoryId: String((w % 56) + 1),
+                categoryId: pickSeedCategory(w + i),
             });
         }
     }
@@ -354,7 +377,7 @@ function buildBookingPlan(options) {
             status: 'READY_FOR_PAYMENT',
             createdAt: daysAgo(30 + (h % 300)),
             route: routeForIndex(h),
-            categoryId: String((h % 56) + 1),
+            categoryId: pickSeedCategory(h + 1),
         });
     }
 
@@ -364,7 +387,7 @@ function buildBookingPlan(options) {
             status: 'READY_FOR_PAYMENT',
             createdAt: hoursAgo(6 + w * 12),
             route: routeForIndex(w),
-            categoryId: '166',
+            categoryId: pickSeedCategory(w + 50),
         });
     }
 
@@ -392,7 +415,7 @@ function buildBookingPlan(options) {
             status,
             createdAt: daysAgo(15 + (index % 365)),
             route: routeForIndex(index),
-            categoryId: status === 'REQUIRES_MANUAL_CLASSIFICATION' ? null : String((index % 56) + 1),
+            categoryId: status === 'REQUIRES_MANUAL_CLASSIFICATION' ? null : pickSeedCategory(index),
         });
     }
 
@@ -603,7 +626,7 @@ async function main() {
 
             const count = goodsCount(item.seq, options.goodsMin, options.goodsMax);
             for (let g = 0; g < count; g++) {
-                const goodCategoryId = hasCategory ? String(((item.seq + g) % 56) + 1) : null;
+                const goodCategoryId = hasCategory ? pickSeedCategory(item.seq + g) : null;
                 goodsBatch.push({
                     bookingId: item.id,
                     position: g,

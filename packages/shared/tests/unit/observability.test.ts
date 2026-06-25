@@ -148,6 +148,22 @@ describe('registerDomainEventObserver', () => {
     });
 });
 
+describe('createMetricsRegistry', () => {
+    it('exposes R1 company booking and top-frequent customer metrics', async () => {
+        const metrics = createMetricsRegistry('test');
+
+        metrics.companyBookingsTotal.inc({ tier: 'top_frequent' });
+        metrics.companyBookingDurationSeconds.observe({ tier: 'top_frequent' }, 0.45);
+        metrics.topFrequentCustomersCount.set(20);
+
+        const body = await metrics.registry.metrics();
+        expect(body).toContain('move_company_bookings_total');
+        expect(body).toContain('tier="top_frequent"');
+        expect(body).toContain('move_company_booking_duration_seconds');
+        expect(body).toContain('move_top_frequent_customers_count');
+    });
+});
+
 describe('logExternalCall', () => {
     it('records success latency and logs the call', async () => {
         const logger = createTestLogger();

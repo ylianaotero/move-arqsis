@@ -57,6 +57,7 @@ import {
     individualBookingPayload,
 } from './lib/env.js';
 import { operatorHeaders } from './lib/auth.js';
+import { buildSummaryRows, buildThresholdTable } from './lib/summary.js';
 
 const alertE2eMs = new Trend('alert_e2e_ms', true);
 
@@ -391,49 +392,13 @@ export function measureAlertLatency() {
     sleep(0.2);
 }
 
-function metricLine(data, scenario, label, target) {
-    const tagged = data.metrics[`http_req_duration{scenario:${scenario}}`];
-    const values = tagged?.values;
-    if (!values) return `${label}: (no data)`;
-    const p50 = values['p(50)'] ?? values.med;
-    const p95 = values['p(95)'];
-    const suffix = target ? `  [target ${target}]` : '';
-    return `${label}: p50=${p50?.toFixed?.(1) ?? '?'}ms p95=${p95?.toFixed?.(1) ?? '?'}ms${suffix}`;
-}
-
 export function handleSummary(data) {
-    const lines = ['', '=== MOVE load test ===', `PROFILE=${__ENV.PROFILE || 'all'} | duration=${duration}`];
-
-    if (profileIncludes('r2') || profileIncludes('all')) {
-        lines.push(
-            metricLine(data, 'customer_bookings_list', 'R2 list by customer', 'p95 < 500ms'),
-            metricLine(data, 'operator_classification_queue', 'R2 operator queue', 'p95 < 500ms'),
-            metricLine(data, 'booking_detail', 'R2 booking detail', 'p95 < 300ms')
-        );
-    }
-    if (profileIncludes('r1') || profileIncludes('all')) {
-        lines.push(
-            metricLine(data, 'frequent_company_booking', 'R1 frequent company (F4.2)', 'p95 < 600ms'),
-            metricLine(
-                data,
-                'infrequent_company_booking',
-                'R1 infrequent company (F4.2)',
-                'p95 < 1000ms'
-            )
-        );
-    }
-    if (profileIncludes('r3')) {
-        const values = data.metrics.alert_e2e_ms?.values;
-        const p95 = values?.['p(95)'];
-        lines.push(`R3 alert e2e: p95=${p95?.toFixed?.(1) ?? '?'}ms  [target p95 < 5000ms]`);
-    }
-    if (profileIncludes('r8')) {
-        lines.push(
-            metricLine(data, 'gps_spike', 'R8 GPS spike', `p95 < ${__ENV.R8_GPS_P95_MS || 3000}ms`),
-            metricLine(data, 'booking_health', 'R8 booking health', 'p95 < 500ms')
-        );
-    }
-
-    lines.push('');
-    return { stdout: lines.join('\n') };
+    const profile = __ENV.PROFILE || 'all';
+    const header = [
+        '',
+        '=== MOVE load test ===',
+        `PROFILE=${profile} | duration=${duration}`,
+    ].join('\n');
+    const table = buildThresholdTable(buildSummaryRows(profileIncludes, __ENV), data);
+    return { stdout: `${header}\n${table}` };
 }

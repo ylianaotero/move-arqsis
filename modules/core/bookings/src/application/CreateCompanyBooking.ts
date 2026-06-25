@@ -9,6 +9,7 @@ import type { Clock, EventPublisher, IdGenerator } from '@move/shared/applicatio
 import type { GeoLocation } from '@move/shared/domain';
 
 import type { BookingRepository } from './ports/BookingRepository';
+import type { CompanyBookingObserver } from './ports/CompanyBookingObserver';
 import type { FrequentCustomerRanking } from './ports/FrequentCustomerRanking';
 import type { PreRegisteredGoodsProvider } from './ports/PreRegisteredGoodsProvider';
 import type { BookingCategorySnapshotProvider } from './ports/BookingCategorySnapshotProvider';
@@ -35,6 +36,7 @@ export interface CreateCompanyBookingDeps {
     categorySnapshotProvider: BookingCategorySnapshotProvider;
     quoteBooking: QuoteBooking;
     frequentCustomerRanking?: FrequentCustomerRanking;
+    companyBookingObserver?: CompanyBookingObserver;
 }
 
 /**
@@ -52,6 +54,13 @@ export class CreateCompanyBooking {
         this.validate(input);
 
         const userId = input.customerId.trim();
+        const started = performance.now();
+        const tier =
+            this.deps.frequentCustomerRanking &&
+            (await this.deps.frequentCustomerRanking.isTopFrequent(userId))
+                ? 'top_frequent'
+                : 'standard';
+
         const goods = await Promise.all(
             input.goods.map((goodId, index) =>
                 this.resolvePreRegisteredGood(userId, goodId.trim(), index)
@@ -80,6 +89,10 @@ export class CreateCompanyBooking {
             this.deps.eventPublisher,
             booking,
             this.deps.categorySnapshotProvider
+        );
+        this.deps.companyBookingObserver?.recordCompanyBooking(
+            performance.now() - started,
+            tier
         );
         return booking;
     }

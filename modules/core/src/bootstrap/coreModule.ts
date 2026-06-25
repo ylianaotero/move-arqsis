@@ -35,6 +35,7 @@ import { createCatalogModule, type CatalogModule } from './catalogModule';
 import { createPreRegisteredGoodsProvider } from './preRegisteredGoodsProvider';
 import { createBookingRuleUsageChecker } from './bookingRuleUsageChecker';
 import { createFrequentCustomerRankingWiring } from './frequentCustomerRanking';
+import { createPrometheusCompanyBookingObserver } from './prometheusCompanyBookingObserver';
 import { registerCustomerRejectionHandler } from './customerRejectionHandler';
 import { registerTransferAssignedHandler } from './transferAssignedHandler';
 import { ObservedLlmProvider } from '../infrastructure/ObservedLlmProvider';
@@ -121,7 +122,12 @@ export async function createCoreModule(
         pool: corePool,
         cache: cacheStore,
         catalogReader: catalogModule.catalogReader,
+        metrics: options.observability?.metrics,
     });
+
+    const companyBookingObserver = options.observability
+        ? createPrometheusCompanyBookingObserver(options.observability.metrics)
+        : undefined;
 
     const bookingsModule = options.bookingsModule
         ? await options.bookingsModule(catalogModule)
@@ -132,6 +138,7 @@ export async function createCoreModule(
               localEventPublisher: localEventBus,
               operatorNotifier: new EventBusOperatorNotifier(localEventBus),
               frequentCustomerRanking,
+              companyBookingObserver,
               providers: options.observability
                   ? {
                         llmProvider: new ObservedLlmProvider(

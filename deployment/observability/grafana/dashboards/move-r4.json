@@ -176,6 +176,131 @@
       ],
       "title": "External calls latency p95",
       "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "min": 0, "max": 20 },
+        "overrides": []
+      },
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 36 },
+      "id": 7,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "expr": "move_top_frequent_customers_count{service=\"core\"}",
+          "legendFormat": "top frequent customers",
+          "refId": "A"
+        }
+      ],
+      "title": "R1 — Top frequent enterprise customers (target: 20)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "reqps" },
+        "overrides": []
+      },
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 36 },
+      "id": 8,
+      "options": { "legend": { "displayMode": "table", "placement": "bottom" } },
+      "targets": [
+        {
+          "expr": "sum by (tier) (rate(move_company_bookings_total{service=\"core\"}[5m]))",
+          "legendFormat": "{{tier}}",
+          "refId": "A"
+        }
+      ],
+      "title": "R1 — Company bookings / s by tier",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "s" },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "top_frequent SLA (600ms)" },
+            "properties": [{ "id": "color", "value": { "fixedColor": "orange", "mode": "fixed" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "standard SLA (1000ms)" },
+            "properties": [{ "id": "color", "value": { "fixedColor": "red", "mode": "fixed" } }]
+          }
+        ]
+      },
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 36 },
+      "id": 9,
+      "options": { "legend": { "displayMode": "table", "placement": "bottom" } },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (tier, le) (rate(move_company_booking_duration_seconds_bucket{service=\"core\"}[5m])))",
+          "legendFormat": "{{tier}} p95",
+          "refId": "A"
+        },
+        {
+          "expr": "0.6",
+          "legendFormat": "top_frequent SLA (600ms)",
+          "refId": "B"
+        },
+        {
+          "expr": "1",
+          "legendFormat": "standard SLA (1000ms)",
+          "refId": "C"
+        }
+      ],
+      "title": "R1 — F4.2 company booking latency p95 vs SLA",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "s" },
+        "overrides": [
+          {
+            "matcher": { "id": "byRegexp", "options": ".*list.*" },
+            "properties": [{ "id": "color", "value": { "fixedColor": "blue", "mode": "fixed" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "R2 list SLA (500ms)" },
+            "properties": [{ "id": "color", "value": { "fixedColor": "orange", "mode": "fixed" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "R2 detail SLA (300ms)" },
+            "properties": [{ "id": "color", "value": { "fixedColor": "red", "mode": "fixed" } }]
+          }
+        ]
+      },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 42 },
+      "id": 10,
+      "options": { "legend": { "displayMode": "table", "placement": "bottom" } },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (route, le) (rate(http_request_duration_seconds_bucket{service=\"core\", route=~\"/bookings.*\"}[5m])))",
+          "legendFormat": "{{route}} p95",
+          "refId": "A"
+        },
+        {
+          "expr": "0.5",
+          "legendFormat": "R2 list SLA (500ms)",
+          "refId": "B"
+        },
+        {
+          "expr": "0.3",
+          "legendFormat": "R2 detail SLA (300ms)",
+          "refId": "C"
+        }
+      ],
+      "title": "R2 — Bookings HTTP latency p95 vs SLA (needs k6 or API traffic)",
+      "type": "timeseries"
     }
   ],
   "refresh": "10s",

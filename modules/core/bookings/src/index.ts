@@ -55,6 +55,10 @@ export { QuoteBooking } from './application/QuoteBooking';
 export type { QuoteBookingDeps } from './application/QuoteBooking';
 export type { CategorySurchargeResolver } from './application/ports/CategorySurchargeResolver';
 export type { FrequentCustomerRanking } from './application/ports/FrequentCustomerRanking';
+export type {
+    CompanyBookingObserver,
+    CompanyBookingTier,
+} from './application/ports/CompanyBookingObserver';
 export {
     parseGeoLocation,
     validateGeoLocation,
