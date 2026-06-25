@@ -31,4 +31,12 @@ describe('parseCategoryFromLlmResponse', () => {
             parseCategoryFromLlmResponse('podría ser electronics o furniture', allowed)
         ).toBeNull();
     });
+
+    it('resuelve respuestas con viñeta markdown `- 270`', () => {
+        expect(parseCategoryFromLlmResponse('- 270', ['56', '270'])).toBe('270');
+    });
+
+    it('no confunde 56 dentro de 156', () => {
+        expect(parseCategoryFromLlmResponse('156', ['56', '156'])).toBe('156');
+    });
 });

@@ -1,6 +1,6 @@
 import type { LlmProvider } from './LlmProvider';
 
-const DEFAULT_MODEL = 'llama3.2';
+const DEFAULT_MODEL = 'llama3.2:1b';
 const DEFAULT_TEMPERATURE = 0;
 
 export type OllamaLlmProviderConfig = {
@@ -35,7 +35,7 @@ export class OllamaLlmProvider implements LlmProvider {
                 model: this.model,
                 prompt,
                 stream: false,
-                options: { temperature: DEFAULT_TEMPERATURE },
+                options: { temperature: DEFAULT_TEMPERATURE, num_predict: 16 },
             }),
         });
 

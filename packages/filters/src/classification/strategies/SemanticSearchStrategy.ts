@@ -75,6 +75,21 @@ export class SemanticSearchStrategy implements ClassificationStrategy {
         return this.classifyQuery(queryText);
     }
 
+    /** Returns the top-K categories by cosine similarity (for LLM shortlisting). */
+    async rankTopK(queryText: string, topK: number): Promise<{ categoryId: string; score: number }[]> {
+        if (queryText.length === 0 || this.indexedCategories.length === 0 || topK <= 0) {
+            return [];
+        }
+
+        const queryVector = await this.embeddingProvider.embed(queryText);
+        const scored = this.indexedCategories.map((indexed) => ({
+            categoryId: indexed.categoryId,
+            score: cosineSimilarity(queryVector, indexed.vector),
+        }));
+
+        return scored.sort((a, b) => b.score - a.score).slice(0, topK);
+    }
+
     private async classifyQuery(queryText: string): Promise<ClassificationResult> {
         if (queryText.length === 0 || this.indexedCategories.length === 0) {
             return { categoryId: null, strategyId: this.id };

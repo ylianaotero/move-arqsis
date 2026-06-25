@@ -15,6 +15,7 @@ Topología de despliegue de la arquitectura *service based* (ver [ADR 002](../do
 | `migrate`   | Migraciones SQL `move` (one-shot) | —      | `deployment/Dockerfile.migrate` |
 | `migrate-telemetry` | Migraciones SQL `move_telemetry` (one-shot) | — | `deployment/Dockerfile.migrate-telemetry` |
 | `gps-simulator` | Simulador GPS (siempre con el stack) | — | `deployment/Dockerfile.gps-simulator` |
+| `ollama` / `ollama-pull` | Modelo local para clasificación `llm` (R10); perfil Compose `llm` | 11434 (red interna) | imagen oficial `ollama/ollama` |
 
 Cada servicio de aplicación corre en **su propio contenedor/proceso** (R7/R8). La persistencia relacional usa **PostgreSQL** ([ADR 005](../docs/adrs/005-almacenamiento-y-motores.md)): `core` y `transfers` reciben `DATABASE_URL` y comparten la instancia `postgres` con **schemas separados por servicio desplegable** (`core` para `bookings`+`catalog`, `transfers` — las tablas se crean en el Paso 2 de migraciones).
 
@@ -79,6 +80,28 @@ Cuando `REDIS_URL` está definida, `core` usa `CachedCatalogReader` en lecturas 
 | `REDIS_CACHE_TTL_SECONDS` | `3600` | TTL de entradas en segundos |
 
 Los listados de **reservas** no se cachean (invalidación costosa; paginación + índices cubren R2).
+
+### Clasificación F4.1 / R10 (estrategias en Docker)
+
+`core` usa `Dockerfile.core` sobre **Debian bookworm** (glibc) para que `@xenova/transformers` funcione con la estrategia `semantic`. La estrategia se elige con `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY` (`keyword` | `semantic` | `llm`). Si no se define en Compose, aplica el default del código: **`semantic`**.
+
+| Estrategia | `COMPOSE_PROFILES` | Cómo levantar | Notas |
+| ---------- | ------------------ | ------------- | ----- |
+| `keyword` | (vacío) | `docker compose -f deployment/docker-compose.yml up --build` | Sin ML ni Ollama; arranque más liviano |
+| `semantic` | (vacío) | Igual; opcional `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=semantic` | Primera clasificación descarga el modelo ONNX (~cientos de MB) |
+| `llm` | `llm` | `COMPOSE_PROFILES=llm MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=llm docker compose -f deployment/docker-compose.yml up --build` | Levanta `ollama` + `ollama-pull` (modelo `llama3.2:1b`); `core` usa `OLLAMA_BASE_URL=http://ollama:11434` |
+
+Variables opcionales en el servicio `core`:
+
+| Variable | Default en Docker / código | Descripción |
+| -------- | -------------------------- | ----------- |
+| `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY` | `keyword` en `deployment/.env` | Estrategia del pipeline F4.1 (elegida por benchmark R10) |
+| `OLLAMA_BASE_URL` | `http://ollama:11434` | Solo aplica con estrategia `llm` |
+| `OLLAMA_MODEL` | `llama3.2:1b` | Modelo servido por Ollama |
+
+Comparación de métricas R10: `npm run bench:r10:classify` (~30 casos etiquetados en `scripts/classification-benchmark-cases.ts`; `--verbose` lista todos; requiere Ollama en `11434` para estrategia `llm`).
+
+Ver [ADR 003](../docs/adrs/003-pipes-filters-strategy-clasificacion.md).
 
 **Tests de integración** — levantan Postgres efímero en Docker:
 - **5434** → `move_test` (schemas `core` + `transfers`)

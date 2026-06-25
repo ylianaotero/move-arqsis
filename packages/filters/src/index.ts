@@ -22,7 +22,7 @@ export type { EmbeddingProvider } from './classification/embeddings/EmbeddingPro
 export { TransformersEmbeddingProvider } from './classification/embeddings/TransformersEmbeddingProvider';
 export { cosineSimilarity } from './classification/embeddings/cosineSimilarity';
 export { LocalLlmClassificationStrategy } from './classification/strategies/LocalLlmClassificationStrategy';
-export type { LlmCategory } from './classification/strategies/LocalLlmClassificationStrategy';
+export type { LlmCategory, LlmCatalogEntry } from './classification/strategies/LocalLlmClassificationStrategy';
 export type { LlmProvider } from './classification/llm/LlmProvider';
 export { OllamaLlmProvider } from './classification/llm/OllamaLlmProvider';
 export type { OllamaLlmProviderConfig } from './classification/llm/OllamaLlmProvider';
