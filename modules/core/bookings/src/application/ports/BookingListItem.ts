@@ -5,7 +5,6 @@ import type { GeoLocation } from '@move/shared/domain';
 export interface BookingListItem {
     readonly id: string;
     readonly customerId: string;
-    readonly companyId: string | null;
     readonly origin: GeoLocation;
     readonly destination: GeoLocation;
     readonly date: Date;
@@ -20,7 +19,6 @@ export function toBookingListItem(booking: Booking): BookingListItem {
     return {
         id: booking.id,
         customerId: booking.customerId,
-        companyId: booking.companyId,
         origin: booking.origin,
         destination: booking.destination,
         date: booking.date,

@@ -322,7 +322,6 @@ describe('createTransfersApp assignment (F12)', () => {
         return transfersModule.registerTransferForBooking.fromBooking({
             bookingId,
             customerId: 'customer-1',
-            companyId: null,
             categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
             origin: { label: 'Centro', latitude: -34.9058944, longitude: -56.1913092 },
@@ -486,7 +485,6 @@ describe('createTransfersApp start transfer (F13)', () => {
         const transfer = await transfersModule.registerTransferForBooking.fromBooking({
             bookingId,
             customerId: 'customer-1',
-            companyId: null,
             categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
             origin: { label: 'Centro', latitude: -34.9058944, longitude: -56.1913092 },
@@ -566,7 +564,6 @@ describe('createTransfersApp start transfer (F13)', () => {
         const transfer = await transfersModule.registerTransferForBooking.fromBooking({
             bookingId: 'booking-f13-not-assigned',
             customerId: 'customer-1',
-            companyId: null,
             categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
             origin: { label: 'Centro', latitude: -34.9058944, longitude: -56.1913092 },
@@ -614,7 +611,6 @@ describe('createTransfersApp complete transfer (F17)', () => {
         const transfer = await transfersModule.registerTransferForBooking.fromBooking({
             bookingId,
             customerId: 'customer-1',
-            companyId: null,
             categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
             origin: { label: 'Centro', latitude: -34.9058944, longitude: -56.1913092 },
@@ -675,7 +671,6 @@ describe('createTransfersApp complete transfer (F17)', () => {
         const transfer = await transfersModule.registerTransferForBooking.fromBooking({
             bookingId: 'booking-f17-not-started',
             customerId: 'customer-1',
-            companyId: null,
             categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
             origin: { label: 'Centro', latitude: -34.9058944, longitude: -56.1913092 },
@@ -744,7 +739,6 @@ describe('createTransfersApp active transfers (F18)', () => {
         const transfer = await transfersModule.registerTransferForBooking.fromBooking({
             bookingId,
             customerId: 'customer-1',
-            companyId: null,
             categories: defaultCategories('56'),
             date: '2026-06-15T14:00:00.000Z',
             origin: { label: 'Centro', latitude: -34.9058944, longitude: -56.1913092 },
@@ -787,7 +781,6 @@ describe('createTransfersApp active transfers (F18)', () => {
         await transfersModule.registerTransferForBooking.fromBooking({
             bookingId: 'booking-f18-completed',
             customerId: 'customer-1',
-            companyId: null,
             categories: defaultCategories('56'),
             date: '2026-06-16T14:00:00.000Z',
             origin: { label: 'Pocitos', latitude: -34.923056, longitude: -56.159444 },

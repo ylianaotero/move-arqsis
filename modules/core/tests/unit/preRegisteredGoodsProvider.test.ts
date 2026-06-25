@@ -8,7 +8,7 @@ function fullGood(overrides: Partial<PreRegisteredGood> = {}): PreRegisteredGood
     const now = new Date('2026-01-01T12:00:00Z');
     return {
         id: 'good-1',
-        companyId: 'company-1',
+        userId: 'company-1',
         description: 'Monitor HP',
         categoryId: '56',
         value: 500,
@@ -35,7 +35,7 @@ describe('createPreRegisteredGoodsProvider', () => {
 
         await expect(provider.findById('company-1', 'good-1')).resolves.toEqual({
             id: 'good-1',
-            companyId: 'company-1',
+            userId: 'company-1',
             description: 'Monitor HP',
             categoryId: '56',
             value: 500,

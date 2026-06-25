@@ -15,7 +15,6 @@ export async function toBookingCreatedPayload(
     return {
         bookingId: booking.id,
         customerId: booking.customerId,
-        companyId: booking.companyId,
         categories: await categorySnapshotProvider.snapshotsForCategoryIds(categoryIds),
         date: booking.date.toISOString(),
         origin: booking.origin,

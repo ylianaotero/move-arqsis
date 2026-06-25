@@ -16,9 +16,9 @@ import type { QuoteBooking } from './QuoteBooking';
 import { publishBookingCreated } from './publishBookingCreated';
 
 export interface CreateCompanyBookingInput {
+    /** Company user ID. */
     customerId: string;
-    companyId: string;
-    /** Preregistered good ids (F3) for this company. */
+    /** Preregistered good ids for this company user. */
     goods: string[];
     date: Date;
     origin: GeoLocation;
@@ -41,8 +41,7 @@ export interface CreateCompanyBookingDeps {
  * Every good must be a preregistered product id (F3). Category, description,
  * value and size come from the catalog; no text classification runs (that path is F4.1 only).
  *
- * Ownership rule: every referenced good must belong to the booking's company.
- * TODO: validate that the requesting user belongs to that company (requires authentication).
+ * Ownership rule: every referenced good must belong to the booking's customerId (company user).
  */
 export class CreateCompanyBooking {
     constructor(private readonly deps: CreateCompanyBookingDeps) {}
@@ -50,17 +49,16 @@ export class CreateCompanyBooking {
     async execute(input: CreateCompanyBookingInput): Promise<Booking> {
         this.validate(input);
 
-        const companyId = input.companyId.trim();
+        const userId = input.customerId.trim();
         const goods = await Promise.all(
             input.goods.map((goodId, index) =>
-                this.resolvePreRegisteredGood(companyId, goodId.trim(), index)
+                this.resolvePreRegisteredGood(userId, goodId.trim(), index)
             )
         );
 
         const booking: Booking = {
             id: this.deps.idGenerator.next(),
-            customerId: input.customerId,
-            companyId,
+            customerId: userId,
             origin: input.origin,
             destination: input.destination,
             date: input.date,
@@ -81,7 +79,7 @@ export class CreateCompanyBooking {
     }
 
     private async resolvePreRegisteredGood(
-        companyId: string,
+        userId: string,
         goodId: string,
         index: number
     ): Promise<Good> {
@@ -89,15 +87,15 @@ export class CreateCompanyBooking {
             throw new BookingValidationError([`goods[${index}] is required.`]);
         }
 
-        const preRegistered = await this.deps.preRegisteredGoods.findById(companyId, goodId);
+        const preRegistered = await this.deps.preRegisteredGoods.findById(userId, goodId);
         if (!preRegistered) {
             throw new BookingValidationError([
-                `Pre-registered good "${goodId}" does not exist for company "${companyId}".`,
+                `Pre-registered good "${goodId}" does not exist for user "${userId}".`,
             ]);
         }
-        if (preRegistered.companyId !== companyId) {
+        if (preRegistered.userId !== userId) {
             throw new BookingValidationError([
-                `Pre-registered good "${goodId}" does not belong to company "${companyId}".`,
+                `Pre-registered good "${goodId}" does not belong to user "${userId}".`,
             ]);
         }
         return createPreClassifiedGood({
@@ -113,9 +111,6 @@ export class CreateCompanyBooking {
 
         if (!input.customerId?.trim()) {
             errors.push('customerId is required.');
-        }
-        if (!input.companyId?.trim()) {
-            errors.push('companyId is required.');
         }
         const originErrors = validateGeoLocation(input.origin, 'origin');
         const destinationErrors = validateGeoLocation(input.destination, 'destination');

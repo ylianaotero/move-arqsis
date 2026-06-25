@@ -79,27 +79,27 @@ describe.skipIf(!databaseUrl)('Postgres catalog repositories', () => {
         const suffix = Date.now();
         const good = samplePreRegisteredGood({
             id: `integration-good-${suffix}`,
-            companyId: `integration-company-${suffix}`,
+            userId: `integration-company-${suffix}`,
         });
 
         await repository.saveGood(good);
 
-        await expect(repository.findGood(good.companyId, good.id)).resolves.toEqual(good);
+        await expect(repository.findGood(good.userId, good.id)).resolves.toEqual(good);
     });
 
-    it('PostgresCompanyPreRegistrationRepository lists goods by company', async () => {
+    it('PostgresCompanyPreRegistrationRepository lists goods by user', async () => {
         const repository = new PostgresCompanyPreRegistrationRepository(pool);
         const suffix = Date.now();
-        const companyId = `integration-company-list-${suffix}`;
+        const userId = `integration-user-list-${suffix}`;
         const good = samplePreRegisteredGood({
             id: `integration-good-list-${suffix}`,
-            companyId,
+            userId,
         });
 
         await repository.saveGood(good);
 
-        await expect(repository.list(companyId)).resolves.toEqual({
-            companyId,
+        await expect(repository.list(userId)).resolves.toEqual({
+            userId,
             goods: [good],
         });
     });

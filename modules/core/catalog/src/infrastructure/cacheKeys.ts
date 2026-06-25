@@ -11,7 +11,7 @@ export const categoryRuleCacheKeys = {
 };
 
 export const preRegistrationCacheKeys = {
-    companyList: (companyId: string) => `${CACHE_PREFIX}:prereg:company:${companyId}:list`,
-    good: (companyId: string, goodId: string) =>
-        `${CACHE_PREFIX}:prereg:good:${companyId}:${goodId}`,
+    userList: (userId: string) => `${CACHE_PREFIX}:prereg:user:${userId}:list`,
+    good: (userId: string, goodId: string) =>
+        `${CACHE_PREFIX}:prereg:good:${userId}:${goodId}`,
 };

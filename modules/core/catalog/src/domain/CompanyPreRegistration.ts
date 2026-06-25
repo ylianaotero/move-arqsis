@@ -5,7 +5,7 @@
  */
 export interface PreRegisteredGood {
     readonly id: string;
-    readonly companyId: string;
+    readonly userId: string;
     description: string;
     categoryId: string;
     value: number | null;
@@ -17,6 +17,6 @@ export interface PreRegisteredGood {
 }
 
 export interface CompanyPreRegistration {
-    readonly companyId: string;
+    readonly userId: string;
     readonly goods: PreRegisteredGood[];
 }

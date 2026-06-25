@@ -26,8 +26,7 @@ type CategoryNameResolver = (categoryId: string | null) => string | null;
 
 /**
  * Routes owned by the bookings module. Bookings are exposed as a collection resource at `/bookings`.
- * The customer role is discriminated by the optional `companyId`: when absent the booking belongs to
- * an individual customer (F4.1); when present it belongs to a company customer (F4.2).
+ * F4.1 (individual) vs F4.2 (company user) se discrimina por el rol del usuario autenticado.
  *
  * F19: `GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION` sin customerId (paginado FIFO).
  * Listado global: `GET /bookings?pageSize=50` sin customerId (paginado, más recientes primero).
@@ -63,11 +62,11 @@ export function createBookingsRouter(
         .post(
             requireRole([Role.Company, Role.Individual]) as any,
             asyncHandler(async (req: Request, res: Response) => {
-                const companyId = parseOptionalCompanyId(req.body);
+                const role = resolveUserRole(req);
 
-                if (companyId !== undefined) {
+                if (role === Role.Company) {
                     const booking = await bookings.createCompanyBooking.execute(
-                        parseCreateCompanyBooking(req.body, companyId)
+                        parseCreateCompanyBooking(req.body)
                     );
                     res.status(201).json(
                         await serializeBookingDetail(
@@ -216,12 +215,8 @@ function parseRouteGeoLocations(body: Record<string, unknown>): {
     return { origin, destination };
 }
 
-function parseCreateCompanyBooking(
-    rawBody: unknown,
-    companyId: string
-): {
+function parseCreateCompanyBooking(rawBody: unknown): {
     customerId: string;
-    companyId: string;
     goods: string[];
     date: Date;
     origin: GeoLocation;
@@ -231,7 +226,6 @@ function parseCreateCompanyBooking(
     const { origin, destination } = parseRouteGeoLocations(body);
     return {
         customerId: requireString(body.customerId, 'customerId'),
-        companyId,
         goods: parseCompanyGoods(body.goods),
         date: parseDate(body.date, 'date'),
         origin,
@@ -257,16 +251,9 @@ function parseCompanyGoods(value: unknown): string[] {
     });
 }
 
-function parseOptionalCompanyId(rawBody: unknown): string | undefined {
-    const body = (rawBody ?? {}) as Record<string, unknown>;
-    const value = body.companyId;
-    if (value === undefined || value === null) {
-        return undefined;
-    }
-    if (typeof value !== 'string' || !value.trim()) {
-        throw new BookingValidationError(['companyId must be a non-empty string when provided.']);
-    }
-    return value.trim();
+function resolveUserRole(req: Request): Role {
+    const localUser = (req as { localUser?: { role?: Role } }).localUser;
+    return (req.headers['x-user-role'] as Role) || localUser?.role || Role.Individual;
 }
 
 function parseCreateIndividualBooking(rawBody: unknown): {
@@ -392,7 +379,6 @@ function serializeBookingListItem(
     return {
         id: item.id,
         customerId: item.customerId,
-        companyId: item.companyId,
         origin: serializeGeoLocation(item.origin),
         destination: serializeGeoLocation(item.destination),
         date: item.date.toISOString(),
@@ -436,7 +422,6 @@ async function serializeBookingDetail(
     return {
         id: booking.id,
         customerId: booking.customerId,
-        companyId: booking.companyId,
         origin: serializeGeoLocation(booking.origin),
         destination: serializeGeoLocation(booking.destination),
         date: booking.date.toISOString(),

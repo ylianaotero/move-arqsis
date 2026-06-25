@@ -144,11 +144,11 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
         });
 
     router
-        .route('/companies/:companyId/goods')
+        .route('/users/:userId/goods')
         .get(
             requireRole([Role.Company]) as any,
             asyncHandler(async (req: Request, res: Response) => {
-                const data = await catalog.manageCompanyPreRegistration.list(req.params.companyId);
+                const data = await catalog.manageCompanyPreRegistration.list(req.params.userId);
                 const categoryNameById = await loadCategoryNames();
                 res.status(200).json(data.goods.map((good) => serializeGood(good, categoryNameById)));
             })
@@ -157,7 +157,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
             requireRole([Role.Company]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const good = await catalog.manageCompanyPreRegistration.registerGood({
-                    companyId: req.params.companyId,
+                    userId: req.params.userId,
                     ...parseGoodBody(req.body),
                 });
                 res.status(201).json(serializeGood(good, await loadCategoryNames()));
@@ -168,12 +168,12 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
         });
 
     router
-        .route('/companies/:companyId/goods/:goodId')
+        .route('/users/:userId/goods/:goodId')
         .get(
             requireRole([Role.Company]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const good = await catalog.manageCompanyPreRegistration.getGood(
-                    req.params.companyId,
+                    req.params.userId,
                     req.params.goodId
                 );
                 res.status(200).json(serializeGood(good, await loadCategoryNames()));
@@ -183,7 +183,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
             requireRole([Role.Company]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const good = await catalog.manageCompanyPreRegistration.updateGood({
-                    companyId: req.params.companyId,
+                    userId: req.params.userId,
                     goodId: req.params.goodId,
                     ...parseGoodBody(req.body),
                 });
@@ -194,7 +194,7 @@ export function createCatalogRouter(catalog: CatalogModule): Router {
             requireRole([Role.Company]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 await catalog.manageCompanyPreRegistration.deleteGood(
-                    req.params.companyId,
+                    req.params.userId,
                     req.params.goodId
                 );
                 res.status(204).send();
@@ -310,7 +310,7 @@ function optionalNumber(value: unknown, fieldName: string): number | undefined {
 function serializeGood(good: PreRegisteredGood, categoryNameById: Map<string, string>): object {
     return {
         id: good.id,
-        companyId: good.companyId,
+        userId: good.userId,
         description: good.description,
         categoryId: good.categoryId,
         categoryName: categoryNameById.get(good.categoryId) ?? null,

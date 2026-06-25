@@ -12,7 +12,6 @@ function toPayload(booking: Booking): BookingRequiresClassificationPayload {
     return {
         bookingId: booking.id,
         customerId: booking.customerId,
-        companyId: booking.companyId,
         origin: formatGeoLocationLabel(booking.origin),
         destination: formatGeoLocationLabel(booking.destination),
         date: booking.date.toISOString(),

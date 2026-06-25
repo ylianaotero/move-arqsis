@@ -70,7 +70,7 @@ Cuando `REDIS_URL` está definida, `core` usa `CachedCatalogReader` en lecturas 
 | ------------- | --------- | ------------ |
 | Categorías MOVE | `ManageCategories`, validaciones, router | create/update/delete categoría |
 | Reglas F8 | `ManageCategoryRules` | upsert/delete regla |
-| Preregistros por `companyId` | F3 listado, F4.2 `findPreRegisteredGood` | CRUD preregistro |
+| Preregistros por `userId` | F3 listado, F4.2 `findPreRegisteredGood` | CRUD preregistro |
 
 **No se cachean:** vehículos (F10), listados de reservas, traslados.
 

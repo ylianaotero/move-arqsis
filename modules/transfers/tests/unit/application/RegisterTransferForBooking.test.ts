@@ -19,7 +19,6 @@ function buildUseCase() {
 const payload: BookingCreatedPayload = {
     bookingId: 'booking-1',
     customerId: 'customer-1',
-    companyId: null,
     categories: [
         {
             categoryId: '1',

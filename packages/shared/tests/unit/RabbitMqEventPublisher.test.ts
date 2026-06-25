@@ -10,7 +10,6 @@ describe('deserializeDomainEvent', () => {
                 payload: {
                     bookingId: 'b-1',
                     customerId: 'c-1',
-                    companyId: null,
                     categories: [
                         {
                             categoryId: '56',
@@ -33,7 +32,6 @@ describe('deserializeDomainEvent', () => {
             payload: {
                 bookingId: 'b-1',
                 customerId: 'c-1',
-                companyId: null,
                 categories: [
                     {
                         categoryId: '56',

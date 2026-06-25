@@ -5,7 +5,7 @@ import {
     type CreateCompanyBookingInput,
 } from '../../../src/application/CreateCompanyBooking';
 import type {
-    PreRegisteredCompanyGood,
+    PreRegisteredCatalogGood,
     PreRegisteredGoodsProvider,
 } from '../../../src/application/ports/PreRegisteredGoodsProvider';
 import { BookingStatus } from '../../../src/domain/Booking';
@@ -21,13 +21,13 @@ const PAST_DATE = new Date('2025-06-01T12:00:00Z');
 
 let repository: InMemoryBookingRepository;
 let sequence: number;
-let goods: Map<string, PreRegisteredCompanyGood>;
+let goods: Map<string, PreRegisteredCatalogGood>;
 
 function fakeProvider(): PreRegisteredGoodsProvider {
     return {
-        async findById(companyId, goodId) {
+        async findById(userId, goodId) {
             const good = goods.get(goodId);
-            if (!good || good.companyId !== companyId) {
+            if (!good || good.userId !== userId) {
                 return null;
             }
             return good;
@@ -60,8 +60,7 @@ function build(): CreateCompanyBooking {
 
 function input(overrides: Partial<CreateCompanyBookingInput> = {}): CreateCompanyBookingInput {
     return {
-        customerId: 'user-1',
-        companyId: 'company-1',
+        customerId: 'company-user-1',
         goods: ['good-1'],
         date: FUTURE_DATE,
         origin: DEPOSITO_CENTRAL,
@@ -73,18 +72,18 @@ function input(overrides: Partial<CreateCompanyBookingInput> = {}): CreateCompan
 beforeEach(() => {
     repository = new InMemoryBookingRepository();
     sequence = 0;
-    goods = new Map<string, PreRegisteredCompanyGood>([
+    goods = new Map<string, PreRegisteredCatalogGood>([
         [
             'good-1',
-            { id: 'good-1', companyId: 'company-1', description: 'Monitor HP', categoryId: '56', value: 500, size: 2 },
+            { id: 'good-1', userId: 'company-user-1', description: 'Monitor HP', categoryId: '56', value: 500, size: 2 },
         ],
         [
             'good-2',
-            { id: 'good-2', companyId: 'company-1', description: 'Silla', categoryId: '166', value: null, size: null },
+            { id: 'good-2', userId: 'company-user-1', description: 'Silla', categoryId: '166', value: null, size: null },
         ],
         [
             'other',
-            { id: 'other', companyId: 'company-2', description: 'Mesa', categoryId: '166', value: null, size: null },
+            { id: 'other', userId: 'company-user-2', description: 'Mesa', categoryId: '166', value: null, size: null },
         ],
     ]);
 });
@@ -93,7 +92,7 @@ describe('CreateCompanyBooking', () => {
     it('builds a ready-for-payment booking from pre-registered goods', async () => {
         const booking = await build().execute(input({ goods: ['good-1', 'good-2'] }));
 
-        expect(booking.companyId).toBe('company-1');
+        expect(booking.customerId).toBe('company-user-1');
         expect(booking.status).toBe(BookingStatus.ReadyForPayment);
         expect(booking.inferredCategoryId).toBe('56');
         expect(booking.cost).toBeGreaterThan(0);
@@ -102,18 +101,18 @@ describe('CreateCompanyBooking', () => {
             { description: 'Silla', value: undefined, size: undefined, categoryId: '166' },
         ]);
         await expect(repository.findById(booking.id)).resolves.toMatchObject({
-            companyId: 'company-1',
+            customerId: 'company-user-1',
             status: BookingStatus.ReadyForPayment,
         });
     });
 
-    it('rejects a pre-registered good that does not exist for the company', async () => {
+    it('rejects a pre-registered good that does not exist for the user', async () => {
         await expect(build().execute(input({ goods: ['missing'] }))).rejects.toBeInstanceOf(
             BookingValidationError
         );
     });
 
-    it('rejects a pre-registered good that belongs to another company', async () => {
+    it('rejects a pre-registered good that belongs to another user', async () => {
         await expect(build().execute(input({ goods: ['other'] }))).rejects.toBeInstanceOf(
             BookingValidationError
         );
