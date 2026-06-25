@@ -425,6 +425,7 @@ services:
       GF_SECURITY_ADMIN_USER: move
       GF_SECURITY_ADMIN_PASSWORD: move
       GF_USERS_DEFAULT_THEME: light
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/move-r4.json
     volumes:
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro

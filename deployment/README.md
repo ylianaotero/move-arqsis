@@ -73,7 +73,13 @@ Cada servicio expone métricas Prometheus en `GET /metrics` (implementación en 
 | ---------- | --- |
 | http://localhost:8080/metrics | Métricas del gateway (único servicio de app publicado además de payments) |
 | http://localhost:9090 | UI de Prometheus (targets, consultas PromQL) |
-| http://localhost:3001 | Grafana — usuario `move` / contraseña `move`, dashboard **MOVE Observability (R4)** |
+| http://localhost:3001 | Grafana — usuario `move` / contraseña `move`. Tras login abre el dashboard **MOVE Observability (R4)** (o menú **Dashboards → MOVE**). |
+
+**Si Prometheus o Grafana “se ven vacíos”**
+
+- **Prometheus (`9090`)** no muestra gráficos en la portada. Ir a **Status → Targets** (los 5 servicios deben estar **UP**) o a la pestaña **Graph**, escribir `up` o `http_requests_total` y pulsar **Execute**.
+- **Grafana (`3001`)** la home por defecto no es el dashboard. Ir a **Dashboards → MOVE → MOVE Observability (R4)**. El primer panel debe mostrar 5 targets **UP**; los de `rate(...)` solo tienen curva si hubo tráfico HTTP reciente (healthchecks de Docker ya generan algo en “HTTP requests acumulados”).
+- Para generar datos de negocio: `npm run test:postman`, `npm run demo:reserva` o `npm run demo:gps` contra `localhost:8080`.
 
 Archivos de configuración:
 
