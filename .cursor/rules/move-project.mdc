@@ -1,0 +1,5 @@
+---
+alwaysApply: true
+---
+
+Proyecto **MOVE** (obligatorio Arquitectura de Software, ORT). Antes de cambiar límites entre módulos, estilos arquitectónicos o decisiones globales, leer **`AGENTS.md`** en la raíz del repo y los **ADR** en `docs/adrs/`. Los ADRs los define el equipo humano: no contradecerlos sin un ADR nuevo o una actualización explícita acordada.

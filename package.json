@@ -1,0 +1,65 @@
+{
+  "name": "move",
+  "private": true,
+  "workspaces": [
+    "packages/shared",
+    "packages/filters",
+    "modules/core/catalog",
+    "modules/core/bookings",
+    "modules/transfers",
+    "modules/telemetry",
+    "modules/core",
+    "modules/api",
+    "modules/payments"
+  ],
+  "scripts": {
+    "build": "npm run build -w @move/shared && npm run build -w @move/filters && npm run build -w @move/catalog && npm run build -w @move/bookings && npm run build -w @move/transfers && npm run build -w @move/telemetry && npm run build -w @move/core && npm run build -w @move/api && npm run build -w @move/payments",
+    "migrate:build": "tsc -p deployment/tsconfig.json",
+    "migrate": "node deployment/dist/migrate.js",
+    "migrate:telemetry:build": "tsc -p deployment/tsconfig.json",
+    "migrate:telemetry": "node deployment/dist/migrate-telemetry.js",
+    "migrate:payments:build": "tsc -p deployment/tsconfig.json",
+    "migrate:payments": "node deployment/dist/migrate-payments.js",
+    "generate:categories-seed": "npm run build -w @move/shared && node deployment/scripts/generate-categories-seed.mjs",
+    "seed": "node deployment/scripts/seed.mjs",
+    "seed:volume": "npm run seed",
+    "bench:k6": "node deployment/scripts/run-k6.mjs",
+    "bench:k6:gateway": "BASE_URL=http://localhost:8080 node deployment/scripts/run-k6.mjs",
+    "bench:k6:r2": "PROFILE=r2 node deployment/scripts/run-k6.mjs",
+    "bench:k6:stress": "DURATION=5m CUSTOMER_LIST_VUS=50 OPERATOR_QUEUE_VUS=10 BOOKING_DETAIL_VUS=30 node deployment/scripts/run-k6.mjs",
+    "bench:k6:r1": "PROFILE=r1 node deployment/scripts/run-k6.mjs",
+    "bench:k6:r3": "PROFILE=r3 node deployment/scripts/run-k6.mjs",
+    "bench:k6:r8": "PROFILE=r8 node deployment/scripts/run-k6.mjs",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces --if-present",
+    "test:integration": "npm run migrate:build && node deployment/scripts/run-integration-tests.mjs",
+    "core:dev": "npm run dev -w @move/core",
+    "core:start": "npm run start -w @move/core",
+    "transfers:dev": "npm run dev -w @move/transfers",
+    "transfers:start": "npm run start -w @move/transfers",
+    "telemetry:dev": "npm run dev -w @move/telemetry",
+    "telemetry:start": "npm run start -w @move/telemetry",
+    "api:dev": "npm run dev -w @move/api",
+    "api:start": "npm run start -w @move/api",
+    "payments:dev": "npm run dev -w @move/payments",
+    "payments:start": "npm run start -w @move/payments",
+    "bench:r10:classify": "npx tsx scripts/benchmark-classification-strategies.ts",
+    "demo:reserva": "npx tsx scripts/demo-create-reservation.ts",
+    "demo:gps": "npx tsx scripts/gps-simulator.ts",
+    "test:scripts": "vitest run scripts",
+    "test:postman": "node deployment/scripts/run-newman.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "geolib": "^3.3.14",
+    "typescript": "~5.7.3",
+    "vitest": "^3.2.6"
+  },
+  "overrides": {
+    "vite": "^6.4.3"
+  }
+}

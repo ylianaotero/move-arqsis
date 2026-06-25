@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": ".",
+    "declaration": false,
+    "module": "commonjs",
+    "moduleResolution": "node"
+  },
+  "include": ["migrate.ts", "migrate-telemetry.ts", "migrate-payments.ts"]
+}

@@ -1,0 +1,19 @@
+# Prometheus scrape config for MOVE services (R4).
+# Each app exposes GET /metrics via prom-client in @move/shared/infrastructure.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: move
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - api:8080
+          - core:3000
+          - transfers:3100
+          - telemetry:3200
+          - payments:3300
+        labels:
+          environment: docker
