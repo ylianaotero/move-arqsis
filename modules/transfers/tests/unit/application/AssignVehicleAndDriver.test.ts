@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Role } from '@move/shared/domain';
 
 import { AssignVehicleAndDriver } from '../../../src/application/AssignVehicleAndDriver';
 import { TransferStatus } from '../../../src/domain/Transfer';
@@ -9,6 +10,7 @@ import {
 } from '../../../src/domain/errors';
 import { InMemoryTransferRepository } from '../../../src/infrastructure/InMemoryTransferRepository';
 import { InMemoryVehicleRepository } from '../../../src/infrastructure/InMemoryVehicleRepository';
+import { createTestAssignableDriverLookup } from '../../shared/assignableDriverFixtures';
 import { sampleTransfer } from '../../shared/transferRepository.contract';
 
 const SCHEDULED_AT = new Date('2026-06-15T14:00:00.000Z');
@@ -17,6 +19,7 @@ async function buildUseCase(options: {
     transfers?: ReturnType<typeof sampleTransfer>[];
     vehicles?: ConstructorParameters<typeof InMemoryVehicleRepository>[0];
     publish?: () => Promise<void>;
+    assignableDriverLookup?: ReturnType<typeof createTestAssignableDriverLookup>;
 } = {}) {
     const transferRepository = new InMemoryTransferRepository();
     for (const transfer of options.transfers ?? [sampleTransfer()]) {
@@ -28,6 +31,8 @@ async function buildUseCase(options: {
     const useCase = new AssignVehicleAndDriver({
         transferRepository,
         vehicleRepository,
+        assignableDriverLookup:
+            options.assignableDriverLookup ?? createTestAssignableDriverLookup(),
         eventPublisher: {
             publish: options.publish ?? (async (event) => {
                 published.push(event);
@@ -244,6 +249,96 @@ describe('AssignVehicleAndDriver (F12)', () => {
 
         await expect(
             useCase.execute({ transferId: 'transfer-1', vehicleId: 'van-1', driverId: 'driver-1' })
+        ).rejects.toBeInstanceOf(TransfersConflictError);
+    });
+
+    it('rejects when driver does not exist', async () => {
+        const { useCase } = await buildUseCase({
+            vehicles: [
+                {
+                    id: 'van-1',
+                    licensePlate: 'ABC1234',
+                    type: 'van',
+                    capacity: 500,
+                    available: true,
+                    gpsDeviceId: 'gps-1',
+                    customCharacteristics: {},
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                },
+            ],
+            assignableDriverLookup: createTestAssignableDriverLookup(),
+        });
+
+        await expect(
+            useCase.execute({
+                transferId: 'transfer-1',
+                vehicleId: 'van-1',
+                driverId: 'missing-driver',
+            })
+        ).rejects.toBeInstanceOf(TransfersNotFoundError);
+    });
+
+    it('rejects driver without Driver role', async () => {
+        const { useCase } = await buildUseCase({
+            vehicles: [
+                {
+                    id: 'van-1',
+                    licensePlate: 'ABC1234',
+                    type: 'van',
+                    capacity: 500,
+                    available: true,
+                    gpsDeviceId: 'gps-1',
+                    customCharacteristics: {},
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                },
+            ],
+            assignableDriverLookup: createTestAssignableDriverLookup([
+                { id: 'operator-1', name: 'Op', role: Role.Operator, isActive: true },
+            ]),
+        });
+
+        await expect(
+            useCase.execute({
+                transferId: 'transfer-1',
+                vehicleId: 'van-1',
+                driverId: 'operator-1',
+            })
+        ).rejects.toBeInstanceOf(TransfersValidationError);
+    });
+
+    it('rejects inactive driver', async () => {
+        const { useCase } = await buildUseCase({
+            vehicles: [
+                {
+                    id: 'van-1',
+                    licensePlate: 'ABC1234',
+                    type: 'van',
+                    capacity: 500,
+                    available: true,
+                    gpsDeviceId: 'gps-1',
+                    customCharacteristics: {},
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                },
+            ],
+            assignableDriverLookup: createTestAssignableDriverLookup([
+                {
+                    id: 'inactive-driver',
+                    name: 'Inactive',
+                    role: Role.Driver,
+                    isActive: false,
+                },
+            ]),
+        });
+
+        await expect(
+            useCase.execute({
+                transferId: 'transfer-1',
+                vehicleId: 'van-1',
+                driverId: 'inactive-driver',
+            })
         ).rejects.toBeInstanceOf(TransfersConflictError);
     });
 
