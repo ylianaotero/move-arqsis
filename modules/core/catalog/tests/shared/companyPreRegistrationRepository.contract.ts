@@ -9,7 +9,7 @@ export function samplePreRegisteredGood(
     const now = new Date('2026-01-01T12:00:00Z');
     return {
         id: 'good-1',
-        companyId: 'company-1',
+        userId: 'company-1',
         description: 'Monitor HP',
         categoryId: '56',
         value: 500,
@@ -38,7 +38,7 @@ export function describeCompanyPreRegistrationRepositoryContract(
 
         it('lists an empty collection for an unknown company', async () => {
             await expect(repository.list('company-1')).resolves.toEqual({
-                companyId: 'company-1',
+                userId: 'company-1',
                 goods: [],
             });
         });
@@ -48,7 +48,7 @@ export function describeCompanyPreRegistrationRepositoryContract(
             await repository.saveGood(saved);
 
             await expect(repository.list('company-1')).resolves.toEqual({
-                companyId: 'company-1',
+                userId: 'company-1',
                 goods: [saved],
             });
         });
@@ -61,14 +61,14 @@ export function describeCompanyPreRegistrationRepositoryContract(
         });
 
         it('returns null when the good belongs to another company', async () => {
-            await repository.saveGood(samplePreRegisteredGood({ companyId: 'company-1', id: 'good-1' }));
+            await repository.saveGood(samplePreRegisteredGood({ userId: 'company-1', id: 'good-1' }));
 
             await expect(repository.findGood('company-2', 'good-1')).resolves.toBeNull();
         });
 
         it('isolates goods between companies', async () => {
-            await repository.saveGood(samplePreRegisteredGood({ companyId: 'company-1', id: 'good-1' }));
-            await repository.saveGood(samplePreRegisteredGood({ companyId: 'company-2', id: 'good-2' }));
+            await repository.saveGood(samplePreRegisteredGood({ userId: 'company-1', id: 'good-1' }));
+            await repository.saveGood(samplePreRegisteredGood({ userId: 'company-2', id: 'good-2' }));
 
             await expect(repository.list('company-1')).resolves.toMatchObject({
                 goods: [expect.objectContaining({ id: 'good-1' })],

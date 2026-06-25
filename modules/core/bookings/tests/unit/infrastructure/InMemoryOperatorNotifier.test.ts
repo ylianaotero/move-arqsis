@@ -8,7 +8,6 @@ function booking(id: string): Booking {
     return {
         id,
         customerId: 'cust-1',
-        companyId: null,
         origin: CENTRO,
         destination: POCITOS,
         date: new Date('2026-06-01T12:00:00Z'),

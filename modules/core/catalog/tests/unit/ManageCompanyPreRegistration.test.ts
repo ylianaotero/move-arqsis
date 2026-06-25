@@ -36,7 +36,7 @@ beforeEach(() => {
 describe('ManageCompanyPreRegistration', () => {
     it('pre-registers a good with category, value, size and optional origin/destination', async () => {
         const good = await useCase.registerGood({
-            companyId: 'company-1',
+            userId: 'company-1',
             description: 'Monitor HP 24 pulgadas',
             categoryId: '56',
             value: 500,
@@ -47,7 +47,7 @@ describe('ManageCompanyPreRegistration', () => {
 
         expect(good).toMatchObject({
             id: 'id-1',
-            companyId: 'company-1',
+            userId: 'company-1',
             description: 'Monitor HP 24 pulgadas',
             categoryId: '56',
             value: 500,
@@ -62,7 +62,7 @@ describe('ManageCompanyPreRegistration', () => {
 
     it('leaves value, size, origin and destination as null when not provided', async () => {
         const good = await useCase.registerGood({
-            companyId: 'company-1',
+            userId: 'company-1',
             description: 'Quiero trasladar un monitor y una silla',
             categoryId: '56',
         });
@@ -76,7 +76,7 @@ describe('ManageCompanyPreRegistration', () => {
     it('rejects a negative value', async () => {
         await expect(
             useCase.registerGood({
-                companyId: 'company-1',
+                userId: 'company-1',
                 description: 'Monitor',
                 categoryId: '56',
                 value: -1,
@@ -86,13 +86,13 @@ describe('ManageCompanyPreRegistration', () => {
 
     it('updates and deletes an existing pre-registered good', async () => {
         const good = await useCase.registerGood({
-            companyId: 'company-1',
+            userId: 'company-1',
             description: 'Monitor HP',
             categoryId: '56',
         });
 
         const updated = await useCase.updateGood({
-            companyId: 'company-1',
+            userId: 'company-1',
             goodId: good.id,
             description: 'Silla de oficina',
             categoryId: '166',
@@ -111,7 +111,7 @@ describe('ManageCompanyPreRegistration', () => {
     it('rejects an unknown MOVE category', async () => {
         await expect(
             useCase.registerGood({
-                companyId: 'company-1',
+                userId: 'company-1',
                 description: 'Algo frecuente',
                 categoryId: 'does-not-exist',
             })
@@ -120,7 +120,7 @@ describe('ManageCompanyPreRegistration', () => {
 
     it('returns a pre-registered good by id', async () => {
         const created = await useCase.registerGood({
-            companyId: 'company-1',
+            userId: 'company-1',
             description: 'Monitor HP',
             categoryId: '56',
         });
@@ -135,7 +135,7 @@ describe('ManageCompanyPreRegistration', () => {
         await expect(useCase.getGood('company-1', 'missing')).rejects.toBeInstanceOf(CatalogNotFoundError);
         await expect(
             useCase.updateGood({
-                companyId: 'company-1',
+                userId: 'company-1',
                 goodId: 'missing',
                 description: 'Monitor',
                 categoryId: '56',

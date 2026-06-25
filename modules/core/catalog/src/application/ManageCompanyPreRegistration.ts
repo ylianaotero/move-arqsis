@@ -14,7 +14,7 @@ export interface ManageCompanyPreRegistrationDeps {
 }
 
 export interface RegisterGoodInput {
-    companyId: string;
+    userId: string;
     description: string;
     categoryId: string;
     value?: number;
@@ -28,24 +28,21 @@ export interface UpdateGoodInput extends RegisterGoodInput {
 }
 
 /**
- * F3: companies pre-register their frequent goods (category + optional origin/destination).
+ * F3: company users pre-register their frequent goods (category + optional origin/destination).
  * F4.2 reuses this data to create company bookings without running text classification.
  */
 export class ManageCompanyPreRegistration {
     constructor(private readonly deps: ManageCompanyPreRegistrationDeps) {}
 
-    list(companyId: string): Promise<CompanyPreRegistration> {
-        this.validateCompanyId(companyId);
-        return this.deps.catalogReader.listPreRegistration(companyId.trim());
+    list(userId: string): Promise<CompanyPreRegistration> {
+        this.validateUserId(userId);
+        return this.deps.catalogReader.listPreRegistration(userId.trim());
     }
 
-    async getGood(companyId: string, goodId: string): Promise<PreRegisteredGood> {
-        this.validateCompanyId(companyId);
+    async getGood(userId: string, goodId: string): Promise<PreRegisteredGood> {
+        this.validateUserId(userId);
         this.validateId(goodId, 'goodId');
-        const good = await this.deps.catalogReader.findPreRegisteredGood(
-            companyId.trim(),
-            goodId
-        );
+        const good = await this.deps.catalogReader.findPreRegisteredGood(userId.trim(), goodId);
         if (!good) {
             throw new CatalogNotFoundError('Pre-registered good does not exist.');
         }
@@ -57,7 +54,7 @@ export class ManageCompanyPreRegistration {
         const now = this.deps.clock.now();
         const good: PreRegisteredGood = {
             id: this.deps.idGenerator.next(),
-            companyId: input.companyId.trim(),
+            userId: input.userId.trim(),
             description: input.description.trim(),
             categoryId: input.categoryId.trim(),
             value: normalizeOptionalNumber(input.value),
@@ -69,7 +66,7 @@ export class ManageCompanyPreRegistration {
         };
 
         await this.deps.repository.saveGood(good);
-        await this.deps.catalogReader.invalidatePreRegistration(good.companyId, good.id);
+        await this.deps.catalogReader.invalidatePreRegistration(good.userId, good.id);
         return good;
     }
 
@@ -77,7 +74,7 @@ export class ManageCompanyPreRegistration {
         await this.validateGoodInput(input);
         this.validateId(input.goodId, 'goodId');
 
-        const good = await this.deps.repository.findGood(input.companyId.trim(), input.goodId);
+        const good = await this.deps.repository.findGood(input.userId.trim(), input.goodId);
         if (!good) {
             throw new CatalogNotFoundError('Pre-registered good does not exist.');
         }
@@ -90,24 +87,24 @@ export class ManageCompanyPreRegistration {
         good.destination = normalizeOptional(input.destination);
         good.updatedAt = this.deps.clock.now();
         await this.deps.repository.saveGood(good);
-        await this.deps.catalogReader.invalidatePreRegistration(good.companyId, good.id);
+        await this.deps.catalogReader.invalidatePreRegistration(good.userId, good.id);
         return good;
     }
 
-    async deleteGood(companyId: string, goodId: string): Promise<void> {
-        this.validateCompanyId(companyId);
+    async deleteGood(userId: string, goodId: string): Promise<void> {
+        this.validateUserId(userId);
         this.validateId(goodId, 'goodId');
-        const deleted = await this.deps.repository.deleteGood(companyId.trim(), goodId);
+        const deleted = await this.deps.repository.deleteGood(userId.trim(), goodId);
         if (!deleted) {
             throw new CatalogNotFoundError('Pre-registered good does not exist.');
         }
-        await this.deps.catalogReader.invalidatePreRegistration(companyId.trim(), goodId);
+        await this.deps.catalogReader.invalidatePreRegistration(userId.trim(), goodId);
     }
 
     private async validateGoodInput(input: RegisterGoodInput): Promise<void> {
         const errors: string[] = [];
-        if (!input.companyId?.trim()) {
-            errors.push('companyId is required.');
+        if (!input.userId?.trim()) {
+            errors.push('userId is required.');
         }
         if (!input.description?.trim()) {
             errors.push('description is required.');
@@ -128,9 +125,9 @@ export class ManageCompanyPreRegistration {
         }
     }
 
-    private validateCompanyId(companyId: string): void {
-        if (!companyId?.trim()) {
-            throw new CatalogValidationError(['companyId is required.']);
+    private validateUserId(userId: string): void {
+        if (!userId?.trim()) {
+            throw new CatalogValidationError(['userId is required.']);
         }
     }
 
@@ -141,18 +138,15 @@ export class ManageCompanyPreRegistration {
     }
 }
 
-/** Trims an optional string; returns null when missing or blank. */
 function normalizeOptional(value: string | undefined): string | null {
     const trimmed = value?.trim();
     return trimmed ? trimmed : null;
 }
 
-/** Returns the optional number, or null when missing. */
 function normalizeOptionalNumber(value: number | undefined): number | null {
     return value === undefined ? null : value;
 }
 
-/** A missing value is valid; when present it must be a non-negative finite number. */
 function isValidOptionalNumber(value: number | undefined): boolean {
     return value === undefined || (typeof value === 'number' && Number.isFinite(value) && value >= 0);
 }

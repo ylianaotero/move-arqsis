@@ -1,13 +1,13 @@
-export interface PreRegisteredCompanyGood {
+export interface PreRegisteredCatalogGood {
     readonly id: string;
-    readonly companyId: string;
+    readonly userId: string;
     readonly description: string;
     readonly categoryId: string;
     readonly value: number | null;
     readonly size: number | null;
 }
 
-/** Port to read a company's pre-registered goods. Implemented by an adapter over the @move/catalog module. */
+/** Port to read a company user's pre-registered goods. Implemented by an adapter over the @move/catalog module. */
 export interface PreRegisteredGoodsProvider {
-    findById(companyId: string, goodId: string): Promise<PreRegisteredCompanyGood | null>;
+    findById(userId: string, goodId: string): Promise<PreRegisteredCatalogGood | null>;
 }

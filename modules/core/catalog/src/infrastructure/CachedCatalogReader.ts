@@ -106,8 +106,8 @@ export class CachedCatalogReader {
         return fromDatabase;
     }
 
-    async listPreRegistration(companyId: string): Promise<CompanyPreRegistration> {
-        const key = preRegistrationCacheKeys.companyList(companyId);
+    async listPreRegistration(userId: string): Promise<CompanyPreRegistration> {
+        const key = preRegistrationCacheKeys.userList(userId);
 
         const cached = await this.loadCached<CompanyPreRegistration>(key, (value) =>
             reviveCompanyPreRegistration(value as SerializedCompanyPreRegistration)
@@ -116,16 +116,16 @@ export class CachedCatalogReader {
             return cached;
         }
 
-        const fromDatabase = await this.deps.preRegistration.list(companyId);
+        const fromDatabase = await this.deps.preRegistration.list(userId);
         await this.saveCached(key, fromDatabase, serializeCompanyPreRegistration);
         return fromDatabase;
     }
 
     async findPreRegisteredGood(
-        companyId: string,
+        userId: string,
         goodId: string
     ): Promise<PreRegisteredGood | null> {
-        const key = preRegistrationCacheKeys.good(companyId, goodId);
+        const key = preRegistrationCacheKeys.good(userId, goodId);
 
         const cached = await this.loadCached<PreRegisteredGood>(key, (value) =>
             revivePreRegisteredGood(value as SerializedPreRegisteredGood)
@@ -134,7 +134,7 @@ export class CachedCatalogReader {
             return cached;
         }
 
-        const fromDatabase = await this.deps.preRegistration.findGood(companyId, goodId);
+        const fromDatabase = await this.deps.preRegistration.findGood(userId, goodId);
         if (fromDatabase !== null) {
             await this.saveCached(key, fromDatabase, serializePreRegisteredGood);
         }
@@ -152,10 +152,10 @@ export class CachedCatalogReader {
         ]);
     }
 
-    async invalidatePreRegistration(companyId: string, goodId: string): Promise<void> {
+    async invalidatePreRegistration(userId: string, goodId: string): Promise<void> {
         await this.deleteKeys([
-            preRegistrationCacheKeys.companyList(companyId),
-            preRegistrationCacheKeys.good(companyId, goodId),
+            preRegistrationCacheKeys.userList(userId),
+            preRegistrationCacheKeys.good(userId, goodId),
         ]);
     }
 
@@ -209,7 +209,7 @@ type SerializedPreRegisteredGood = Omit<PreRegisteredGood, 'createdAt' | 'update
 };
 
 type SerializedCompanyPreRegistration = {
-    companyId: string;
+    userId: string;
     goods: SerializedPreRegisteredGood[];
 };
 
@@ -257,7 +257,7 @@ function serializeCompanyPreRegistration(
     registration: CompanyPreRegistration
 ): SerializedCompanyPreRegistration {
     return {
-        companyId: registration.companyId,
+        userId: registration.userId,
         goods: registration.goods.map(serializePreRegisteredGood),
     };
 }
@@ -266,7 +266,7 @@ function reviveCompanyPreRegistration(
     registration: SerializedCompanyPreRegistration
 ): CompanyPreRegistration {
     return {
-        companyId: registration.companyId,
+        userId: registration.userId,
         goods: registration.goods.map(revivePreRegisteredGood),
     };
 }

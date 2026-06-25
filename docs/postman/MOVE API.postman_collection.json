@@ -20,9 +20,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('access_token present', () => pm.expect(data.access_token).to.be.a('string').and.not.empty);",
-                  "pm.environment.set('adminAccessToken', data.access_token);"
+                  "var loginPayload = pm.response.json();",
+                  "pm.test('access_token present', () => pm.expect(loginPayload.access_token).to.be.a('string').and.not.empty);",
+                  "pm.environment.set('adminAccessToken', loginPayload.access_token);",
+                  "pm.environment.set('accessToken', loginPayload.access_token);",
+                  "pm.environment.set('userId', '1');"
                 ]
               }
             }
@@ -62,9 +64,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('access_token present', () => pm.expect(data.access_token).to.be.a('string').and.not.empty);",
-                  "pm.environment.set('operatorAccessToken', data.access_token);"
+                  "var loginPayload = pm.response.json();",
+                  "pm.test('access_token present', () => pm.expect(loginPayload.access_token).to.be.a('string').and.not.empty);",
+                  "pm.environment.set('operatorAccessToken', loginPayload.access_token);",
+                  "pm.environment.set('accessToken', loginPayload.access_token);",
+                  "pm.environment.set('userId', '2');"
                 ]
               }
             }
@@ -104,9 +108,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('access_token present', () => pm.expect(data.access_token).to.be.a('string').and.not.empty);",
-                  "pm.environment.set('companyAccessToken', data.access_token);"
+                  "var loginPayload = pm.response.json();",
+                  "pm.test('access_token present', () => pm.expect(loginPayload.access_token).to.be.a('string').and.not.empty);",
+                  "pm.environment.set('companyAccessToken', loginPayload.access_token);",
+                  "pm.environment.set('accessToken', loginPayload.access_token);",
+                  "pm.environment.set('userId', '5');",
+                  "pm.environment.set('companyUserId', '5');",
+                  "pm.environment.set('customerId', '5');"
                 ]
               }
             }
@@ -146,9 +154,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('access_token present', () => pm.expect(data.access_token).to.be.a('string').and.not.empty);",
-                  "pm.environment.set('individualAccessToken', data.access_token);"
+                  "var loginPayload = pm.response.json();",
+                  "pm.test('access_token present', () => pm.expect(loginPayload.access_token).to.be.a('string').and.not.empty);",
+                  "pm.environment.set('individualAccessToken', loginPayload.access_token);",
+                  "pm.environment.set('accessToken', loginPayload.access_token);",
+                  "pm.environment.set('individualUserId', '4');",
+                  "pm.environment.set('customerId', '4');"
                 ]
               }
             }
@@ -180,7 +191,19 @@
           "response": []
         }
       ],
-      "description": "**Uso manual:** Correr los logins que necesites antes de probar endpoints (mínimo el rol del request).\n\nObtiene JWT de Auth0 vía `POST /auth/login`. Ejecutar **antes** del resto de la colección (Newman la incluye al inicio). Configurar `authPassword` en el environment (usuarios seed: `deployment/migrations_api/001_users_schema.sql`). El gateway resuelve el usuario local por `email` en el JWT (Auth0 debe incluir `email` en el access token)."
+      "description": "**Uso manual:** Correr los logins que necesites antes de probar endpoints (mínimo el rol del request).\n\nObtiene JWT de Auth0 vía `POST /auth/login`. Ejecutar **antes** del resto de la colección (Newman la incluye al inicio). Configurar `authPassword` en el environment (usuarios seed: `deployment/migrations_api/001_users_schema.sql`). El gateway resuelve el usuario local por `email` en el JWT (Auth0 debe incluir `email` en el access token).",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('authRole', 'none');",
+              "pm.request.headers.remove('Authorization');"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "General",
@@ -349,7 +372,19 @@
           ]
         }
       ],
-      "description": "**Uso manual:** Todos los requests son standalone.\n\nEndpoints transversales de la API (no atados a un módulo de dominio)."
+      "description": "**Uso manual:** Todos los requests son standalone.\n\nEndpoints transversales de la API (no atados a un módulo de dominio).",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('authRole', 'none');",
+              "pm.request.headers.remove('Authorization');"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Catalog",
@@ -366,6 +401,22 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Administrator');",
+                      "const __moveToken = pm.environment.get('adminAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -449,6 +500,22 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Administrator');",
+                      "const __moveToken = pm.environment.get('adminAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -545,6 +612,22 @@
                     "exec": [
                       "pm.test('status 201', () => pm.response.to.have.status(201));",
                       "pm.collectionVariables.set('adminCategoryId', pm.response.json().id);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Administrator');",
+                      "const __moveToken = pm.environment.get('adminAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -741,6 +824,22 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Administrator');",
+                      "const __moveToken = pm.environment.get('adminAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -960,6 +1059,22 @@
                       "});"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Administrator');",
+                      "const __moveToken = pm.environment.get('adminAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -1050,6 +1165,22 @@
                       "  pm.expect(body.requiresRefrigeration).to.eql(false);",
                       "  pm.expect(body.allowedVehicleTypes).to.eql(['van']);",
                       "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Administrator');",
+                      "const __moveToken = pm.environment.get('adminAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -1198,7 +1329,25 @@
               "response": []
             }
           ],
-          "description": "**Uso manual:** Mayoría standalone; GET/PUT/DELETE de categoría admin requieren POST crear categoría admin.\n\nF8 — categorías MOVE y reglas por categoría (monitoreo, alertas, recargo, **refrigeración** y **tipos de vehículo** para F12)."
+          "description": "**Uso manual:** Mayoría standalone; GET/PUT/DELETE de categoría admin requieren POST crear categoría admin.\n\nF8 — categorías MOVE y reglas por categoría (monitoreo, alertas, recargo, **refrigeración** y **tipos de vehículo** para F12).",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Administrator');",
+                  "const __moveToken = pm.environment.get('adminAccessToken');",
+                  "if (__moveToken) {",
+                  "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                  "} else {",
+                  "  pm.request.headers.remove('Authorization');",
+                  "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Preregistro de bienes (F3)",
@@ -1220,6 +1369,22 @@
                       "}"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Company');",
+                      "const __moveToken = pm.environment.get('companyAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta companyAccessToken. Ejecutá POST login Company en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -1235,14 +1400,14 @@
                   "raw": "{\n  \"description\": \"Monitor HP 24 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 500,\n  \"size\": 2,\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\"\n}"
                 },
                 "url": {
-                  "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods",
+                  "raw": "{{baseUrl}}/catalog/users/{{userId}}/goods",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "catalog",
-                    "companies",
-                    "{{companyId}}",
+                    "users",
+                    "{{userId}}",
                     "goods"
                   ]
                 },
@@ -1264,14 +1429,14 @@
                       "raw": "{\n  \"description\": \"Monitor HP 24 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 500,\n  \"size\": 2,\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\"\n}"
                     },
                     "url": {
-                      "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods",
+                      "raw": "{{baseUrl}}/catalog/users/{{userId}}/goods",
                       "host": [
                         "{{baseUrl}}"
                       ],
                       "path": [
                         "catalog",
-                        "companies",
-                        "{{companyId}}",
+                        "users",
+                        "{{userId}}",
                         "goods"
                       ]
                     }
@@ -1326,20 +1491,36 @@
                       "pm.test('returns an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Company');",
+                      "const __moveToken = pm.environment.get('companyAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta companyAccessToken. Ejecutá POST login Company en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods",
+                  "raw": "{{baseUrl}}/catalog/users/{{userId}}/goods",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "catalog",
-                    "companies",
-                    "{{companyId}}",
+                    "users",
+                    "{{userId}}",
                     "goods"
                   ]
                 },
@@ -1352,14 +1533,14 @@
                     "method": "GET",
                     "header": [],
                     "url": {
-                      "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods",
+                      "raw": "{{baseUrl}}/catalog/users/{{userId}}/goods",
                       "host": [
                         "{{baseUrl}}"
                       ],
                       "path": [
                         "catalog",
-                        "companies",
-                        "{{companyId}}",
+                        "users",
+                        "{{userId}}",
                         "goods"
                       ]
                     }
@@ -1420,14 +1601,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
+                  "raw": "{{baseUrl}}/catalog/users/{{userId}}/goods/{{preRegisteredGoodId}}",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "catalog",
-                    "companies",
-                    "{{companyId}}",
+                    "users",
+                    "{{userId}}",
                     "goods",
                     "{{preRegisteredGoodId}}"
                   ]
@@ -1441,14 +1622,14 @@
                     "method": "GET",
                     "header": [],
                     "url": {
-                      "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
+                      "raw": "{{baseUrl}}/catalog/users/{{userId}}/goods/{{preRegisteredGoodId}}",
                       "host": [
                         "{{baseUrl}}"
                       ],
                       "path": [
                         "catalog",
-                        "companies",
-                        "{{companyId}}",
+                        "users",
+                        "{{userId}}",
                         "goods",
                         "{{preRegisteredGoodId}}"
                       ]
@@ -1519,14 +1700,14 @@
                   "raw": "{\n  \"description\": \"Monitor Dell 27 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 650,\n  \"size\": 3,\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Cordón\"\n}"
                 },
                 "url": {
-                  "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
+                  "raw": "{{baseUrl}}/catalog/users/{{userId}}/goods/{{preRegisteredGoodId}}",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "catalog",
-                    "companies",
-                    "{{companyId}}",
+                    "users",
+                    "{{userId}}",
                     "goods",
                     "{{preRegisteredGoodId}}"
                   ]
@@ -1549,14 +1730,14 @@
                       "raw": "{\n  \"description\": \"Monitor Dell 27 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 650,\n  \"size\": 3,\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Cordón\"\n}"
                     },
                     "url": {
-                      "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
+                      "raw": "{{baseUrl}}/catalog/users/{{userId}}/goods/{{preRegisteredGoodId}}",
                       "host": [
                         "{{baseUrl}}"
                       ],
                       "path": [
                         "catalog",
-                        "companies",
-                        "{{companyId}}",
+                        "users",
+                        "{{userId}}",
                         "goods",
                         "{{preRegisteredGoodId}}"
                       ]
@@ -1600,6 +1781,24 @@
                 }
               ]
             }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Company');",
+                  "const __moveToken = pm.environment.get('companyAccessToken');",
+                  "if (__moveToken) {",
+                  "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                  "} else {",
+                  "  pm.request.headers.remove('Authorization');",
+                  "  console.warn('Falta companyAccessToken. Ejecutá POST login Company en Auth.');",
+                  "}"
+                ]
+              }
+            }
           ]
         },
         {
@@ -1617,6 +1816,22 @@
                       "pm.test('invalid catalog data', () => pm.expect(pm.response.json().error).to.contain('Invalid catalog data'));"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Company');",
+                      "const __moveToken = pm.environment.get('companyAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta companyAccessToken. Ejecutá POST login Company en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -1632,14 +1847,14 @@
                   "raw": "{\n  \"description\": \"Bien frecuente\",\n  \"categoryId\": \"999999\"\n}"
                 },
                 "url": {
-                  "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods",
+                  "raw": "{{baseUrl}}/catalog/users/{{userId}}/goods",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "catalog",
-                    "companies",
-                    "{{companyId}}",
+                    "users",
+                    "{{userId}}",
                     "goods"
                   ]
                 },
@@ -1661,14 +1876,14 @@
                       "raw": "{\n  \"description\": \"Bien frecuente\",\n  \"categoryId\": \"999999\"\n}"
                     },
                     "url": {
-                      "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods",
+                      "raw": "{{baseUrl}}/catalog/users/{{userId}}/goods",
                       "host": [
                         "{{baseUrl}}"
                       ],
                       "path": [
                         "catalog",
-                        "companies",
-                        "{{companyId}}",
+                        "users",
+                        "{{userId}}",
                         "goods"
                       ]
                     }
@@ -1726,6 +1941,22 @@
                       "});"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Administrator');",
+                      "const __moveToken = pm.environment.get('adminAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -1770,6 +2001,22 @@
                       "});"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Administrator');",
+                      "const __moveToken = pm.environment.get('adminAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -1810,8 +2057,14 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.collectionVariables.set('authRole', 'Operator');",
-              "pm.collectionVariables.set('authUserId', 'test-user');"
+              "pm.collectionVariables.set('authRole', 'Administrator');",
+              "const __moveToken = pm.environment.get('adminAccessToken');",
+              "if (__moveToken) {",
+              "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+              "} else {",
+              "  pm.request.headers.remove('Authorization');",
+              "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+              "}"
             ]
           }
         }
@@ -1836,6 +2089,22 @@
                       "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
                       "pm.test('classified as Computer Monitors', () => pm.expect(body.inferredCategoryId).to.eql('56'));",
                       "if (pm.response.code === 201) { pm.collectionVariables.set('bookingId', pm.response.json().id); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Individual');",
+                      "const __moveToken = pm.environment.get('individualAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta individualAccessToken. Ejecutá POST login Individual en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -1922,7 +2191,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n    \"id\": \"ba2546e9-9425-4fd1-9214-b0baa89509c4\",\n    \"customerId\": \"cust-1\",\n    \"companyId\": null,\n    \"origin\": \"Centro\",\n    \"destination\": \"Pocitos\",\n    \"date\": \"2027-06-05T16:20:02.218Z\",\n    \"inferredCategoryId\": \"56\",\n    \"inferredCategoryName\": \"Monitores de Computadora\",\n    \"goods\": [\n        {\n            \"description\": \"un monitor\",\n            \"categoryId\": \"56\",\n            \"categoryName\": \"Monitores de Computadora\"\n        }\n    ],\n    \"status\": \"READY_FOR_PAYMENT\",\n    \"createdAt\": \"2026-06-05T16:20:02.233Z\"\n}"
+                  "body": "{\n    \"id\": \"ba2546e9-9425-4fd1-9214-b0baa89509c4\",\n    \"customerId\": \"cust-1\",\n    \"origin\": \"Centro\",\n    \"destination\": \"Pocitos\",\n    \"date\": \"2027-06-05T16:20:02.218Z\",\n    \"inferredCategoryId\": \"56\",\n    \"inferredCategoryName\": \"Monitores de Computadora\",\n    \"goods\": [\n        {\n            \"description\": \"un monitor\",\n            \"categoryId\": \"56\",\n            \"categoryName\": \"Monitores de Computadora\"\n        }\n    ],\n    \"status\": \"READY_FOR_PAYMENT\",\n    \"createdAt\": \"2026-06-05T16:20:02.233Z\"\n}"
                 }
               ]
             },
@@ -1939,6 +2208,22 @@
                       "pm.test('requires manual classification', () => pm.expect(body.status).to.eql('REQUIRES_MANUAL_CLASSIFICATION'));",
                       "pm.test('no inferred category', () => pm.expect(body.inferredCategoryId).to.eql(null));",
                       "if (pm.response.code === 201) { pm.collectionVariables.set('bookingId', pm.response.json().id); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Individual');",
+                      "const __moveToken = pm.environment.get('individualAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta individualAccessToken. Ejecutá POST login Individual en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -2025,9 +2310,27 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n    \"id\": \"3e92cf71-6924-4fd5-ba0d-5de6574753e0\",\n    \"customerId\": \"cust-2\",\n    \"companyId\": null,\n    \"origin\": \"Centro\",\n    \"destination\": \"Pocitos\",\n    \"date\": \"2027-06-05T16:20:26.245Z\",\n    \"inferredCategoryId\": null,\n    \"inferredCategoryName\": null,\n    \"goods\": [\n        {\n            \"description\": \"xyzzy qwerty plumbus\",\n            \"categoryId\": null,\n            \"categoryName\": null\n        }\n    ],\n    \"status\": \"REQUIRES_MANUAL_CLASSIFICATION\",\n    \"createdAt\": \"2026-06-05T16:20:26.261Z\"\n}"
+                  "body": "{\n    \"id\": \"3e92cf71-6924-4fd5-ba0d-5de6574753e0\",\n    \"customerId\": \"cust-2\",\n    \"origin\": \"Centro\",\n    \"destination\": \"Pocitos\",\n    \"date\": \"2027-06-05T16:20:26.245Z\",\n    \"inferredCategoryId\": null,\n    \"inferredCategoryName\": null,\n    \"goods\": [\n        {\n            \"description\": \"xyzzy qwerty plumbus\",\n            \"categoryId\": null,\n            \"categoryName\": null\n        }\n    ],\n    \"status\": \"REQUIRES_MANUAL_CLASSIFICATION\",\n    \"createdAt\": \"2026-06-05T16:20:26.261Z\"\n}"
                 }
               ]
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Individual');",
+                  "const __moveToken = pm.environment.get('individualAccessToken');",
+                  "if (__moveToken) {",
+                  "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                  "} else {",
+                  "  pm.request.headers.remove('Authorization');",
+                  "  console.warn('Falta individualAccessToken. Ejecutá POST login Individual en Auth.');",
+                  "}"
+                ]
+              }
             }
           ]
         },
@@ -2051,6 +2354,22 @@
                       "  pm.expect(body).to.have.property('totalItems');",
                       "  pm.expect(body).to.have.property('totalPages');",
                       "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -2100,6 +2419,22 @@
                       "}"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -2143,6 +2478,22 @@
                       "pm.test('ready for payment', () => pm.expect(pm.response.json().status).to.eql('READY_FOR_PAYMENT'));"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -2168,7 +2519,7 @@
                     "classify"
                   ]
                 },
-                "description": "[Requiere: POST reserva particular requiere operador] Usa `{{bookingId}}`. Auth: Company (token classify).\n\nF19: el operador asigna categoría MOVE (56 = Monitores de Computadora) al bien pendiente. Ejecutar después de POST reserva particular requiere operador."
+                "description": "[Requiere: POST reserva particular requiere operador] Usa `{{bookingId}}`. Auth: Operator.\n\nF19: el operador asigna categoría MOVE (56 = Monitores de Computadora) al bien pendiente. Ejecutar después de POST reserva particular requiere operador."
               },
               "response": []
             },
@@ -2184,6 +2535,22 @@
                       "pm.test('requires manual classification', () => pm.expect(pm.response.json().status).to.eql('REQUIRES_MANUAL_CLASSIFICATION'));",
                       "if (pm.response.code === 201 && pm.response.json().status === 'REQUIRES_MANUAL_CLASSIFICATION') {",
                       "  pm.collectionVariables.set('pendingRejectBookingId', pm.response.json().id);",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Individual');",
+                      "const __moveToken = pm.environment.get('individualAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta individualAccessToken. Ejecutá POST login Individual en Auth.');",
                       "}"
                     ]
                   }
@@ -2226,6 +2593,22 @@
                       "pm.test('rejected', () => pm.expect(pm.response.json().status).to.eql('REJECTED'));"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -2242,7 +2625,7 @@
                     "reject"
                   ]
                 },
-                "description": "[Requiere: POST reserva pendiente para rechazar] Usa `{{pendingRejectBookingId}}`. Auth: Company.\n\nF19: MOVE no puede satisfacer la reserva. Publica bookings.rejected (correo al cliente en memoria). Crear otra reserva pendiente antes de ejecutar si ya clasificaste la anterior."
+                "description": "[Requiere: POST reserva pendiente para rechazar] Usa `{{pendingRejectBookingId}}`. Auth: Operator.\n\nF19: MOVE no puede satisfacer la reserva. Publica bookings.rejected (correo al cliente en memoria). Crear otra reserva pendiente antes de ejecutar si ya clasificaste la anterior."
               },
               "response": []
             },
@@ -2262,6 +2645,22 @@
                       "  pm.test('rejected booking left queue', () => {",
                       "    pm.expect(body.items.some(b => b.id === rejectId)).to.be.false;",
                       "  });",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
                       "}"
                     ]
                   }
@@ -2290,7 +2689,25 @@
               "response": []
             }
           ],
-          "description": "**Uso manual:** Flujo ordenado: reserva pendiente → classify/reject.\n\nF19 — Clasificación de reservas no reconocidas.\n\nFlujo: POST reserva particular (requiere operador) → **GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION** (sin customerId) → POST classify o POST reject.\n\nRutas: classify/reject bajo `/bookings/:id/...` (no `/operator`)."
+          "description": "**Uso manual:** Flujo ordenado: reserva pendiente → classify/reject.\n\nF19 — Clasificación de reservas no reconocidas.\n\nFlujo: POST reserva particular (requiere operador) → **GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION** (sin customerId) → POST classify o POST reject.\n\nRutas: classify/reject bajo `/bookings/:id/...` (no `/operator`).",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Operator');",
+                  "const __moveToken = pm.environment.get('operatorAccessToken');",
+                  "if (__moveToken) {",
+                  "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                  "} else {",
+                  "  pm.request.headers.remove('Authorization');",
+                  "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Cliente Empresa (F4.2)",
@@ -2328,7 +2745,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\"\n  ]\n}"
+                  "raw": "{\n  \"customerId\": \"{{userId}}\",\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\"\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2354,7 +2771,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\"\n  ]\n}"
+                      "raw": "{\n  \"customerId\": \"{{userId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\"\n  ]\n}"
                     },
                     "url": {
                       "raw": "{{baseUrl}}/bookings",
@@ -2417,6 +2834,22 @@
                       "pm.test('requires string good id', () => pm.expect(body.details).to.include('goods[1] must be a preregistered good id (string), not an object.'));"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Company');",
+                      "const __moveToken = pm.environment.get('companyAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta companyAccessToken. Ejecutá POST login Company en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -2429,7 +2862,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\",\n    { \"description\": \"un perfume\" }\n  ]\n}"
+                  "raw": "{\n  \"customerId\": \"{{userId}}\",\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\",\n    { \"description\": \"un perfume\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2455,7 +2888,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\",\n    { \"description\": \"un perfume\" }\n  ]\n}"
+                      "raw": "{\n  \"customerId\": \"{{userId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    \"{{preRegisteredGoodId}}\",\n    { \"description\": \"un perfume\" }\n  ]\n}"
                     },
                     "url": {
                       "raw": "{{baseUrl}}/bookings",
@@ -2518,6 +2951,22 @@
                       "pm.test('requires string good id', () => pm.expect(body.details).to.include('goods[0] must be a preregistered good id (string), not an object.'));"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Company');",
+                      "const __moveToken = pm.environment.get('companyAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta companyAccessToken. Ejecutá POST login Company en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -2530,7 +2979,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus\" }\n  ]\n}"
+                  "raw": "{\n  \"customerId\": \"{{userId}}\",\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2556,7 +3005,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus\" }\n  ]\n}"
+                      "raw": "{\n  \"customerId\": \"{{userId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus\" }\n  ]\n}"
                     },
                     "url": {
                       "raw": "{{baseUrl}}/bookings",
@@ -2606,6 +3055,24 @@
                 }
               ]
             }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Company');",
+                  "const __moveToken = pm.environment.get('companyAccessToken');",
+                  "if (__moveToken) {",
+                  "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                  "} else {",
+                  "  pm.request.headers.remove('Authorization');",
+                  "  console.warn('Falta companyAccessToken. Ejecutá POST login Company en Auth.');",
+                  "}"
+                ]
+              }
+            }
           ]
         },
         {
@@ -2621,6 +3088,22 @@
                     "exec": [
                       "pm.test('status 400', () => pm.response.to.have.status(400));",
                       "pm.test('invalid booking', () => pm.expect(pm.response.json().error).to.contain('Invalid booking'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Individual');",
+                      "const __moveToken = pm.environment.get('individualAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta individualAccessToken. Ejecutá POST login Individual en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -2723,6 +3206,22 @@
                       "pm.test('good id must be string', () => pm.expect(pm.response.json().details).to.include('goods[0] must be a preregistered good id (string), not an object.'));"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Company');",
+                      "const __moveToken = pm.environment.get('companyAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta companyAccessToken. Ejecutá POST login Company en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -2735,7 +3234,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\", \"description\": \"un monitor\" }\n  ]\n}"
+                  "raw": "{\n  \"customerId\": \"{{userId}}\",\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\", \"description\": \"un monitor\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2761,7 +3260,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\", \"description\": \"un monitor\" }\n  ]\n}"
+                      "raw": "{\n  \"customerId\": \"{{userId}}\",\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\",\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"goodId\": \"{{preRegisteredGoodId}}\", \"description\": \"un monitor\" }\n  ]\n}"
                     },
                     "url": {
                       "raw": "{{baseUrl}}/bookings",
@@ -2828,6 +3327,22 @@
                       "});"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -2871,6 +3386,22 @@
                       "});",
                       "if (body.page < body.totalPages) {",
                       "  pm.collectionVariables.set('bookingListPage', String(body.page + 1));",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
                       "}"
                     ]
                   }
@@ -3003,6 +3534,22 @@
                       "pm.test('status 200', () => pm.response.to.have.status(200));"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -3032,6 +3579,22 @@
                     "exec": [
                       "pm.test('status 405', () => pm.response.to.have.status(405));",
                       "pm.test('allow GET, POST', () => pm.expect(pm.response.headers.get('allow')).to.eql('GET, POST'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -3073,6 +3636,22 @@
                       "  pm.expect(body).to.have.property('page');",
                       "  pm.expect(body).to.have.property('totalItems');",
                       "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -3121,6 +3700,22 @@
                       "}"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -3154,6 +3749,22 @@
                       "  pm.expect(body.items).to.be.an('array');",
                       "  pm.expect(body).to.have.property('totalItems');",
                       "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -3216,7 +3827,24 @@
                       "const body = pm.response.json();",
                       "pm.test('returns generated id', () => pm.expect(body.id).to.be.a('string').and.not.empty);",
                       "pm.collectionVariables.set('vehicleId', body.id);",
+                      "pm.collectionVariables.set('demoVehicleId', body.id);",
                       "if (body.gpsDeviceId) { pm.collectionVariables.set('gpsDeviceId', body.gpsDeviceId); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Administrator');",
+                      "const __moveToken = pm.environment.get('adminAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -3257,6 +3885,22 @@
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "pm.test('devuelve un array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -3320,6 +3964,22 @@
                       "pm.test('status 200', () => pm.response.to.have.status(200));"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Administrator');",
+                      "const __moveToken = pm.environment.get('adminAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -3345,12 +4005,30 @@
                     "{{vehicleId}}"
                   ]
                 },
-                "description": "[Requiere: POST crear vehículo] Usa `{{vehicleId}}`.\n\nF10: actualiza un vehículo existente."
+                "description": "[Requiere: POST crear vehículo] Usa `{{vehicleId}}`. Auth: Administrator.\n\nF10: actualiza un vehículo existente (alta/baja/modificación = administrador; consulta = operador)."
               },
               "response": []
             }
           ],
-          "description": "**Uso manual:** POST crear primero para GET/PUT/DELETE por id.\n\nCRUD de vehículos en el servicio **transfers** (`GET/POST /transfers/vehicles`). El gateway reenvía `/transfers/*` a transfers; no usar `/catalog/vehicles`."
+          "description": "**Uso manual:** POST crear primero para GET/PUT/DELETE por id.\n\nCRUD F10 en **transfers** (`/transfers/vehicles`). **Administrator:** POST/PUT/DELETE. **Operator:** GET listado/detalle. F12 assign usa Operator.",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Operator');",
+                  "const __moveToken = pm.environment.get('operatorAccessToken');",
+                  "if (__moveToken) {",
+                  "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                  "} else {",
+                  "  pm.request.headers.remove('Authorization');",
+                  "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "F12 Asignar vehículo y conductor",
@@ -3379,6 +4057,22 @@
                       "}",
                       "if (match) {",
                       "  pm.collectionVariables.set('transferId', match.id);",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
                       "}"
                     ]
                   }
@@ -3519,6 +4213,22 @@
                           "});"
                         ]
                       }
+                    },
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.collectionVariables.set('authRole', 'Administrator');",
+                          "const __moveToken = pm.environment.get('adminAccessToken');",
+                          "if (__moveToken) {",
+                          "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                          "} else {",
+                          "  pm.request.headers.remove('Authorization');",
+                          "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                          "}"
+                        ]
+                      }
                     }
                   ],
                   "request": {
@@ -3561,6 +4271,22 @@
                           "const body = pm.response.json();",
                           "pm.test('ready for payment', () => pm.expect(body.status).to.eql('READY_FOR_PAYMENT'));",
                           "pm.collectionVariables.set('bookingId', body.id);"
+                        ]
+                      }
+                    },
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.collectionVariables.set('authRole', 'Individual');",
+                          "const __moveToken = pm.environment.get('individualAccessToken');",
+                          "if (__moveToken) {",
+                          "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                          "} else {",
+                          "  pm.request.headers.remove('Authorization');",
+                          "  console.warn('Falta individualAccessToken. Ejecutá POST login Individual en Auth.');",
+                          "}"
                         ]
                       }
                     }
@@ -3648,6 +4374,22 @@
                           "pm.collectionVariables.set('autoVehicleId', body.id);"
                         ]
                       }
+                    },
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.collectionVariables.set('authRole', 'Administrator');",
+                          "const __moveToken = pm.environment.get('adminAccessToken');",
+                          "if (__moveToken) {",
+                          "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                          "} else {",
+                          "  pm.request.headers.remove('Authorization');",
+                          "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                          "}"
+                        ]
+                      }
                     }
                   ],
                   "request": {
@@ -3672,7 +4414,7 @@
                         "vehicles"
                       ]
                     },
-                    "description": "[Standalone dentro E2E] Setea `autoVehicleId`.\n\nVehículo auto: no cumple regla allowedVehicleTypes van."
+                    "description": "[Standalone dentro E2E] Auth: Administrator. Setea `autoVehicleId`.\n\nF10 alta de vehículo (admin). Vehículo auto: no cumple regla allowedVehicleTypes van."
                   },
                   "response": []
                 },
@@ -3732,6 +4474,22 @@
                           "pm.collectionVariables.set('vehicleId', body.id);"
                         ]
                       }
+                    },
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.collectionVariables.set('authRole', 'Administrator');",
+                          "const __moveToken = pm.environment.get('adminAccessToken');",
+                          "if (__moveToken) {",
+                          "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                          "} else {",
+                          "  pm.request.headers.remove('Authorization');",
+                          "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                          "}"
+                        ]
+                      }
                     }
                   ],
                   "request": {
@@ -3756,7 +4514,7 @@
                         "vehicles"
                       ]
                     },
-                    "description": "[Standalone dentro E2E] Setea `vehicleId`.\n\nVehículo van: cumple jerarquía mínima van."
+                    "description": "[Standalone dentro E2E] Auth: Administrator. Setea `vehicleId`.\n\nF10 alta de vehículo (admin). Vehículo van: cumple jerarquía mínima van."
                   },
                   "response": []
                 },
@@ -3812,6 +4570,22 @@
                           "pm.test('status 200', () => pm.response.to.have.status(200));"
                         ]
                       }
+                    },
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.collectionVariables.set('authRole', 'Administrator');",
+                          "const __moveToken = pm.environment.get('adminAccessToken');",
+                          "if (__moveToken) {",
+                          "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                          "} else {",
+                          "  pm.request.headers.remove('Authorization');",
+                          "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                          "}"
+                        ]
+                      }
                     }
                   ],
                   "request": {
@@ -3855,6 +4629,22 @@
                           "pm.collectionVariables.set('bookingId', body.id);"
                         ]
                       }
+                    },
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.collectionVariables.set('authRole', 'Individual');",
+                          "const __moveToken = pm.environment.get('individualAccessToken');",
+                          "if (__moveToken) {",
+                          "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                          "} else {",
+                          "  pm.request.headers.remove('Authorization');",
+                          "  console.warn('Falta individualAccessToken. Ejecutá POST login Individual en Auth.');",
+                          "}"
+                        ]
+                      }
                     }
                   ],
                   "request": {
@@ -3878,7 +4668,7 @@
                         "bookings"
                       ]
                     },
-                    "description": "[Requiere: paso 8] Nueva reserva + snapshot.\n\nNueva reserva cat. 56 con snapshot requiresRefrigeration: true del paso 8."
+                    "description": "[Requiere: paso 8] Auth: Individual. Nueva reserva + snapshot.\n\nNueva reserva cat. 56 con snapshot requiresRefrigeration: true del paso 8."
                   },
                   "response": []
                 },
@@ -3935,6 +4725,22 @@
                           "pm.collectionVariables.set('vehicleId', pm.response.json().id);"
                         ]
                       }
+                    },
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.collectionVariables.set('authRole', 'Administrator');",
+                          "const __moveToken = pm.environment.get('adminAccessToken');",
+                          "if (__moveToken) {",
+                          "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                          "} else {",
+                          "  pm.request.headers.remove('Authorization');",
+                          "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+                          "}"
+                        ]
+                      }
                     }
                   ],
                   "request": {
@@ -3959,7 +4765,7 @@
                         "vehicles"
                       ]
                     },
-                    "description": "[Standalone dentro E2E] Setea `vehicleId`.\n\nVan disponible sin refrigeración para probar el rechazo F12."
+                    "description": "[Standalone dentro E2E] Auth: Administrator. Setea `vehicleId`.\n\nF10 alta de vehículo (admin). Van disponible sin refrigeración para probar el rechazo F12."
                   },
                   "response": []
                 },
@@ -4002,14 +4808,32 @@
                         "{{transferId}}"
                       ]
                     },
-                    "description": "[Requiere: pasos 10 y 11] Debe fallar refrigeración.\n\nVan del paso 6 tiene refrigerated: false; F12 rechaza por OR de refrigeración en el snapshot."
+                    "description": "[Requiere: pasos 10 y 11] Auth: Operator. Debe fallar refrigeración.\n\nVan del paso 11 sin refrigeración; F12 rechaza por OR de refrigeración en el snapshot."
                   },
                   "response": []
                 }
               ]
             }
           ],
-          "description": "**Uso manual:** Flujo: reserva + vehículo → GET transfers → PATCH assign.\n\nF12 — asignar vehículo y conductor. Requiere transfer en status requested (vía bookings.created + RabbitMQ). Valida reglas F8 del snapshot. Happy path: GET listar → GET detalle → PATCH assign → GET booking assignedResources."
+          "description": "**Uso manual:** Flujo: reserva + vehículo → GET transfers → PATCH assign.\n\nF12 — asignar vehículo y conductor. Requiere transfer en status requested (vía bookings.created + RabbitMQ). Valida reglas F8 del snapshot. Happy path: GET listar → GET detalle → PATCH assign → GET booking assignedResources.",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Operator');",
+                  "const __moveToken = pm.environment.get('operatorAccessToken');",
+                  "if (__moveToken) {",
+                  "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                  "} else {",
+                  "  pm.request.headers.remove('Authorization');",
+                  "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "F13 Iniciar traslado",
@@ -4055,6 +4879,24 @@
                 "description": "[Requiere: F12 assign happy path] Usa `{{f13TransferId}}` y `{{f13VehicleId}}`.\n\nF13: iniciar traslado asignado. Requiere F12 previo. El conductor y el vehículo deben coincidir con la asignación."
               },
               "response": []
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Operator');",
+                  "const __moveToken = pm.environment.get('operatorAccessToken');",
+                  "if (__moveToken) {",
+                  "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                  "} else {",
+                  "  pm.request.headers.remove('Authorization');",
+                  "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                  "}"
+                ]
+              }
             }
           ]
         },
@@ -4103,6 +4945,24 @@
               },
               "response": []
             }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Operator');",
+                  "const __moveToken = pm.environment.get('operatorAccessToken');",
+                  "if (__moveToken) {",
+                  "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                  "} else {",
+                  "  pm.request.headers.remove('Authorization');",
+                  "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                  "}"
+                ]
+              }
+            }
           ]
         },
         {
@@ -4136,6 +4996,22 @@
                       "    pm.expect(item).to.have.property('hasActiveAlerts');",
                       "    pm.expect(item).to.have.property('activeAlerts');",
                       "  });",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
                       "}"
                     ]
                   }
@@ -4206,6 +5082,22 @@
                       "});"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -4245,7 +5137,13 @@
             "type": "text/javascript",
             "exec": [
               "pm.collectionVariables.set('authRole', 'Operator');",
-              "pm.collectionVariables.set('authUserId', 'test-user');"
+              "const __moveToken = pm.environment.get('operatorAccessToken');",
+              "if (__moveToken) {",
+              "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+              "} else {",
+              "  pm.request.headers.remove('Authorization');",
+              "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+              "}"
             ]
           }
         }
@@ -4363,6 +5261,22 @@
                       "pm.test('alerts array', () => pm.expect(body.alerts).to.be.an('array'));"
                     ]
                   }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                      "}"
+                    ]
+                  }
                 }
               ],
               "request": {
@@ -4393,10 +5307,29 @@
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
                       "pm.test('alerts array', () => pm.expect(body.alerts).to.be.an('array'));",
+                      "const expectedTransferId = pm.collectionVariables.get('transferId');",
                       "body.alerts.forEach((alert) => {",
                       "  pm.test('active filter', () => pm.expect(alert.status).to.eql('active'));",
-                      "  pm.test('transfer filter', () => pm.expect(alert.transferId).to.eql(pm.collectionVariables.get('transferId')));",
+                      "  if (expectedTransferId) {",
+                      "    pm.test('transfer filter', () => pm.expect(alert.transferId).to.eql(expectedTransferId));",
+                      "  }",
                       "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Operator');",
+                      "const __moveToken = pm.environment.get('operatorAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta operatorAccessToken. Ejecutá POST login Operator en Auth.');",
+                      "}"
                     ]
                   }
                 }
@@ -4431,7 +5364,19 @@
           ]
         }
       ],
-      "description": "Módulo telemetry (F14–F16). Ingesta GPS y consulta de alertas vía gateway (`telemetryBaseUrl`, default `:8080`).\n\n**Guion demo:**\n1. Bookings → reserva clasificada (crea traslado vía RabbitMQ).\n2. Transfers → vehículo con `gpsDeviceId` → `GET /transfers` → F12 assign → F13 start.\n3. (Opcional F15) crear zona roja (F9 API) y ajustar `demoLat`/`demoLng` dentro del polígono.\n4. Telemetry → POST GPS (o `npm run demo:gps`).\n5. GET alerts → verificar `red_zone_entry` o `prolonged_stop`.\n6. Transfers → F18 `?active=true` para vista operador."
+      "description": "Módulo telemetry (F14–F16). Ingesta GPS y consulta de alertas vía gateway (`telemetryBaseUrl`, default `:8080`).\n\n**Guion demo:**\n1. Bookings → reserva clasificada (crea traslado vía RabbitMQ).\n2. Transfers → vehículo con `gpsDeviceId` → `GET /transfers` → F12 assign → F13 start.\n3. (Opcional F15) crear zona roja (F9 API) y ajustar `demoLat`/`demoLng` dentro del polígono.\n4. Telemetry → POST GPS (o `npm run demo:gps`).\n5. GET alerts → verificar `red_zone_entry` o `prolonged_stop`.\n6. Transfers → F18 `?active=true` para vista operador.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('authRole', 'none');",
+              "pm.request.headers.remove('Authorization');"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Limpieza (ejecutar al final)",
@@ -4511,25 +5456,41 @@
                   "pm.test('status 204', () => pm.response.to.have.status(204));"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authRole', 'Company');",
+                  "const __moveToken = pm.environment.get('companyAccessToken');",
+                  "if (__moveToken) {",
+                  "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                  "} else {",
+                  "  pm.request.headers.remove('Authorization');",
+                  "  console.warn('Falta companyAccessToken. Ejecutá POST login Company en Auth.');",
+                  "}"
+                ]
+              }
             }
           ],
           "request": {
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
+              "raw": "{{baseUrl}}/catalog/users/{{userId}}/goods/{{preRegisteredGoodId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "catalog",
-                "companies",
-                "{{companyId}}",
+                "users",
+                "{{userId}}",
                 "goods",
                 "{{preRegisteredGoodId}}"
               ]
             },
-            "description": "[Requiere: POST preregistrar] Usa `{{preRegisteredGoodId}}`. Limpieza."
+            "description": "[Requiere: POST preregistrar] Usa `{{preRegisteredGoodId}}`. Auth: Company. Limpieza."
           },
           "response": []
         },
@@ -4541,7 +5502,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                  "const code = pm.response.code;",
+                  "pm.test('status 204 o 404 si ya no existe', () => pm.expect([204, 404]).to.include(code));"
                 ]
               }
             }
@@ -4550,19 +5512,37 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{transfersBaseUrl}}/transfers/vehicles/{{vehicleId}}",
+              "raw": "{{transfersBaseUrl}}/transfers/vehicles/{{demoVehicleId}}",
               "host": [
                 "{{transfersBaseUrl}}"
               ],
               "path": [
                 "transfers",
                 "vehicles",
-                "{{vehicleId}}"
+                "{{demoVehicleId}}"
               ]
             },
-            "description": "[Requiere: POST crear vehículo] Usa `{{vehicleId}}`. Limpieza."
+            "description": "[Requiere: POST crear vehículo] Usa `{{demoVehicleId}}` (no `vehicleId`, que E2E puede pisar). Auth: Administrator. Limpieza."
           },
           "response": []
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('authRole', 'Administrator');",
+              "const __moveToken = pm.environment.get('adminAccessToken');",
+              "if (__moveToken) {",
+              "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+              "} else {",
+              "  pm.request.headers.remove('Authorization');",
+              "  console.warn('Falta adminAccessToken. Ejecutá POST login Administrator en Auth.');",
+              "}"
+            ]
+          }
         }
       ]
     }
@@ -4598,16 +5578,18 @@
           "  Individual: pm.environment.get('individualAccessToken'),",
           "};",
           "",
-          "let role = 'Operator';",
-          "if (url.includes('/catalog/companies/') && url.includes('/goods')) {",
+          "let role = pm.collectionVariables.get('authRole') || 'Operator';",
+          "if (role === 'none') { pm.request.headers.remove('Authorization'); return; }",
+          "",
+          "if (url.includes('/catalog/users/') && url.includes('/goods')) {",
           "  role = 'Company';",
           "} else if (url.includes('/catalog/')) {",
           "  role = 'Administrator';",
           "} else if (url.includes('/classify') || url.includes('/reject')) {",
-          "  role = 'Company';",
-          "} else if (url.includes('/bookings') && pm.request.method === 'POST' && pm.request.body && pm.request.body.raw) {",
+          "  role = 'Operator';",
+          "} else if (url.includes('/bookings') && pm.request.method === 'POST' && pm.request.body?.raw) {",
           "  const body = pm.request.body.raw;",
-          "  if (body.includes('\"companyId\"')) {",
+          "  if (body.includes('preRegisteredGoodId') || body.includes('\"goodId\"')) {",
           "    role = 'Company';",
           "  } else {",
           "    role = 'Individual';",
@@ -4616,9 +5598,7 @@
           "  role = 'Operator';",
           "} else if (url.includes('/bookings')) {",
           "  role = 'Operator';",
-          "} else if (url.includes('/transfers/vehicles') && pm.request.method === 'POST') {",
-          "  role = 'Administrator';",
-          "} else if (url.includes('/transfers/vehicles') && (pm.request.method === 'PUT' || pm.request.method === 'DELETE')) {",
+          "} else if (url.includes('/transfers/vehicles') && ['POST','PUT','DELETE'].includes(pm.request.method)) {",
           "  role = 'Administrator';",
           "} else if (url.includes('/transfers')) {",
           "  role = 'Operator';",
@@ -4627,6 +5607,9 @@
           "const token = tokens[role];",
           "if (token) {",
           "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token });",
+          "} else {",
+          "  pm.request.headers.remove('Authorization');",
+          "  console.warn('Falta token para rol ' + role + '. Ejecutá el login correspondiente en Auth.');",
           "}",
           "pm.request.headers.remove('x-user-id');",
           "pm.request.headers.remove('x-user-role');"
@@ -4652,12 +5635,12 @@
       "value": "http://localhost:8080"
     },
     {
-      "key": "companyId",
-      "value": "company-1"
+      "key": "userId",
+      "value": "5"
     },
     {
       "key": "customerId",
-      "value": "user-1"
+      "value": "4"
     },
     {
       "key": "preRegisteredGoodId",

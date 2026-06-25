@@ -56,7 +56,6 @@ export class CreateIndividualBooking {
         const booking: Booking = {
             id: this.deps.idGenerator.next(),
             customerId: input.customerId,
-            companyId: null,
             origin: input.origin,
             destination: input.destination,
             date: input.date,

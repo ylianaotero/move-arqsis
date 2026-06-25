@@ -17,7 +17,7 @@ export type { OperatorNotifier } from './application/ports/OperatorNotifier';
 export type { BookingQueryFilter, BookingQueryPage, BookingRepository, BookingListItem } from './application/ports/BookingRepository';
 export type {
     PreRegisteredGoodsProvider,
-    PreRegisteredCompanyGood,
+    PreRegisteredCatalogGood,
 } from './application/ports/PreRegisteredGoodsProvider';
 export type { BookingCategorySnapshotProvider } from './application/ports/BookingCategorySnapshotProvider';
 export type { MoveCategoryValidator } from './application/ports/MoveCategoryValidator';

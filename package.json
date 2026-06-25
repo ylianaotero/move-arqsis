@@ -41,7 +41,8 @@
     "bench:r10:classify": "npx tsx scripts/benchmark-classification-strategies.ts",
     "demo:reserva": "npx tsx scripts/demo-create-reservation.ts",
     "demo:gps": "npx tsx scripts/gps-simulator.ts",
-    "test:scripts": "vitest run scripts"
+    "test:scripts": "vitest run scripts",
+    "test:postman": "node deployment/scripts/run-newman.mjs"
   },
   "dependencies": {
     "pg": "^8.13.1"

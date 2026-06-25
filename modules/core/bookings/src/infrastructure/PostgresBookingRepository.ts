@@ -11,7 +11,6 @@ import type { Good } from '../domain/Good';
 interface BookingDetailRow {
     id: string;
     customer_id: string;
-    company_id: string | null;
     origin_label: string | null;
     origin_latitude: number;
     origin_longitude: number;
@@ -28,7 +27,6 @@ interface BookingDetailRow {
 interface BookingListRow {
     id: string;
     customer_id: string;
-    company_id: string | null;
     origin_label: string | null;
     origin_latitude: number;
     origin_longitude: number;
@@ -62,15 +60,14 @@ export class PostgresBookingRepository implements BookingRepository {
             await client.query(
                 `
                 INSERT INTO bookings (
-                    id, customer_id, company_id,
+                    id, customer_id,
                     origin_label, origin_latitude, origin_longitude,
                     destination_label, destination_latitude, destination_longitude,
                     date, inferred_category_id, status, cost, created_at
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
                 ON CONFLICT (id) DO UPDATE SET
                     customer_id = EXCLUDED.customer_id,
-                    company_id = EXCLUDED.company_id,
                     origin_label = EXCLUDED.origin_label,
                     origin_latitude = EXCLUDED.origin_latitude,
                     origin_longitude = EXCLUDED.origin_longitude,
@@ -86,7 +83,6 @@ export class PostgresBookingRepository implements BookingRepository {
                 [
                     booking.id,
                     booking.customerId,
-                    booking.companyId,
                     booking.origin.label ?? null,
                     booking.origin.latitude,
                     booking.origin.longitude,
@@ -135,7 +131,7 @@ export class PostgresBookingRepository implements BookingRepository {
     async findById(id: string): Promise<Booking | null> {
         const bookingResult = await this.pool.query<BookingDetailRow>(
             `
-            SELECT id, customer_id, company_id,
+            SELECT id, customer_id,
                    origin_label, origin_latitude, origin_longitude,
                    destination_label, destination_latitude, destination_longitude,
                    date, inferred_category_id, status, cost, created_at
@@ -182,7 +178,7 @@ export class PostgresBookingRepository implements BookingRepository {
 
         const bookingResult = await this.pool.query<BookingListRow>(
             `
-            SELECT b.id, b.customer_id, b.company_id,
+            SELECT b.id, b.customer_id,
                    b.origin_label, b.origin_latitude, b.origin_longitude,
                    b.destination_label, b.destination_latitude, b.destination_longitude,
                    b.date, b.inferred_category_id, b.status, b.cost, b.created_at,
@@ -258,7 +254,6 @@ function mapBookingRow(row: BookingDetailRow, goods: Good[]): Booking {
     return {
         id: row.id,
         customerId: row.customer_id,
-        companyId: row.company_id,
         origin: mapGeoLocation(row.origin_label, row.origin_latitude, row.origin_longitude),
         destination: mapGeoLocation(
             row.destination_label,
@@ -278,7 +273,6 @@ function mapBookingListItemRow(row: BookingListRow): BookingListItem {
     return {
         id: row.id,
         customerId: row.customer_id,
-        companyId: row.company_id,
         origin: mapGeoLocation(row.origin_label, row.origin_latitude, row.origin_longitude),
         destination: mapGeoLocation(
             row.destination_label,

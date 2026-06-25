@@ -216,12 +216,11 @@ async function insertBookingsBatch(client, rows) {
 
     for (const row of rows) {
         values.push(
-            `($${p++}, $${p++}, $${p++}, $${p++}, $${p++}, $${p++}, $${p++}, $${p++}, $${p++})`
+            `($${p++}, $${p++}, $${p++}, $${p++}, $${p++}, $${p++}, $${p++}, $${p++})`
         );
         params.push(
             row.id,
             row.customerId,
-            row.companyId,
             row.origin,
             row.destination,
             row.date,
@@ -234,7 +233,7 @@ async function insertBookingsBatch(client, rows) {
     await client.query(
         `
         INSERT INTO core.bookings (
-            id, customer_id, company_id, origin, destination,
+            id, customer_id, origin, destination,
             date, inferred_category_id, status, created_at
         )
         VALUES ${values.join(', ')}
@@ -461,14 +460,12 @@ async function main() {
             const tripDate = new Date(createdAt.getTime() + 7 * 24 * 60 * 60 * 1000);
             const hasCategory = status !== 'REQUIRES_MANUAL_CLASSIFICATION';
             const categoryId = hasCategory ? String((i % 56) + 1) : null;
-            const companyId = i % 3 === 0 ? `${options.prefix}-company-${i % 50}` : null;
             const origin = 'Centro';
             const destination = i % 2 === 0 ? 'Aeropuerto' : 'Pocitos';
 
             bookingBatch.push({
                 id: bookingId,
                 customerId,
-                companyId,
                 origin,
                 destination,
                 date: tripDate,

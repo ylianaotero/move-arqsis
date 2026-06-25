@@ -9,14 +9,14 @@ export function createPreRegisteredGoodsProvider(
     catalogReader: CachedCatalogReader
 ): PreRegisteredGoodsProvider {
     return {
-        async findById(companyId: string, goodId: string) {
-            const good = await catalogReader.findPreRegisteredGood(companyId, goodId);
+        async findById(userId: string, goodId: string) {
+            const good = await catalogReader.findPreRegisteredGood(userId, goodId);
             if (!good) {
                 return null;
             }
             return {
                 id: good.id,
-                companyId: good.companyId,
+                userId: good.userId,
                 description: good.description,
                 categoryId: good.categoryId,
                 value: good.value,

@@ -153,3 +153,4 @@ _spec-kit-upstream/
 
 # macOS
 .DS_Store
+deployment/newman-report.json

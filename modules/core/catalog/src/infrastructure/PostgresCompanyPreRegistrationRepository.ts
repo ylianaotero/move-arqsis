@@ -5,7 +5,7 @@ import type { CompanyPreRegistrationRepository } from '../application/contracts/
 
 interface PreRegisteredGoodRow {
     id: string;
-    company_id: string;
+    user_id: string;
     description: string;
     category_id: string;
     value: string | null;
@@ -19,19 +19,19 @@ interface PreRegisteredGoodRow {
 export class PostgresCompanyPreRegistrationRepository implements CompanyPreRegistrationRepository {
     constructor(private readonly pool: pg.Pool) {}
 
-    async list(companyId: string): Promise<CompanyPreRegistration> {
+    async list(userId: string): Promise<CompanyPreRegistration> {
         const result = await this.pool.query<PreRegisteredGoodRow>(
             `
-            SELECT id, company_id, description, category_id, value, size,
+            SELECT id, user_id, description, category_id, value, size,
                    origin, destination, created_at, updated_at
             FROM pre_registered_goods
-            WHERE company_id = $1
+            WHERE user_id = $1
             ORDER BY id
             `,
-            [companyId]
+            [userId]
         );
         return {
-            companyId,
+            userId,
             goods: result.rows.map(mapPreRegisteredGoodRow),
         };
     }
@@ -40,12 +40,12 @@ export class PostgresCompanyPreRegistrationRepository implements CompanyPreRegis
         await this.pool.query(
             `
             INSERT INTO pre_registered_goods (
-                id, company_id, description, category_id, value, size,
+                id, user_id, description, category_id, value, size,
                 origin, destination, created_at, updated_at
             )
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
             ON CONFLICT (id) DO UPDATE SET
-                company_id = EXCLUDED.company_id,
+                user_id = EXCLUDED.user_id,
                 description = EXCLUDED.description,
                 category_id = EXCLUDED.category_id,
                 value = EXCLUDED.value,
@@ -56,7 +56,7 @@ export class PostgresCompanyPreRegistrationRepository implements CompanyPreRegis
             `,
             [
                 good.id,
-                good.companyId,
+                good.userId,
                 good.description,
                 good.categoryId,
                 good.value,
@@ -69,24 +69,24 @@ export class PostgresCompanyPreRegistrationRepository implements CompanyPreRegis
         );
     }
 
-    async findGood(companyId: string, goodId: string): Promise<PreRegisteredGood | null> {
+    async findGood(userId: string, goodId: string): Promise<PreRegisteredGood | null> {
         const result = await this.pool.query<PreRegisteredGoodRow>(
             `
-            SELECT id, company_id, description, category_id, value, size,
+            SELECT id, user_id, description, category_id, value, size,
                    origin, destination, created_at, updated_at
             FROM pre_registered_goods
-            WHERE company_id = $1 AND id = $2
+            WHERE user_id = $1 AND id = $2
             `,
-            [companyId, goodId]
+            [userId, goodId]
         );
         const row = result.rows[0];
         return row ? mapPreRegisteredGoodRow(row) : null;
     }
 
-    async deleteGood(companyId: string, goodId: string): Promise<boolean> {
+    async deleteGood(userId: string, goodId: string): Promise<boolean> {
         const result = await this.pool.query(
-            'DELETE FROM pre_registered_goods WHERE company_id = $1 AND id = $2',
-            [companyId, goodId]
+            'DELETE FROM pre_registered_goods WHERE user_id = $1 AND id = $2',
+            [userId, goodId]
         );
         return (result.rowCount ?? 0) > 0;
     }
@@ -95,7 +95,7 @@ export class PostgresCompanyPreRegistrationRepository implements CompanyPreRegis
 function mapPreRegisteredGoodRow(row: PreRegisteredGoodRow): PreRegisteredGood {
     return {
         id: row.id,
-        companyId: row.company_id,
+        userId: row.user_id,
         description: row.description,
         categoryId: row.category_id,
         value: row.value !== null ? Number(row.value) : null,

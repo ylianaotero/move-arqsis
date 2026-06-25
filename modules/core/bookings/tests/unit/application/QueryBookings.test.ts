@@ -12,7 +12,6 @@ function booking(overrides: Partial<Booking> = {}): Booking {
     return {
         id: 'booking-1',
         customerId: 'cust-1',
-        companyId: null,
         origin: CENTRO,
         destination: POCITOS,
         date: new Date('2026-06-01T12:00:00Z'),

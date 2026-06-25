@@ -34,7 +34,6 @@ export interface BookingCategorySnapshot {
 export interface BookingCreatedPayload {
     bookingId: string;
     customerId: string;
-    companyId: string | null;
     categories: BookingCategorySnapshot[];
     date: string;
     origin: GeoLocation;
@@ -106,7 +105,6 @@ export interface TelemetryAlertResolvedPayload {
 export interface BookingRequiresClassificationPayload {
     bookingId: string;
     customerId: string;
-    companyId: string | null;
     goods: Array<{ description: string; categoryId: null }>;
     origin: string;
     destination: string;
@@ -116,7 +114,6 @@ export interface BookingRequiresClassificationPayload {
 export interface BookingRejectedPayload {
     bookingId: string;
     customerId: string;
-    companyId: string | null;
     origin: string;
     destination: string;
     date: string; // ISO
