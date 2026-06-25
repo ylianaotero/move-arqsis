@@ -97,7 +97,7 @@ export function createBookingsRouter(
     router
         .route('/:bookingId/classify')
         .post(
-            requireRole([Role.Company, Role.Individual]) as any,
+            requireRole([Role.Operator, Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const body = (req.body ?? {}) as Record<string, unknown>;
                 const assignments = parseAssignments(body.assignments);
@@ -121,7 +121,7 @@ export function createBookingsRouter(
     router
         .route('/:bookingId/reject')
         .post(
-            requireRole([Role.Company, Role.Individual]) as any,
+            requireRole([Role.Operator, Role.Administrator]) as any,
             asyncHandler(async (req: Request, res: Response) => {
                 const booking = await bookings.rejectBookingByOperator.execute({
                     bookingId: req.params.bookingId,

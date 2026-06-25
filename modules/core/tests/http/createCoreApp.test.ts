@@ -389,9 +389,16 @@ describe('createCoreApp', () => {
             })
         ).json();
 
-        const classifyResponse = await fetch(`${baseUrl}/bookings/${created.id}/classify`, {
+        const classifyDenied = await fetch(`${baseUrl}/bookings/${created.id}/classify`, {
             method: 'POST',
             headers: jsonAuthHeaders(Role.Individual),
+            body: JSON.stringify({ assignments: [{ goodIndex: 0, categoryId: '56' }] }),
+        });
+        expect(classifyDenied.status).toBe(403);
+
+        const classifyResponse = await fetch(`${baseUrl}/bookings/${created.id}/classify`, {
+            method: 'POST',
+            headers: jsonAuthHeaders(Role.Operator),
             body: JSON.stringify({ assignments: [{ goodIndex: 0, categoryId: '56' }] }),
         });
         const classified = await classifyResponse.json();
@@ -425,9 +432,15 @@ describe('createCoreApp', () => {
             })
         ).json();
 
-        const rejectResponse = await fetch(`${baseUrl}/bookings/${rejectCandidate.id}/reject`, {
+        const rejectDenied = await fetch(`${baseUrl}/bookings/${rejectCandidate.id}/reject`, {
             method: 'POST',
             headers: authHeaders(Role.Individual),
+        });
+        expect(rejectDenied.status).toBe(403);
+
+        const rejectResponse = await fetch(`${baseUrl}/bookings/${rejectCandidate.id}/reject`, {
+            method: 'POST',
+            headers: authHeaders(Role.Operator),
         });
         const rejected = await rejectResponse.json();
 
