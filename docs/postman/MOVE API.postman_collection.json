@@ -2,12 +2,186 @@
   "info": {
     "_postman_id": "25822767-a5cd-4dca-8b8f-e736f91f71b6",
     "name": "MOVE API",
-    "description": "Colección maestra MOVE. Usar environment `MOVE API.docker` (gateway `:8080`). Headers `x-user-id` / `x-user-role` por carpeta. Bookings con GeoLocation. Requiere stack actualizado (`docker compose up --build`). Carpeta **Limpieza** al final. R2 opcional: `npm run seed:volume`.\n\n**Demo GPS (F14–F16):** Transfers (vehículo con `gpsDeviceId` → assign → `in_progress`) + carpeta **Telemetry** o `npm run demo:gps`.\n\nLevantar stack: `docker compose -f deployment/docker-compose.yml up --build` o `npm run api:dev` + servicios. Seed R2: `npm run seed:volume`.\n\n**Reglas F8 (vehículo):** `PUT /catalog/categories/:id/rules` incluye `requiresRefrigeration` y `allowedVehicleTypes`. Al crear una reserva (`READY_FOR_PAYMENT`), core publica `bookings.created` con snapshot F8; transfers valida F12 sin consultar catalog.\n\n**Demo F12 + F8:** carpeta **Transfers → F12 → F12 validación reglas F8 (E2E)** (requiere RabbitMQ y migraciones 014/015). Ejecutar **Vehículos (F10)** antes del happy path si `vehicleId` no está seteado.",
+    "description": "Colección maestra MOVE. Usar environment `MOVE API.docker` (gateway `:8080`). Auth JWT vía carpeta **Auth** (`POST /auth/login`) + Bearer token automático. Bookings con GeoLocation; F3 preregistro con origin/destination string. Requiere stack actualizado (`docker compose up --build`). Carpeta **Limpieza** al final. R2 opcional: `npm run seed:volume`.\n\n**Demo GPS (F14–F16):** Transfers (vehículo con `gpsDeviceId` → assign → `in_progress`) + carpeta **Telemetry** o `npm run demo:gps`.\n\nLevantar stack: `docker compose -f deployment/docker-compose.yml up --build` o `npm run api:dev` + servicios. Seed R2: `npm run seed:volume`.\n\n**Reglas F8 (vehículo):** `PUT /catalog/categories/:id/rules` incluye `requiresRefrigeration` y `allowedVehicleTypes`. Al crear una reserva (`READY_FOR_PAYMENT`), core publica `bookings.created` con snapshot F8; transfers valida F12 sin consultar catalog.\n\n**Demo F12 + F8:** carpeta **Transfers → F12 → F12 validación reglas F8 (E2E)** (requiere RabbitMQ y migraciones 014/015). Ejecutar **Vehículos (F10)** antes del happy path si `vehicleId` no está seteado.\n\n---\n**Leyenda manual:** `[Auth]` login previo · `[Standalone]` un solo Send · `[Requiere: …]` correr pasos antes · `[Opcional]` mejora con datos previos. Siempre: environment + `authPassword` + logins en carpeta **Auth**.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "33095968",
     "_collection_link": "https://go.postman.co/collection/33095968-25822767-a5cd-4dca-8b8f-e736f91f71b6?source=collection_link"
   },
   "item": [
+    {
+      "name": "Auth (ejecutar primero)",
+      "item": [
+        {
+          "name": "POST login Administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test('access_token present', () => pm.expect(data.access_token).to.be.a('string').and.not.empty);",
+                  "pm.environment.set('adminAccessToken', data.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{authPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{gatewayUrl}}/auth/login",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "[Auth] Standalone. Rol Administrator → `adminAccessToken`.\n\nLogin via Auth0 (Resource Owner Password). Guarda el JWT en `adminAccessToken`. Requiere `authPassword` en el environment."
+          },
+          "response": []
+        },
+        {
+          "name": "POST login Operator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test('access_token present', () => pm.expect(data.access_token).to.be.a('string').and.not.empty);",
+                  "pm.environment.set('operatorAccessToken', data.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{operatorEmail}}\",\n  \"password\": \"{{authPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{gatewayUrl}}/auth/login",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "[Auth] Standalone. Rol Operator → `operatorAccessToken`.\n\nLogin via Auth0 (Resource Owner Password). Guarda el JWT en `operatorAccessToken`. Requiere `authPassword` en el environment."
+          },
+          "response": []
+        },
+        {
+          "name": "POST login Company",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test('access_token present', () => pm.expect(data.access_token).to.be.a('string').and.not.empty);",
+                  "pm.environment.set('companyAccessToken', data.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{companyEmail}}\",\n  \"password\": \"{{authPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{gatewayUrl}}/auth/login",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "[Auth] Standalone. Rol Company → `companyAccessToken`.\n\nLogin via Auth0 (Resource Owner Password). Guarda el JWT en `companyAccessToken`. Requiere `authPassword` en el environment."
+          },
+          "response": []
+        },
+        {
+          "name": "POST login Individual",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test('access_token present', () => pm.expect(data.access_token).to.be.a('string').and.not.empty);",
+                  "pm.environment.set('individualAccessToken', data.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{individualEmail}}\",\n  \"password\": \"{{authPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{gatewayUrl}}/auth/login",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "[Auth] Standalone. Rol Individual → `individualAccessToken`.\n\nLogin via Auth0 (Resource Owner Password). Guarda el JWT en `individualAccessToken`. Requiere `authPassword` en el environment."
+          },
+          "response": []
+        }
+      ],
+      "description": "**Uso manual:** Correr los logins que necesites antes de probar endpoints (mínimo el rol del request).\n\nObtiene JWT de Auth0 vía `POST /auth/login`. Ejecutar **antes** del resto de la colección (Newman la incluye al inicio). Configurar `authPassword` en el environment (usuarios seed: `deployment/migrations_api/001_users_schema.sql`). El gateway resuelve el usuario local por `email` en el JWT (Auth0 debe incluir `email` en el access token)."
+    },
     {
       "name": "General",
       "item": [
@@ -37,7 +211,7 @@
                 "health"
               ]
             },
-            "description": "Verifica que la API esté levantada."
+            "description": "[Standalone] Sin auth.\n\nVerifica que la API esté levantada."
           },
           "response": [
             {
@@ -118,7 +292,7 @@
                 "unknown"
               ]
             },
-            "description": "Una ruta no registrada devuelve 404."
+            "description": "[Standalone] Sin auth.\n\nUna ruta no registrada devuelve 404."
           },
           "response": [
             {
@@ -175,7 +349,7 @@
           ]
         }
       ],
-      "description": "Endpoints transversales de la API (no atados a un módulo de dominio)."
+      "description": "**Uso manual:** Todos los requests son standalone.\n\nEndpoints transversales de la API (no atados a un módulo de dominio)."
     },
     {
       "name": "Catalog",
@@ -209,7 +383,7 @@
                     "categories"
                   ]
                 },
-                "description": "Lista las categorías MOVE sin cargar reglas asociadas (respuesta liviana por defecto)."
+                "description": "[Standalone] Auth: Administrator (automático).\n\nLista las categorías MOVE sin cargar reglas asociadas (respuesta liviana por defecto)."
               },
               "response": [
                 {
@@ -298,7 +472,7 @@
                     }
                   ]
                 },
-                "description": "Lista las categorías MOVE incluyendo `rule` cuando existe. Usar solo cuando la pantalla necesita reglas."
+                "description": "[Standalone] Auth: Administrator.\n\nLista las categorías MOVE incluyendo `rule` cuando existe. Usar solo cuando la pantalla necesita reglas."
               },
               "response": [
                 {
@@ -402,7 +576,7 @@
                     "categories"
                   ]
                 },
-                "description": "Crea una categoría cargada por administrador (`source: admin`). Guardar el `id` devuelto para probar PUT/DELETE."
+                "description": "[Standalone] Auth: Administrator. Setea `adminCategoryId`.\n\nCrea una categoría cargada por administrador (`source: admin`). Guardar el `id` devuelto para probar PUT/DELETE."
               },
               "response": [
                 {
@@ -500,7 +674,7 @@
                     "{{adminCategoryId}}"
                   ]
                 },
-                "description": "Obtiene una categoría por id sin cargar reglas asociadas."
+                "description": "[Requiere: POST crear categoría admin] Usa `{{adminCategoryId}}`.\n\nObtiene una categoría por id sin cargar reglas asociadas."
               },
               "response": [
                 {
@@ -591,7 +765,7 @@
                     }
                   ]
                 },
-                "description": "Obtiene una categoría por id incluyendo `rule` cuando existe."
+                "description": "[Standalone] Auth: Administrator. Categoría fija `56`.\n\nObtiene una categoría por id incluyendo `rule` cuando existe."
               },
               "response": [
                 {
@@ -698,7 +872,7 @@
                     "{{adminCategoryId}}"
                   ]
                 },
-                "description": "Actualiza una categoría admin. Las categorías CSV son read-only y devuelven 400."
+                "description": "[Requiere: POST crear categoría admin] Usa `{{adminCategoryId}}`.\n\nActualiza una categoría admin. Las categorías CSV son read-only y devuelven 400."
               },
               "response": [
                 {
@@ -803,7 +977,7 @@
                     "rules"
                   ]
                 },
-                "description": "Obtiene la regla asociada a una categoría. Devuelve 404 si todavía no existe."
+                "description": "[Standalone] Auth: Administrator. Categoría `56`.\n\nObtiene la regla asociada a una categoría. Devuelve 404 si todavía no existe."
               },
               "response": [
                 {
@@ -909,7 +1083,7 @@
                     "rules"
                   ]
                 },
-                "description": "Crea o actualiza la regla F8 de la categoría. `allowedVehicleTypes` admite `auto`, `van`, `truck`; `[]` = sin restricción de tipo. `requiresRefrigeration` es obligatorio. Las reglas se proyectan en `bookings.created` y validan F12 en transfers."
+                "description": "[Standalone] Auth: Administrator. Categoría `56`.\n\nCrea o actualiza la regla F8 de la categoría. `allowedVehicleTypes` admite `auto`, `van`, `truck`; `[]` = sin restricción de tipo. `requiresRefrigeration` es obligatorio. Las reglas se proyectan en `bookings.created` y validan F12 en transfers."
               },
               "response": [
                 {
@@ -1005,7 +1179,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"requiresRefrigeration\": false,\n  \"allowedVehicleTypes\": [\"van\"],\n  \"costSurchargePercent\": 0,\n  \"generatesAlerts\": false\n}"
+                  "raw": "{\n  \"requiresRefrigeration\": false,\n  \"requiresMonitoring\": false,\n  \"allowedVehicleTypes\": [\"van\"],\n  \"costSurchargePercent\": 0,\n  \"generatesAlerts\": false\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/catalog/categories/{{adminCategoryId}}/rules",
@@ -1019,30 +1193,12 @@
                     "rules"
                   ]
                 },
-                "description": "Reglas mínimas en la categoría admin de prueba para poder borrarlas al final."
+                "description": "[Requiere: POST crear categoría admin] Usa `{{adminCategoryId}}`.\n\nReglas mínimas en la categoría admin de prueba para poder borrarlas al final."
               },
               "response": []
             }
           ],
-          "description": "F8 — categorías MOVE y reglas por categoría (monitoreo, alertas, recargo, **refrigeración** y **tipos de vehículo** para F12).",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('authRole', 'Administrator');",
-                  "pm.collectionVariables.set('authUserId', 'admin-user');",
-                  "const url = pm.request.url.toString();",
-                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                  "if (!skipAuth) {",
-                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'admin-user' });",
-                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Administrator' });",
-                  "}"
-                ]
-              }
-            }
-          ]
+          "description": "**Uso manual:** Mayoría standalone; GET/PUT/DELETE de categoría admin requieren POST crear categoría admin.\n\nF8 — categorías MOVE y reglas por categoría (monitoreo, alertas, recargo, **refrigeración** y **tipos de vehículo** para F12)."
         },
         {
           "name": "Preregistro de bienes (F3)",
@@ -1076,7 +1232,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"description\": \"Monitor HP 24 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 500,\n  \"size\": 2,\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444}\n}"
+                  "raw": "{\n  \"description\": \"Monitor HP 24 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 500,\n  \"size\": 2,\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Pocitos\"\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods",
@@ -1090,7 +1246,7 @@
                     "goods"
                   ]
                 },
-                "description": "Crea un bien preregistrado para la empresa y guarda su id en `preRegisteredGoodId` (lo usan las reservas de empresa de F4.2)."
+                "description": "[Standalone] Auth: Company. Setea `preRegisteredGoodId`.\n\nCrea un bien preregistrado para la empresa y guarda su id en `preRegisteredGoodId` (lo usan las reservas de empresa de F4.2)."
               },
               "response": [
                 {
@@ -1187,7 +1343,7 @@
                     "goods"
                   ]
                 },
-                "description": "Lista los bienes preregistrados de la empresa."
+                "description": "[Standalone] Auth: Company.\n\nLista los bienes preregistrados de la empresa."
               },
               "response": [
                 {
@@ -1276,7 +1432,7 @@
                     "{{preRegisteredGoodId}}"
                   ]
                 },
-                "description": "Obtiene el bien preregistrado guardado por el POST anterior."
+                "description": "[Requiere: POST preregistrar bien frecuente] Usa `{{preRegisteredGoodId}}`.\n\nObtiene el bien preregistrado guardado por el POST anterior."
               },
               "response": [
                 {
@@ -1360,7 +1516,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"description\": \"Monitor Dell 27 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 650,\n  \"size\": 3,\n  \"origin\": {\"label\":\"Depósito central\",\"latitude\":-34.9012,\"longitude\":-56.1881},\n  \"destination\": {\"label\":\"Cordón\",\"latitude\":-34.9095,\"longitude\":-56.1752}\n}"
+                  "raw": "{\n  \"description\": \"Monitor Dell 27 pulgadas\",\n  \"categoryId\": \"56\",\n  \"value\": 650,\n  \"size\": 3,\n  \"origin\": \"Depósito central\",\n  \"destination\": \"Cordón\"\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/catalog/companies/{{companyId}}/goods/{{preRegisteredGoodId}}",
@@ -1375,7 +1531,7 @@
                     "{{preRegisteredGoodId}}"
                   ]
                 },
-                "description": "Actualiza el bien preregistrado guardado."
+                "description": "[Requiere: POST preregistrar bien frecuente] Usa `{{preRegisteredGoodId}}`.\n\nActualiza el bien preregistrado guardado."
               },
               "response": [
                 {
@@ -1444,24 +1600,6 @@
                 }
               ]
             }
-          ],
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('authRole', 'Company');",
-                  "pm.collectionVariables.set('authUserId', 'user-1');",
-                  "const url = pm.request.url.toString();",
-                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                  "if (!skipAuth) {",
-                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'user-1' });",
-                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Company' });",
-                  "}"
-                ]
-              }
-            }
           ]
         },
         {
@@ -1505,7 +1643,7 @@
                     "goods"
                   ]
                 },
-                "description": "Una categoría fuera del catálogo MOVE devuelve 400."
+                "description": "[Standalone] Caso negativo. Auth: Company.\n\nUna categoría fuera del catálogo MOVE devuelve 400."
               },
               "response": [
                 {
@@ -1614,7 +1752,7 @@
                     "rules"
                   ]
                 },
-                "description": "F8: tipos de vehículo deben ser auto, van o truck."
+                "description": "[Standalone] Caso negativo. Auth: Administrator.\n\nF8: tipos de vehículo deben ser auto, van o truck."
               },
               "response": []
             },
@@ -1658,27 +1796,9 @@
                     "rules"
                   ]
                 },
-                "description": "F8: requiresRefrigeration es obligatorio en el body del PUT."
+                "description": "[Standalone] Caso negativo. Auth: Administrator.\n\nF8: requiresRefrigeration es obligatorio en el body del PUT."
               },
               "response": []
-            }
-          ],
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('authRole', 'Operator');",
-                  "pm.collectionVariables.set('authUserId', 'operator-user');",
-                  "const url = pm.request.url.toString();",
-                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                  "if (!skipAuth) {",
-                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
-                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
-                  "}"
-                ]
-              }
             }
           ]
         }
@@ -1741,7 +1861,7 @@
                     "bookings"
                   ]
                 },
-                "description": "Crea una reserva particular y clasifica el bien por descripción. Al quedar READY_FOR_PAYMENT, core publica bookings.created (requiere RabbitMQ) y transfers abre el traslado."
+                "description": "[Standalone] Auth: Individual. Setea `bookingId`. RabbitMQ → crea transfer.\n\nCrea una reserva particular y clasifica el bien por descripción. Al quedar READY_FOR_PAYMENT, core publica bookings.created (requiere RabbitMQ) y transfers abre el traslado."
               },
               "response": [
                 {
@@ -1844,7 +1964,7 @@
                     "bookings"
                   ]
                 },
-                "description": "F4.1 → F19: reserva no clasificada automáticamente. Guarda bookingId en variables de colección para los requests del operador."
+                "description": "[Standalone] Auth: Individual. Setea `bookingId` (cola F19).\n\nF4.1 → F19: reserva no clasificada automáticamente. Guarda bookingId en variables de colección para los requests del operador."
               },
               "response": [
                 {
@@ -1909,24 +2029,6 @@
                 }
               ]
             }
-          ],
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('authRole', 'Individual');",
-                  "pm.collectionVariables.set('authUserId', 'cust-1');",
-                  "const url = pm.request.url.toString();",
-                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                  "if (!skipAuth) {",
-                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'cust-1' });",
-                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Individual' });",
-                  "}"
-                ]
-              }
-            }
           ]
         },
         {
@@ -1971,7 +2073,7 @@
                     }
                   ]
                 },
-                "description": "Vista global del operador: **todas** las reservas, sin `customerId` ni `status`. Orden: más recientes primero. Respuesta `{ items, page, pageSize, totalItems, totalPages }`."
+                "description": "[Standalone] Auth: Operator.\n\nVista global del operador: **todas** las reservas, sin `customerId` ni `status`. Orden: más recientes primero. Respuesta `{ items, page, pageSize, totalItems, totalPages }`."
               },
               "response": []
             },
@@ -2025,7 +2127,7 @@
                     }
                   ]
                 },
-                "description": "F19: cola durable paginada (FIFO, `createdAt` asc).\n\n**No enviar `customerId`** — solo `status=REQUIRES_MANUAL_CLASSIFICATION` (+ opcional `page`, `pageSize`).\n\n**Respuesta (200):** `{ items, page, pageSize, totalItems, totalPages }`."
+                "description": "[Standalone] Auth: Operator. Mejor si hay reservas F19 previas.\n\nF19: cola durable paginada (FIFO, `createdAt` asc).\n\n**No enviar `customerId`** — solo `status=REQUIRES_MANUAL_CLASSIFICATION` (+ opcional `page`, `pageSize`).\n\n**Respuesta (200):** `{ items, page, pageSize, totalItems, totalPages }`."
               },
               "response": []
             },
@@ -2066,7 +2168,7 @@
                     "classify"
                   ]
                 },
-                "description": "F19: el operador asigna categoría MOVE (56 = Monitores de Computadora) al bien pendiente. Ejecutar después de POST reserva particular requiere operador."
+                "description": "[Requiere: POST reserva particular requiere operador] Usa `{{bookingId}}`. Auth: Company (token classify).\n\nF19: el operador asigna categoría MOVE (56 = Monitores de Computadora) al bien pendiente. Ejecutar después de POST reserva particular requiere operador."
               },
               "response": []
             },
@@ -2080,7 +2182,9 @@
                     "exec": [
                       "pm.test('status 201', () => pm.response.to.have.status(201));",
                       "pm.test('requires manual classification', () => pm.expect(pm.response.json().status).to.eql('REQUIRES_MANUAL_CLASSIFICATION'));",
-                      "pm.collectionVariables.set('pendingRejectBookingId', pm.response.json().id);"
+                      "if (pm.response.code === 201 && pm.response.json().status === 'REQUIRES_MANUAL_CLASSIFICATION') {",
+                      "  pm.collectionVariables.set('pendingRejectBookingId', pm.response.json().id);",
+                      "}"
                     ]
                   }
                 }
@@ -2095,7 +2199,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"customerId\": \"cust-reject\",\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"objeto imposible de clasificar xyz\" }\n  ]\n}"
+                  "raw": "{\n  \"customerId\": \"cust-reject\",\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus imposible de clasificar reject-f19\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2106,7 +2210,7 @@
                     "bookings"
                   ]
                 },
-                "description": "Crea una reserva pendiente exclusiva para el flujo de rechazo (no reutilizar la ya clasificada)."
+                "description": "[Standalone] Auth: Individual. Setea `pendingRejectBookingId`.\n\nCrea una reserva pendiente exclusiva para el flujo de rechazo (no reutilizar la ya clasificada)."
               },
               "response": []
             },
@@ -2138,7 +2242,7 @@
                     "reject"
                   ]
                 },
-                "description": "F19: MOVE no puede satisfacer la reserva. Publica bookings.rejected (correo al cliente en memoria). Crear otra reserva pendiente antes de ejecutar si ya clasificaste la anterior."
+                "description": "[Requiere: POST reserva pendiente para rechazar] Usa `{{pendingRejectBookingId}}`. Auth: Company.\n\nF19: MOVE no puede satisfacer la reserva. Publica bookings.rejected (correo al cliente en memoria). Crear otra reserva pendiente antes de ejecutar si ya clasificaste la anterior."
               },
               "response": []
             },
@@ -2181,30 +2285,12 @@
                     }
                   ]
                 },
-                "description": "Verifica que la reserva clasificada o rechazada ya no está en la cola F19. No exige cola vacía global (p. ej. si corrés seed de volumen)."
+                "description": "[Standalone] Auth: Operator. Comprueba que salió de la cola.\n\nVerifica que la reserva clasificada o rechazada ya no está en la cola F19. No exige cola vacía global (p. ej. si corrés seed de volumen)."
               },
               "response": []
             }
           ],
-          "description": "F19 — Clasificación de reservas no reconocidas.\n\nFlujo: POST reserva particular (requiere operador) → **GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION** (sin customerId) → POST classify o POST reject.\n\nRutas: classify/reject bajo `/bookings/:id/...` (no `/operator`).",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('authRole', 'Operator');",
-                  "pm.collectionVariables.set('authUserId', 'operator-user');",
-                  "const url = pm.request.url.toString();",
-                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                  "if (!skipAuth) {",
-                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
-                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
-                  "}"
-                ]
-              }
-            }
-          ]
+          "description": "**Uso manual:** Flujo ordenado: reserva pendiente → classify/reject.\n\nF19 — Clasificación de reservas no reconocidas.\n\nFlujo: POST reserva particular (requiere operador) → **GET /bookings?status=REQUIRES_MANUAL_CLASSIFICATION** (sin customerId) → POST classify o POST reject.\n\nRutas: classify/reject bajo `/bookings/:id/...` (no `/operator`)."
         },
         {
           "name": "Cliente Empresa (F4.2)",
@@ -2253,7 +2339,7 @@
                     "bookings"
                   ]
                 },
-                "description": "Usa el bien preregistrado creado en F3. Antes de correr este request, ejecutar el POST de preregistro (Catalog). Al quedar READY_FOR_PAYMENT, core publica bookings.created (requiere RabbitMQ) y transfers abre el traslado."
+                "description": "[Requiere: POST preregistrar bien frecuente] Usa `{{preRegisteredGoodId}}`. Setea `bookingId`.\n\nUsa el bien preregistrado creado en F3. Antes de correr este request, ejecutar el POST de preregistro (Catalog). Al quedar READY_FOR_PAYMENT, core publica bookings.created (requiere RabbitMQ) y transfers abre el traslado."
               },
               "response": [
                 {
@@ -2354,7 +2440,7 @@
                     "bookings"
                   ]
                 },
-                "description": "F4.2: cada bien debe ser un goodId preregistrado (F3); no se admite descripción libre."
+                "description": "[Standalone] Caso negativo. Auth: Company.\n\nF4.2: cada bien debe ser un goodId preregistrado (F3); no se admite descripción libre."
               },
               "response": [
                 {
@@ -2455,7 +2541,7 @@
                     "bookings"
                   ]
                 },
-                "description": "F4.2 rechaza bienes sin preregistro (rúbrica: se rechaza el ingreso de un bien sin datos preregistrados)."
+                "description": "[Standalone] Caso negativo. Auth: Company.\n\nF4.2 rechaza bienes sin preregistro (rúbrica: se rechaza el ingreso de un bien sin datos preregistrados)."
               },
               "response": [
                 {
@@ -2520,24 +2606,6 @@
                 }
               ]
             }
-          ],
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('authRole', 'Company');",
-                  "pm.collectionVariables.set('authUserId', 'user-1');",
-                  "const url = pm.request.url.toString();",
-                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                  "if (!skipAuth) {",
-                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'user-1' });",
-                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Company' });",
-                  "}"
-                ]
-              }
-            }
           ]
         },
         {
@@ -2578,7 +2646,7 @@
                     "bookings"
                   ]
                 },
-                "description": "Una fecha pasada devuelve 400."
+                "description": "[Standalone] Caso negativo. Auth: Individual.\n\nUna fecha pasada devuelve 400."
               },
               "response": [
                 {
@@ -2678,7 +2746,7 @@
                     "bookings"
                   ]
                 },
-                "description": "Un good de empresa solo admite `goodId`; descripción/value/size vienen del F3."
+                "description": "[Standalone] Caso negativo. Auth: Company.\n\nUn good de empresa solo admite `goodId`; descripción/value/size vienen del F3."
               },
               "response": [
                 {
@@ -2780,7 +2848,7 @@
                     }
                   ]
                 },
-                "description": "Sin `customerId`: listado **operador** global paginado. F7 del cliente exige `customerId`."
+                "description": "[Standalone] Auth: Operator.\n\nSin `customerId`: listado **operador** global paginado. F7 del cliente exige `customerId`."
               },
               "response": []
             },
@@ -2863,7 +2931,7 @@
                     }
                   ]
                 },
-                "description": "F7: primera página del listado paginado de un cliente.\n\n**Respuesta (200):**\n```json\n{\n  \"items\": [ { \"id\", \"customerId\", \"status\", \"goodsCount\", ... } ],\n  \"page\": 1,\n  \"pageSize\": 50,\n  \"totalItems\": 120,\n  \"totalPages\": 3\n}\n```\n\n- `items`: resumen sin array `goods`; usar `goodsCount`. Detalle completo en `GET /bookings/:bookingId`.\n- Para la siguiente página, incrementar `page` manteniendo los mismos filtros."
+                "description": "[Standalone] Auth: Operator. Puede setear `bookingListPage`.\n\nF7: primera página del listado paginado de un cliente.\n\n**Respuesta (200):**\n```json\n{\n  \"items\": [ { \"id\", \"customerId\", \"status\", \"goodsCount\", ... } ],\n  \"page\": 1,\n  \"pageSize\": 50,\n  \"totalItems\": 120,\n  \"totalPages\": 3\n}\n```\n\n- `items`: resumen sin array `goods`; usar `goodsCount`. Detalle completo en `GET /bookings/:bookingId`.\n- Para la siguiente página, incrementar `page` manteniendo los mismos filtros."
               },
               "response": []
             },
@@ -2920,7 +2988,7 @@
                     }
                   ]
                 },
-                "description": "F7: página siguiente del listado. Ejecutar después de **GET /bookings consultar** cuando `page < totalPages`.\n\nMantener los mismos filtros (`status`, rangos de fecha) que en la primera consulta si los usaste."
+                "description": "[Requiere: GET /bookings consultar reservas del cliente] Misma query, `page=2`.\n\nF7: página siguiente del listado. Ejecutar después de **GET /bookings consultar** cuando `page < totalPages`.\n\nMantener los mismos filtros (`status`, rangos de fecha) que en la primera consulta si los usaste."
               },
               "response": []
             },
@@ -2950,7 +3018,7 @@
                     "{{bookingId}}"
                   ]
                 },
-                "description": "F7: detalle completo de una reserva (bienes, categoría inferida, estado y los placeholders cost/assignedResources/flight). Devuelve 404 si el id no existe."
+                "description": "[Requiere: algún POST reserva previo] Usa `{{bookingId}}`. Auth: Operator.\n\nF7: detalle completo de una reserva (bienes, categoría inferida, estado y los placeholders cost/assignedResources/flight). Devuelve 404 si el id no existe."
               },
               "response": []
             },
@@ -2980,27 +3048,9 @@
                     "bookings"
                   ]
                 },
-                "description": "DELETE sobre /bookings no está permitido (405 con header Allow: GET, POST)."
+                "description": "[Standalone] Sin body. Auth: Operator.\n\nDELETE sobre /bookings no está permitido (405 con header Allow: GET, POST)."
               },
               "response": []
-            }
-          ],
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('authRole', 'Operator');",
-                  "pm.collectionVariables.set('authUserId', 'operator-user');",
-                  "const url = pm.request.url.toString();",
-                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                  "if (!skipAuth) {",
-                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
-                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
-                  "}"
-                ]
-              }
             }
           ]
         },
@@ -3049,7 +3099,7 @@
                     }
                   ]
                 },
-                "description": "Requiere `npm run seed:volume`. Cliente con ~4600 reservas — prueba R2 listado <500 ms (p95 en k6)."
+                "description": "[Requiere: npm run seed:volume] Auth: Operator.\n\nRequiere `npm run seed:volume`. Cliente con ~4600 reservas — prueba R2 listado <500 ms (p95 en k6)."
               },
               "response": []
             },
@@ -3086,7 +3136,7 @@
                     "{{loadtestBookingId}}"
                   ]
                 },
-                "description": "Consulta por id tras seed de volumen. Prueba R2 consulta <300 ms."
+                "description": "[Requiere: npm run seed:volume] Auth: Operator.\n\nConsulta por id tras seed de volumen. Prueba R2 consulta <300 ms."
               },
               "response": []
             },
@@ -3126,30 +3176,12 @@
                     }
                   ]
                 },
-                "description": "Tras seed (~3% en F19). **Sin customerId.** Respuesta `{ items, page, pageSize, totalItems, totalPages }`."
+                "description": "[Requiere: npm run seed:volume] Auth: Operator.\n\nTras seed (~3% en F19). **Sin customerId.** Respuesta `{ items, page, pageSize, totalItems, totalPages }`."
               },
               "response": []
             }
           ],
-          "description": "Requests para medir R2 con datos sintéticos. Ejecutar `DATABASE_URL=... npm run seed:volume` antes.",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('authRole', 'Operator');",
-                  "pm.collectionVariables.set('authUserId', 'operator-user');",
-                  "const url = pm.request.url.toString();",
-                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                  "if (!skipAuth) {",
-                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
-                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
-                  "}"
-                ]
-              }
-            }
-          ]
+          "description": "**Uso manual:** Requiere `npm run seed:volume` antes.\n\nRequests para medir R2 con datos sintéticos. Ejecutar `DATABASE_URL=... npm run seed:volume` antes."
         }
       ],
       "description": "Módulo bookings. Crear reservas (F4.1 cliente particular, F4.2 cliente empresa), clasificación manual por operador (F19) y consultar reservas (F7).",
@@ -3199,7 +3231,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"licensePlate\": \"SAB1234\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-device-001\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
+                  "raw": "{\n  \"licensePlate\": \"{{demoLicensePlate}}\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"{{demoGpsDeviceId}}\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
                 },
                 "url": {
                   "raw": "{{transfersBaseUrl}}/transfers/vehicles",
@@ -3211,7 +3243,7 @@
                     "vehicles"
                   ]
                 },
-                "description": "F10: alta de vehículo. Guarda el id en `vehicleId`. Usar `transfersBaseUrl` (gateway `:8080` por defecto) o `gatewayUrl`; servicio directo: `http://localhost:3100`."
+                "description": "[Standalone] Auth: Administrator. Setea `vehicleId` y `gpsDeviceId`.\n\nF10: alta de vehículo. Guarda el id en `vehicleId`. Usar `transfersBaseUrl` (gateway `:8080` por defecto) o `gatewayUrl`; servicio directo: `http://localhost:3100`."
               },
               "response": []
             },
@@ -3242,7 +3274,7 @@
                     "vehicles"
                   ]
                 },
-                "description": "F10: lista todos los vehículos registrados (servicio transfers, no `/catalog`)."
+                "description": "[Standalone] Auth: Operator.\n\nF10: lista todos los vehículos registrados (servicio transfers, no `/catalog`)."
               },
               "response": []
             },
@@ -3273,7 +3305,7 @@
                     "{{vehicleId}}"
                   ]
                 },
-                "description": "F10: detalle de un vehículo por id."
+                "description": "[Requiere: POST crear vehículo] Usa `{{vehicleId}}`.\n\nF10: detalle de un vehículo por id."
               },
               "response": []
             },
@@ -3300,7 +3332,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"licensePlate\": \"SAB1234\",\n  \"type\": \"van\",\n  \"capacity\": 1500,\n  \"available\": false,\n  \"gpsDeviceId\": \"gps-device-001\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"true\"\n  }\n}"
+                  "raw": "{\n  \"licensePlate\": \"{{demoLicensePlate}}\",\n  \"type\": \"van\",\n  \"capacity\": 1500,\n  \"available\": true,\n  \"gpsDeviceId\": \"{{demoGpsDeviceId}}\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"true\"\n  }\n}"
                 },
                 "url": {
                   "raw": "{{transfersBaseUrl}}/transfers/vehicles/{{vehicleId}}",
@@ -3313,30 +3345,12 @@
                     "{{vehicleId}}"
                   ]
                 },
-                "description": "F10: actualiza un vehículo existente."
+                "description": "[Requiere: POST crear vehículo] Usa `{{vehicleId}}`.\n\nF10: actualiza un vehículo existente."
               },
               "response": []
             }
           ],
-          "description": "CRUD de vehículos en el servicio **transfers** (`GET/POST /transfers/vehicles`). El gateway reenvía `/transfers/*` a transfers; no usar `/catalog/vehicles`.",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('authRole', 'Administrator');",
-                  "pm.collectionVariables.set('authUserId', 'admin-user');",
-                  "const url = pm.request.url.toString();",
-                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                  "if (!skipAuth) {",
-                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'admin-user' });",
-                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Administrator' });",
-                  "}"
-                ]
-              }
-            }
-          ]
+          "description": "**Uso manual:** POST crear primero para GET/PUT/DELETE por id.\n\nCRUD de vehículos en el servicio **transfers** (`GET/POST /transfers/vehicles`). El gateway reenvía `/transfers/*` a transfers; no usar `/catalog/vehicles`."
         },
         {
           "name": "F12 Asignar vehículo y conductor",
@@ -3355,10 +3369,13 @@
                       "const transfers = body.transfers || [];",
                       "let match = null;",
                       "if (bookingId && bookingId !== 'reemplazar-con-id-de-reserva') {",
-                      "  match = transfers.find(t => t.bookingId === bookingId);",
+                      "  match = transfers.find(t => t.bookingId === bookingId && t.status === 'requested');",
+                      "  if (!match) {",
+                      "    match = transfers.find(t => t.bookingId === bookingId);",
+                      "  }",
                       "}",
                       "if (!match && transfers.length) {",
-                      "  match = transfers[0];",
+                      "  match = transfers.find(t => t.status === 'requested') || transfers[0];",
                       "}",
                       "if (match) {",
                       "  pm.collectionVariables.set('transferId', match.id);",
@@ -3379,7 +3396,7 @@
                     "transfers"
                   ]
                 },
-                "description": "Lista traslados; guarda transferId del primero en variable de colección."
+                "description": "[Standalone] Auth: Operator. Setea `transferId` si hay match con `bookingId`.\n\nLista traslados; guarda transferId del primero en variable de colección."
               },
               "response": []
             },
@@ -3398,7 +3415,7 @@
                     "{{transferId}}"
                   ]
                 },
-                "description": "Detalle del traslado asociado a una reserva (usar id obtenido de GET /transfers)."
+                "description": "[Requiere: GET /transfers (listar)] Usa `{{transferId}}`.\n\nDetalle del traslado asociado a una reserva (usar id obtenido de GET /transfers)."
               },
               "response": []
             },
@@ -3412,7 +3429,11 @@
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
-                      "pm.test('assigned', () => pm.expect(body.status).to.eql('assigned'));"
+                      "pm.test('assigned', () => pm.expect(body.status).to.eql('assigned'));",
+                      "if (pm.response.code === 200) {",
+                      "  pm.collectionVariables.set('f13TransferId', pm.collectionVariables.get('transferId'));",
+                      "  pm.collectionVariables.set('f13VehicleId', pm.collectionVariables.get('vehicleId'));",
+                      "}"
                     ]
                   }
                 }
@@ -3439,7 +3460,7 @@
                     "{{transferId}}"
                   ]
                 },
-                "description": "F12: asignar vehículo y conductor. Valida capacidad, conflictos de agenda y reglas F8 del snapshot embebido en el transfer (desde bookings.created). Ejecutar GET /transfers antes para obtener transferId. Si la regla exige van, el vehículo debe ser van o truck."
+                "description": "[Requiere: reserva READY_FOR_PAYMENT + vehículo + GET /transfers] `transferId`, `vehicleId`. Happy path setea `f13TransferId`.\n\nF12: asignar vehículo y conductor. Valida capacidad, conflictos de agenda y reglas F8 del snapshot embebido en el transfer (desde bookings.created). Ejecutar GET /transfers antes para obtener transferId. Si la regla exige van, el vehículo debe ser van o truck."
               },
               "response": []
             },
@@ -3474,13 +3495,13 @@
                     "{{bookingId}}"
                   ]
                 },
-                "description": "F7: verifica que assignedResources se proyectó tras transfers.assigned (requiere RabbitMQ entre core y transfers)."
+                "description": "[Requiere: PATCH F12 assign] Usa `{{bookingId}}`. Comprueba proyección F7.\n\nF7: verifica que assignedResources se proyectó tras transfers.assigned (requiere RabbitMQ entre core y transfers)."
               },
               "response": []
             },
             {
               "name": "F12 validación reglas F8 (E2E)",
-              "description": "Flujo completo: configurar reglas F8 → reserva cat. 56 → transfer vía evento → assign rechazado (auto) → assign OK (van). Requiere RabbitMQ, migraciones 014/015 y categoría 56.",
+              "description": "**Uso manual:** Subflujo encadenado (pasos 1–12). Correr en orden.\n\nFlujo completo: configurar reglas F8 → reserva cat. 56 → transfer vía evento → assign rechazado (auto) → assign OK (van). Requiere RabbitMQ, migraciones 014/015 y categoría 56.",
               "item": [
                 {
                   "name": "1 PUT reglas F8 restrictivas (van)",
@@ -3524,7 +3545,7 @@
                         "rules"
                       ]
                     },
-                    "description": "Exige mínimo van para categoría 56 (jerarquía auto < van < truck)."
+                    "description": "[Standalone] Subflujo E2E. Auth: Administrator.\n\nExige mínimo van para categoría 56 (jerarquía auto < van < truck)."
                   },
                   "response": []
                 },
@@ -3565,7 +3586,7 @@
                         "bookings"
                       ]
                     },
-                    "description": "Reserva clasificada como categoría 56. Esperar unos segundos si transfers aún no creó el traslado."
+                    "description": "[Requiere: paso 1] Setea `bookingId`. Auth: Individual.\n\nReserva clasificada como categoría 56. Esperar unos segundos si transfers aún no creó el traslado."
                   },
                   "response": []
                 },
@@ -3583,10 +3604,13 @@
                           "const transfers = body.transfers || [];",
                           "let match = null;",
                           "if (bookingId && bookingId !== 'reemplazar-con-id-de-reserva') {",
-                          "  match = transfers.find(t => t.bookingId === bookingId);",
+                          "  match = transfers.find(t => t.bookingId === bookingId && t.status === 'requested');",
+                          "  if (!match) {",
+                          "    match = transfers.find(t => t.bookingId === bookingId);",
+                          "  }",
                           "}",
                           "if (!match && transfers.length) {",
-                          "  match = transfers[0];",
+                          "  match = transfers.find(t => t.status === 'requested') || transfers[0];",
                           "}",
                           "if (match) {",
                           "  pm.collectionVariables.set('transferId', match.id);",
@@ -3607,7 +3631,7 @@
                         "transfers"
                       ]
                     },
-                    "description": "Lista traslados; guarda transferId del primero en variable de colección."
+                    "description": "[Requiere: paso 2 + RabbitMQ] Setea `transferId`.\n\nLista traslados; guarda transferId del primero en variable de colección."
                   },
                   "response": []
                 },
@@ -3636,7 +3660,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"licensePlate\": \"AUTOF12\",\n  \"type\": \"auto\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-auto-f12\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
+                      "raw": "{\n  \"licensePlate\": \"{{autoLicensePlate}}\",\n  \"type\": \"auto\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"{{autoGpsDeviceId}}\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
                     },
                     "url": {
                       "raw": "{{transfersBaseUrl}}/transfers/vehicles",
@@ -3648,7 +3672,7 @@
                         "vehicles"
                       ]
                     },
-                    "description": "Vehículo auto: no cumple regla allowedVehicleTypes van."
+                    "description": "[Standalone dentro E2E] Setea `autoVehicleId`.\n\nVehículo auto: no cumple regla allowedVehicleTypes van."
                   },
                   "response": []
                 },
@@ -3691,7 +3715,7 @@
                         "{{transferId}}"
                       ]
                     },
-                    "description": "F12 debe rechazar auto cuando la regla exige van."
+                    "description": "[Requiere: pasos 3 y 4] Debe fallar validación F8.\n\nF12 debe rechazar auto cuando la regla exige van."
                   },
                   "response": []
                 },
@@ -3720,7 +3744,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"licensePlate\": \"VANF12\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-van-f12\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
+                      "raw": "{\n  \"licensePlate\": \"{{vanF12LicensePlate}}\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"{{vanF12GpsDeviceId}}\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
                     },
                     "url": {
                       "raw": "{{transfersBaseUrl}}/transfers/vehicles",
@@ -3732,7 +3756,7 @@
                         "vehicles"
                       ]
                     },
-                    "description": "Vehículo van: cumple jerarquía mínima van."
+                    "description": "[Standalone dentro E2E] Setea `vehicleId`.\n\nVehículo van: cumple jerarquía mínima van."
                   },
                   "response": []
                 },
@@ -3773,7 +3797,7 @@
                         "{{transferId}}"
                       ]
                     },
-                    "description": "F12 acepta van cuando la regla lo exige."
+                    "description": "[Requiere: pasos 3 y 6] Assign exitoso.\n\nF12 acepta van cuando la regla lo exige."
                   },
                   "response": []
                 },
@@ -3814,7 +3838,7 @@
                         "rules"
                       ]
                     },
-                    "description": "Regla con refrigeración OR. El snapshot se congela al publicar bookings.created; los pasos 9–11 crean una reserva nueva con este snapshot."
+                    "description": "[Standalone dentro E2E] Auth: Administrator.\n\nRegla con refrigeración OR. El snapshot se congela al publicar bookings.created; los pasos 9–11 crean una reserva nueva con este snapshot."
                   },
                   "response": []
                 },
@@ -3854,7 +3878,7 @@
                         "bookings"
                       ]
                     },
-                    "description": "Nueva reserva cat. 56 con snapshot requiresRefrigeration: true del paso 8."
+                    "description": "[Requiere: paso 8] Nueva reserva + snapshot.\n\nNueva reserva cat. 56 con snapshot requiresRefrigeration: true del paso 8."
                   },
                   "response": []
                 },
@@ -3870,7 +3894,13 @@
                           "const body = pm.response.json();",
                           "const bookingId = pm.collectionVariables.get('bookingId');",
                           "const transfers = body.transfers || [];",
-                          "const match = transfers.find(t => t.bookingId === bookingId);",
+                          "let match = null;",
+                          "if (bookingId) {",
+                          "  match = transfers.find(t => t.bookingId === bookingId && t.status === 'requested');",
+                          "  if (!match) {",
+                          "    match = transfers.find(t => t.bookingId === bookingId);",
+                          "  }",
+                          "}",
                           "pm.test('transfer for refrigeration booking', () => pm.expect(match).to.be.an('object'));",
                           "if (match) { pm.collectionVariables.set('transferId', match.id); }"
                         ]
@@ -3889,7 +3919,7 @@
                         "transfers"
                       ]
                     },
-                    "description": "Obtiene el transfer requested de la reserva con snapshot refrigerado."
+                    "description": "[Requiere: paso 9 + RabbitMQ] Setea `transferId`.\n\nObtiene el transfer requested de la reserva con snapshot refrigerado."
                   },
                   "response": []
                 },
@@ -3917,7 +3947,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"licensePlate\": \"VANREF1\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"gps-van-ref\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
+                      "raw": "{\n  \"licensePlate\": \"{{vanRefLicensePlate}}\",\n  \"type\": \"van\",\n  \"capacity\": 1200,\n  \"available\": true,\n  \"gpsDeviceId\": \"{{vanRefGpsDeviceId}}\",\n  \"customCharacteristics\": {\n    \"refrigerated\": \"false\"\n  }\n}"
                     },
                     "url": {
                       "raw": "{{transfersBaseUrl}}/transfers/vehicles",
@@ -3929,7 +3959,7 @@
                         "vehicles"
                       ]
                     },
-                    "description": "Van disponible sin refrigeración para probar el rechazo F12."
+                    "description": "[Standalone dentro E2E] Setea `vehicleId`.\n\nVan disponible sin refrigeración para probar el rechazo F12."
                   },
                   "response": []
                 },
@@ -3972,50 +4002,14 @@
                         "{{transferId}}"
                       ]
                     },
-                    "description": "Van del paso 6 tiene refrigerated: false; F12 rechaza por OR de refrigeración en el snapshot."
+                    "description": "[Requiere: pasos 10 y 11] Debe fallar refrigeración.\n\nVan del paso 6 tiene refrigerated: false; F12 rechaza por OR de refrigeración en el snapshot."
                   },
                   "response": []
-                }
-              ],
-              "event": [
-                {
-                  "listen": "prerequest",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.collectionVariables.set('authRole', 'Administrator');",
-                      "pm.collectionVariables.set('authUserId', 'admin-user');",
-                      "const url = pm.request.url.toString();",
-                      "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                      "if (!skipAuth) {",
-                      "  pm.request.headers.upsert({ key: 'x-user-id', value: 'admin-user' });",
-                      "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Administrator' });",
-                      "}"
-                    ]
-                  }
                 }
               ]
             }
           ],
-          "description": "F12 — asignar vehículo y conductor. Requiere transfer en status requested (vía bookings.created + RabbitMQ). Valida reglas F8 del snapshot. Happy path: GET listar → GET detalle → PATCH assign → GET booking assignedResources.",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('authRole', 'Operator');",
-                  "pm.collectionVariables.set('authUserId', 'operator-user');",
-                  "const url = pm.request.url.toString();",
-                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                  "if (!skipAuth) {",
-                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
-                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
-                  "}"
-                ]
-              }
-            }
-          ]
+          "description": "**Uso manual:** Flujo: reserva + vehículo → GET transfers → PATCH assign.\n\nF12 — asignar vehículo y conductor. Requiere transfer en status requested (vía bookings.created + RabbitMQ). Valida reglas F8 del snapshot. Happy path: GET listar → GET detalle → PATCH assign → GET booking assignedResources."
         },
         {
           "name": "F13 Iniciar traslado",
@@ -4046,39 +4040,21 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"status\": \"in_progress\",\n  \"driverId\": \"driver-laura\",\n  \"vehicleId\": \"{{vehicleId}}\"\n}"
+                  "raw": "{\n  \"status\": \"in_progress\",\n  \"driverId\": \"driver-laura\",\n  \"vehicleId\": \"{{f13VehicleId}}\"\n}"
                 },
                 "url": {
-                  "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
+                  "raw": "{{transfersBaseUrl}}/transfers/{{f13TransferId}}",
                   "host": [
                     "{{transfersBaseUrl}}"
                   ],
                   "path": [
                     "transfers",
-                    "{{transferId}}"
+                    "{{f13TransferId}}"
                   ]
                 },
-                "description": "F13: iniciar traslado asignado. Requiere F12 previo. El conductor y el vehículo deben coincidir con la asignación."
+                "description": "[Requiere: F12 assign happy path] Usa `{{f13TransferId}}` y `{{f13VehicleId}}`.\n\nF13: iniciar traslado asignado. Requiere F12 previo. El conductor y el vehículo deben coincidir con la asignación."
               },
               "response": []
-            }
-          ],
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('authRole', 'Operator');",
-                  "pm.collectionVariables.set('authUserId', 'operator-user');",
-                  "const url = pm.request.url.toString();",
-                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                  "if (!skipAuth) {",
-                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
-                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
-                  "}"
-                ]
-              }
             }
           ]
         },
@@ -4111,39 +4087,21 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"status\": \"completed\",\n  \"driverId\": \"driver-laura\",\n  \"vehicleId\": \"{{vehicleId}}\"\n}"
+                  "raw": "{\n  \"status\": \"completed\",\n  \"driverId\": \"driver-laura\",\n  \"vehicleId\": \"{{f13VehicleId}}\"\n}"
                 },
                 "url": {
-                  "raw": "{{transfersBaseUrl}}/transfers/{{transferId}}",
+                  "raw": "{{transfersBaseUrl}}/transfers/{{f13TransferId}}",
                   "host": [
                     "{{transfersBaseUrl}}"
                   ],
                   "path": [
                     "transfers",
-                    "{{transferId}}"
+                    "{{f13TransferId}}"
                   ]
                 },
-                "description": "F17: finalizar traslado en curso. Requiere F13 previo. Libera el vehículo (available: true). Si el vehículo ya no existe en catálogo, el traslado se completa igual."
+                "description": "[Requiere: F13 start] Mismo `{{f13TransferId}}`.\n\nF17: finalizar traslado en curso. Requiere F13 previo. Libera el vehículo (available: true). Si el vehículo ya no existe en catálogo, el traslado se completa igual."
               },
               "response": []
-            }
-          ],
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('authRole', 'Operator');",
-                  "pm.collectionVariables.set('authUserId', 'operator-user');",
-                  "const url = pm.request.url.toString();",
-                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                  "if (!skipAuth) {",
-                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
-                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
-                  "}"
-                ]
-              }
             }
           ]
         },
@@ -4225,7 +4183,7 @@
                     }
                   ]
                 },
-                "description": "F18: traslados activos (assigned + in_progress) para monitoreo operador. Filtros opcionales: vehicleId, driverId, categoryId, hasActiveAlerts. Cada ítem incluye hasActiveAlerts y activeAlerts (proyección local alimentada por eventos telemetry.alert.*)."
+                "description": "[Standalone] Auth: Operator. Lista activos.\n\nF18: traslados activos (assigned + in_progress) para monitoreo operador. Filtros opcionales: vehicleId, driverId, categoryId, hasActiveAlerts. Cada ítem incluye hasActiveAlerts y activeAlerts (proyección local alimentada por eventos telemetry.alert.*)."
               },
               "response": []
             },
@@ -4272,27 +4230,9 @@
                     }
                   ]
                 },
-                "description": "F18 v2: solo traslados activos con alertas activas en telemetry. Requiere traslados in_progress con alertas (POST /telemetry/gps o gps-simulator)."
+                "description": "[Opcional: traslados in_progress con alertas] Auth: Operator.\n\nF18 v2: solo traslados activos con alertas activas en telemetry. Requiere traslados in_progress con alertas (POST /telemetry/gps o gps-simulator)."
               },
               "response": []
-            }
-          ],
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('authRole', 'Operator');",
-                  "pm.collectionVariables.set('authUserId', 'operator-user');",
-                  "const url = pm.request.url.toString();",
-                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                  "if (!skipAuth) {",
-                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
-                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
-                  "}"
-                ]
-              }
             }
           ]
         }
@@ -4362,7 +4302,7 @@
                     "gps"
                   ]
                 },
-                "description": "F14: ingesta de posición GPS. Requiere dispositivo registrado (vehículo con `gpsDeviceId` en transfers) y traslado `in_progress` para enriquecer `transferId` y evaluar alertas F15.\n\n**Prerequisitos:** `Transfers` → crear vehículo → reserva (Bookings) → `GET /transfers` (guarda `transferId`) → F12 assign → F13 start.\n\nAlternativa: `npm run demo:gps` con el stack levantado."
+                "description": "[Requiere: vehículo con gpsDeviceId + traslado in_progress] Usa `{{gpsDeviceId}}`. Sin auth.\n\nF14: ingesta de posición GPS. Requiere dispositivo registrado (vehículo con `gpsDeviceId` en transfers) y traslado `in_progress` para enriquecer `transferId` y evaluar alertas F15.\n\n**Prerequisitos:** `Transfers` → crear vehículo → reserva (Bookings) → `GET /transfers` (guarda `transferId`) → F12 assign → F13 start.\n\nAlternativa: `npm run demo:gps` con el stack levantado."
               },
               "response": []
             },
@@ -4401,7 +4341,7 @@
                     "gps"
                   ]
                 },
-                "description": "F14: rechaza dispositivos no vinculados a un vehículo (proyección telemetry)."
+                "description": "[Standalone] Caso negativo. Sin auth.\n\nF14: rechaza dispositivos no vinculados a un vehículo (proyección telemetry)."
               },
               "response": []
             }
@@ -4438,7 +4378,7 @@
                     "alerts"
                   ]
                 },
-                "description": "F16: lista alertas (activas y resueltas). Tras ingesta GPS dentro de zona roja (F9 + F15) o detención prolongada, aparecen entradas `status: active`; al salir de la zona o reanudar movimiento se auto-resuelven (`status: resolved`)."
+                "description": "[Standalone] Auth: Operator.\n\nF16: lista alertas (activas y resueltas). Tras ingesta GPS dentro de zona roja (F9 + F15) o detención prolongada, aparecen entradas `status: active`; al salir de la zona o reanudar movimiento se auto-resuelven (`status: resolved`)."
               },
               "response": []
             },
@@ -4484,27 +4424,9 @@
                     }
                   ]
                 },
-                "description": "F16: alertas activas de un traslado. Usado por operador y F18 (`hasActiveAlerts`). Requiere `transferId` de un traslado `in_progress` con alertas generadas."
+                "description": "[Requiere: traslado in_progress] Usa `{{transferId}}`. Auth: Operator.\n\nF16: alertas activas de un traslado. Usado por operador y F18 (`hasActiveAlerts`). Requiere `transferId` de un traslado `in_progress` con alertas generadas."
               },
               "response": []
-            }
-          ],
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('authRole', 'Operator');",
-                  "pm.collectionVariables.set('authUserId', 'operator-user');",
-                  "const url = pm.request.url.toString();",
-                  "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-                  "if (!skipAuth) {",
-                  "  pm.request.headers.upsert({ key: 'x-user-id', value: 'operator-user' });",
-                  "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Operator' });",
-                  "}"
-                ]
-              }
             }
           ]
         }
@@ -4513,7 +4435,7 @@
     },
     {
       "name": "Limpieza (ejecutar al final)",
-      "description": "Opcional. Ejecutar solo al terminar todos los flujos E2E. Borra categoría admin, su regla y el bien preregistrado; elimina el vehículo de demo.",
+      "description": "**Uso manual:** Solo al terminar; usa ids creados en la sesión.\n\nOpcional. Ejecutar solo al terminar todos los flujos E2E. Borra categoría admin, su regla y el bien preregistrado; elimina el vehículo de demo.",
       "item": [
         {
           "name": "DELETE reglas categoría admin",
@@ -4542,7 +4464,8 @@
                 "{{adminCategoryId}}",
                 "rules"
               ]
-            }
+            },
+            "description": "[Requiere: POST crear categoría admin] Usa `{{adminCategoryId}}`. Limpieza."
           },
           "response": []
         },
@@ -4572,7 +4495,8 @@
                 "categories",
                 "{{adminCategoryId}}"
               ]
-            }
+            },
+            "description": "[Requiere: POST crear categoría admin] Usa `{{adminCategoryId}}`. Limpieza."
           },
           "response": []
         },
@@ -4604,7 +4528,8 @@
                 "goods",
                 "{{preRegisteredGoodId}}"
               ]
-            }
+            },
+            "description": "[Requiere: POST preregistrar] Usa `{{preRegisteredGoodId}}`. Limpieza."
           },
           "response": []
         },
@@ -4634,27 +4559,10 @@
                 "vehicles",
                 "{{vehicleId}}"
               ]
-            }
+            },
+            "description": "[Requiere: POST crear vehículo] Usa `{{vehicleId}}`. Limpieza."
           },
           "response": []
-        }
-      ],
-      "event": [
-        {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.collectionVariables.set('authRole', 'Administrator');",
-              "pm.collectionVariables.set('authUserId', 'admin-user');",
-              "const url = pm.request.url.toString();",
-              "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps');",
-              "if (!skipAuth) {",
-              "  pm.request.headers.upsert({ key: 'x-user-id', value: 'admin-user' });",
-              "  pm.request.headers.upsert({ key: 'x-user-role', value: 'Administrator' });",
-              "}"
-            ]
-          }
         }
       ]
     }
@@ -4667,7 +4575,61 @@
         "exec": [
           "const future = new Date();",
           "future.setFullYear(future.getFullYear() + 1);",
-          "pm.collectionVariables.set('futureDate', future.toISOString());"
+          "pm.collectionVariables.set('futureDate', future.toISOString());",
+          "const suffix = Date.now().toString(36).slice(-5).toUpperCase();",
+          "pm.collectionVariables.set('runSuffix', suffix);",
+          "pm.collectionVariables.set('demoLicensePlate', 'SAB' + suffix);",
+          "pm.collectionVariables.set('demoGpsDeviceId', 'gps-demo-' + suffix.toLowerCase());",
+          "pm.collectionVariables.set('autoLicensePlate', 'AUT' + suffix);",
+          "pm.collectionVariables.set('autoGpsDeviceId', 'gps-auto-' + suffix.toLowerCase());",
+          "pm.collectionVariables.set('vanF12LicensePlate', 'VF12' + suffix);",
+          "pm.collectionVariables.set('vanF12GpsDeviceId', 'gps-vanf12-' + suffix.toLowerCase());",
+          "pm.collectionVariables.set('vanRefLicensePlate', 'VREF' + suffix);",
+          "pm.collectionVariables.set('vanRefGpsDeviceId', 'gps-vanref-' + suffix.toLowerCase());",
+          "",
+          "const url = pm.request.url.toString();",
+          "const skipAuth = url.includes('/health') || url.endsWith('/unknown') || url.includes('/telemetry/gps') || url.includes('/auth/');",
+          "if (skipAuth) { return; }",
+          "",
+          "const tokens = {",
+          "  Administrator: pm.environment.get('adminAccessToken'),",
+          "  Operator: pm.environment.get('operatorAccessToken'),",
+          "  Company: pm.environment.get('companyAccessToken'),",
+          "  Individual: pm.environment.get('individualAccessToken'),",
+          "};",
+          "",
+          "let role = 'Operator';",
+          "if (url.includes('/catalog/companies/') && url.includes('/goods')) {",
+          "  role = 'Company';",
+          "} else if (url.includes('/catalog/')) {",
+          "  role = 'Administrator';",
+          "} else if (url.includes('/classify') || url.includes('/reject')) {",
+          "  role = 'Company';",
+          "} else if (url.includes('/bookings') && pm.request.method === 'POST' && pm.request.body && pm.request.body.raw) {",
+          "  const body = pm.request.body.raw;",
+          "  if (body.includes('\"companyId\"')) {",
+          "    role = 'Company';",
+          "  } else {",
+          "    role = 'Individual';",
+          "  }",
+          "} else if (url.includes('/bookings') && url.includes('customerId=')) {",
+          "  role = 'Operator';",
+          "} else if (url.includes('/bookings')) {",
+          "  role = 'Operator';",
+          "} else if (url.includes('/transfers/vehicles') && pm.request.method === 'POST') {",
+          "  role = 'Administrator';",
+          "} else if (url.includes('/transfers/vehicles') && (pm.request.method === 'PUT' || pm.request.method === 'DELETE')) {",
+          "  role = 'Administrator';",
+          "} else if (url.includes('/transfers')) {",
+          "  role = 'Operator';",
+          "}",
+          "",
+          "const token = tokens[role];",
+          "if (token) {",
+          "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token });",
+          "}",
+          "pm.request.headers.remove('x-user-id');",
+          "pm.request.headers.remove('x-user-role');"
         ]
       }
     }
@@ -4738,8 +4700,52 @@
       "value": ""
     },
     {
+      "key": "f13TransferId",
+      "value": ""
+    },
+    {
+      "key": "f13VehicleId",
+      "value": ""
+    },
+    {
       "key": "gpsDeviceId",
-      "value": "gps-device-001"
+      "value": ""
+    },
+    {
+      "key": "runSuffix",
+      "value": ""
+    },
+    {
+      "key": "demoLicensePlate",
+      "value": ""
+    },
+    {
+      "key": "demoGpsDeviceId",
+      "value": ""
+    },
+    {
+      "key": "autoLicensePlate",
+      "value": ""
+    },
+    {
+      "key": "autoGpsDeviceId",
+      "value": ""
+    },
+    {
+      "key": "vanF12LicensePlate",
+      "value": ""
+    },
+    {
+      "key": "vanF12GpsDeviceId",
+      "value": ""
+    },
+    {
+      "key": "vanRefLicensePlate",
+      "value": ""
+    },
+    {
+      "key": "vanRefGpsDeviceId",
+      "value": ""
     },
     {
       "key": "demoLat",
