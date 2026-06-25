@@ -8,6 +8,7 @@ import type {
     PreRegisteredCatalogGood,
     PreRegisteredGoodsProvider,
 } from '../../../src/application/ports/PreRegisteredGoodsProvider';
+import type { FrequentCustomerRanking } from '../../../src/application/ports/FrequentCustomerRanking';
 import { BookingStatus } from '../../../src/domain/Booking';
 import { BookingValidationError } from '../../../src/domain/errors';
 import { InMemoryBookingRepository } from '../../../src/infrastructure/InMemoryBookingRepository';
@@ -35,13 +36,14 @@ function fakeProvider(): PreRegisteredGoodsProvider {
     };
 }
 
-function build(): CreateCompanyBooking {
+function build(ranking?: FrequentCustomerRanking): CreateCompanyBooking {
     return new CreateCompanyBooking({
         clock: createFakeClock(NOW),
         idGenerator: { next: () => `booking-${++sequence}` },
         preRegisteredGoods: fakeProvider(),
         repository,
         eventPublisher: { publish: async () => {} },
+        frequentCustomerRanking: ranking,
         categorySnapshotProvider: {
             snapshotsForCategoryIds: async (categoryIds) =>
                 categoryIds.map((categoryId) => ({
@@ -136,5 +138,23 @@ describe('CreateCompanyBooking', () => {
         ).rejects.toMatchObject({
             errors: expect.arrayContaining(['Origin and destination must be different locations.']),
         });
+    });
+
+    it('records the company booking in the frequent customer ranking (R1)', async () => {
+        const recorded: Array<{ customerId: string; createdAt: Date }> = [];
+        const ranking: FrequentCustomerRanking = {
+            isTopFrequent: async () => false,
+            getTopFrequentCustomerIds: async () => [],
+            recordCompanyBooking: async (customerId, createdAt) => {
+                recorded.push({ customerId, createdAt });
+            },
+            refresh: async () => {},
+        };
+
+        const booking = await build(ranking).execute(input());
+
+        expect(recorded).toEqual([
+            { customerId: 'company-user-1', createdAt: booking.createdAt },
+        ]);
     });
 });

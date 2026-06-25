@@ -9,6 +9,7 @@ import type { Clock, EventPublisher, IdGenerator } from '@move/shared/applicatio
 import type { GeoLocation } from '@move/shared/domain';
 
 import type { BookingRepository } from './ports/BookingRepository';
+import type { FrequentCustomerRanking } from './ports/FrequentCustomerRanking';
 import type { PreRegisteredGoodsProvider } from './ports/PreRegisteredGoodsProvider';
 import type { BookingCategorySnapshotProvider } from './ports/BookingCategorySnapshotProvider';
 import { validateDistinctGeoLocations, validateGeoLocation } from '../domain/geoValidation';
@@ -33,6 +34,7 @@ export interface CreateCompanyBookingDeps {
     eventPublisher: EventPublisher;
     categorySnapshotProvider: BookingCategorySnapshotProvider;
     quoteBooking: QuoteBooking;
+    frequentCustomerRanking?: FrequentCustomerRanking;
 }
 
 /**
@@ -69,6 +71,10 @@ export class CreateCompanyBooking {
             createdAt: this.deps.clock.now(),
         };
         await this.deps.repository.save(booking);
+        await this.deps.frequentCustomerRanking?.recordCompanyBooking(
+            userId,
+            booking.createdAt
+        );
         await this.deps.quoteBooking.execute(booking);
         await publishBookingCreated(
             this.deps.eventPublisher,
