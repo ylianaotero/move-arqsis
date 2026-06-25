@@ -12,9 +12,9 @@
  *   r8   — GPS spike 50× + booking health reads
  *
  * Examples:
- *   npm run bench:k6
- *   PROFILE=r1 npm run bench:k6
- *   BASE_URL=http://localhost:8080 npm run bench:k6
+ *   MOVE_AUTH_PASSWORD='...' npm run seed && npm run bench:k6
+ *   MOVE_AUTH_PASSWORD='...' npm run bench:k6:r2
+ *   PROFILE=r1 npm run bench:k6:r1
  */
 import http from 'k6/http';
 import { check, sleep } from 'k6';
@@ -52,14 +52,22 @@ import {
     BENCH_INSIDE_LNG,
     BENCH_OUTSIDE_LAT,
     BENCH_OUTSIDE_LNG,
-    jsonAuthHeaders,
     companyBookingPayload,
     individualBookingPayload,
 } from './lib/env.js';
-import { operatorHeaders } from './lib/auth.js';
+import { bearerAuthHeaders, loginAccessToken } from './lib/auth.js';
 import { buildSummaryRows, buildThresholdTable } from './lib/summary.js';
 
 const alertE2eMs = new Trend('alert_e2e_ms', true);
+
+/** JWT tokens for gateway-protected routes (shared across VUs). */
+export function setup() {
+    return {
+        operatorToken: loginAccessToken(baseUrl, 'operator@move.com'),
+        individualToken: loginAccessToken(baseUrl, 'individual@move.com'),
+        companyToken: loginAccessToken(baseUrl, 'company@move.com'),
+    };
+}
 
 const nominalGpsRate = BASE_DRIVERS / BASE_INTERVAL_SECONDS;
 const spikeGpsRate = nominalGpsRate * LOAD_MULTIPLIER;
@@ -219,39 +227,44 @@ export const options = {
     thresholds: buildThresholds(),
 };
 
-export function createIndividualBooking() {
-    const customerId = `loadtest-writer-${__VU}`;
-    const res = http.post(
-        `${baseUrl}/bookings`,
-        individualBookingPayload(),
-        {
-            headers: jsonAuthHeaders('Individual', customerId),
-            tags: { scenario: 'write_individual_bookings' },
-        }
-    );
+export function createIndividualBooking(auth) {
+    const res = http.post(`${baseUrl}/bookings`, individualBookingPayload(), {
+        headers: {
+            ...bearerAuthHeaders(auth.individualToken),
+            'Content-Type': 'application/json',
+        },
+        tags: { scenario: 'write_individual_bookings' },
+        timeout: '120s',
+    });
     check(res, { 'individual booking 201': (r) => r.status === 201 });
 }
 
-export function createFrequentCompanyBooking() {
+export function createFrequentCompanyBooking(auth) {
     const index = (__ITER % TOP_FREQUENT_COUNT) + 1;
     const customerId = topCustomerId(index);
     const res = http.post(
         `${baseUrl}/bookings`,
         companyBookingPayload(customerId, topGoodId(index, 'a')),
         {
-            headers: jsonAuthHeaders('Company', customerId),
+            headers: {
+                ...bearerAuthHeaders(auth.companyToken),
+                'Content-Type': 'application/json',
+            },
             tags: { scenario: 'frequent_company_booking' },
         }
     );
     check(res, { 'frequent company booking 201': (r) => r.status === 201 });
 }
 
-export function createInfrequentCompanyBooking() {
+export function createInfrequentCompanyBooking(auth) {
     const res = http.post(
         `${baseUrl}/bookings`,
         companyBookingPayload(INFREQUENT_COMPANY_ID, INFREQUENT_GOOD_ID),
         {
-            headers: jsonAuthHeaders('Company', INFREQUENT_COMPANY_ID),
+            headers: {
+                ...bearerAuthHeaders(auth.companyToken),
+                'Content-Type': 'application/json',
+            },
             tags: { scenario: 'infrequent_company_booking' },
         }
     );
@@ -303,7 +316,7 @@ export function gpsSpikeIngest() {
     });
 }
 
-export function listCustomerBookings() {
+export function listCustomerBookings(auth) {
     const scenario =
         profileIncludes('r8') && !profileIncludes('all') && !profileIncludes('r2')
             ? 'booking_health'
@@ -311,7 +324,7 @@ export function listCustomerBookings() {
     const res = http.get(
         `${baseUrl}/bookings?customerId=${LIST_CUSTOMER_ID}&page=1&pageSize=50`,
         {
-            headers: operatorHeaders(),
+            headers: bearerAuthHeaders(auth.operatorToken),
             tags: { scenario },
         }
     );
@@ -319,11 +332,11 @@ export function listCustomerBookings() {
     sleep(0.3);
 }
 
-export function listOperatorClassificationQueue() {
+export function listOperatorClassificationQueue(auth) {
     const res = http.get(
         `${baseUrl}/bookings?status=REQUIRES_MANUAL_CLASSIFICATION&page=1&pageSize=50`,
         {
-            headers: operatorHeaders(),
+            headers: bearerAuthHeaders(auth.operatorToken),
             tags: { scenario: 'operator_classification_queue' },
         }
     );
@@ -331,9 +344,9 @@ export function listOperatorClassificationQueue() {
     sleep(0.5);
 }
 
-export function getBookingDetail() {
+export function getBookingDetail(auth) {
     const res = http.get(`${baseUrl}/bookings/${SAMPLE_BOOKING_ID}`, {
-        headers: operatorHeaders(),
+        headers: bearerAuthHeaders(auth.operatorToken),
         tags: { scenario: 'booking_detail' },
     });
     check(res, { 'booking detail 200': (r) => r.status === 200 });
