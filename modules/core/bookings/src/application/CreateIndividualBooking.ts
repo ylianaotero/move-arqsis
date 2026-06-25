@@ -16,7 +16,6 @@ import type { BookingRepository } from './ports/BookingRepository';
 import type { BookingCategorySnapshotProvider } from './ports/BookingCategorySnapshotProvider';
 import type { QuoteBooking } from './QuoteBooking';
 import { validateDistinctGeoLocations, validateGeoLocation } from '../domain/geoValidation';
-import { publishBookingCreated } from './publishBookingCreated';
 
 export interface CreateIndividualBookingInput {
     customerId: string;
@@ -64,6 +63,7 @@ export class CreateIndividualBooking {
             status: BookingStatus.PendingClassification,
             cost: null,
             createdAt: this.deps.clock.now(),
+            updatedAt: this.deps.clock.now(),
         };
         await this.deps.repository.save(booking);
 
@@ -76,11 +76,6 @@ export class CreateIndividualBooking {
             booking.status = BookingStatus.ReadyForPayment;
             await this.deps.repository.save(booking);
             await this.deps.quoteBooking.execute(booking);
-            await publishBookingCreated(
-                this.deps.eventPublisher,
-                booking,
-                this.deps.categorySnapshotProvider
-            );
         } else {
             booking.inferredCategoryId = null;
             booking.status = BookingStatus.RequiresManualClassification;

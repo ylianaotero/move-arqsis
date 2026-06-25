@@ -9,6 +9,8 @@ export enum BookingStatus {
     RequiresManualClassification = 'REQUIRES_MANUAL_CLASSIFICATION',
     /** All goods have a MOVE category. The booking is ready for payment. */
     ReadyForPayment = 'READY_FOR_PAYMENT',
+    /** The booking has been paid. */
+    Paid = 'PAID',
     /** The Operator rejected the booking because MOVE cannot transport the goods. */
     Rejected = 'REJECTED',
 }
@@ -26,6 +28,20 @@ export interface Booking {
     /** F5 quoted cost; null until READY_FOR_PAYMENT and quoted. */
     cost: number | null;
     readonly createdAt: Date;
+    updatedAt: Date;
+}
+
+export function markAsReadyForPayment(booking: Booking): void {
+    booking.status = BookingStatus.ReadyForPayment;
+    booking.updatedAt = new Date();
+}
+
+export function markAsPaid(booking: Booking): void {
+    if (booking.status !== BookingStatus.ReadyForPayment) {
+        throw new Error(`Cannot pay booking in status ${booking.status}`);
+    }
+    booking.status = BookingStatus.Paid;
+    booking.updatedAt = new Date();
 }
 
 export function allGoodsClassified(booking: Booking): boolean {

@@ -14,6 +14,8 @@ import {
     type GoodsClassifier,
     type PreRegisteredGoodsProvider,
     type OperatorNotifier,
+    ProcessBookingPayment,
+    type PaymentServiceClient,
     type FrequentCustomerRanking,
     type CompanyBookingObserver,
 } from '@move/bookings';
@@ -51,6 +53,7 @@ export interface CreateBookingsModuleOptions {
     categorySnapshotProvider?: BookingCategorySnapshotProvider;
     /** Resolves F8 cost surcharges for F5 quoting. */
     surchargeResolver?: CategorySurchargeResolver;
+    paymentClient: PaymentServiceClient;
     /** R1: weekly enterprise customer ranking (top-N frequent tier). */
     frequentCustomerRanking?: FrequentCustomerRanking;
     companyBookingObserver?: CompanyBookingObserver;
@@ -62,6 +65,7 @@ export interface BookingsModule {
     queryBookings: QueryBookings;
     classifyBookingByOperator: ClassifyBookingByOperator;
     rejectBookingByOperator: RejectBookingByOperator;
+    processBookingPayment: ProcessBookingPayment;
     operatorNotifier: OperatorNotifier;
     repository: BookingRepository;
     goodsClassifier: GoodsClassifier;
@@ -140,12 +144,18 @@ export async function createBookingsModule(
         eventPublisher: localEventPublisher,
     });
 
+    const processBookingPayment = new ProcessBookingPayment({
+        repository,
+        paymentClient: options.paymentClient,
+    });
+
     return {
         createIndividualBooking,
         createCompanyBooking,
         queryBookings,
         classifyBookingByOperator,
         rejectBookingByOperator,
+        processBookingPayment,
         operatorNotifier,
         repository,
         goodsClassifier: individualClassifier,

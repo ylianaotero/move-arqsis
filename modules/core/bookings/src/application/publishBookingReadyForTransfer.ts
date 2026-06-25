@@ -1,13 +1,13 @@
 import type { EventPublisher } from '@move/shared/application';
-import { BOOKING_CREATED, type BookingCreatedPayload } from '@move/shared/domain';
+import { BOOKING_READY_FOR_TRANSFER, type BookingReadyForTransferPayload } from '@move/shared/domain';
 
 import type { Booking } from '../domain/Booking';
 import type { BookingCategorySnapshotProvider } from './ports/BookingCategorySnapshotProvider';
 
-export async function toBookingCreatedPayload(
+export async function toBookingReadyForTransferPayload(
     booking: Booking,
     categorySnapshotProvider: BookingCategorySnapshotProvider
-): Promise<BookingCreatedPayload> {
+): Promise<BookingReadyForTransferPayload> {
     const categoryIds = booking.goods
         .map((good) => good.categoryId)
         .filter((categoryId): categoryId is string => categoryId !== null);
@@ -29,14 +29,14 @@ export async function toBookingCreatedPayload(
     };
 }
 
-export async function publishBookingCreated(
+export async function publishBookingReadyForTransfer(
     eventPublisher: EventPublisher,
     booking: Booking,
     categorySnapshotProvider: BookingCategorySnapshotProvider
 ): Promise<void> {
     await eventPublisher.publish({
-        topic: BOOKING_CREATED,
-        payload: await toBookingCreatedPayload(booking, categorySnapshotProvider),
+        topic: BOOKING_READY_FOR_TRANSFER,
+        payload: await toBookingReadyForTransferPayload(booking, categorySnapshotProvider),
         occurredAt: new Date(),
     });
 }

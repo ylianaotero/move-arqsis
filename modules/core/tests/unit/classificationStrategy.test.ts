@@ -23,8 +23,8 @@ const CATEGORIES: MoveCategory[] = [
 ];
 
 describe('default classification strategy (F4.1)', () => {
-    it('individual bookings default to semantic', () => {
-        expect(DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID).toBe('semantic');
+    it('individual bookings default to keyword', () => {
+        expect(DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID).toBe('keyword');
     });
 });
 

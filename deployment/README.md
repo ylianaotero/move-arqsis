@@ -125,7 +125,7 @@ Los listados de **reservas** no se cachean (invalidación costosa; paginación +
 
 ### Clasificación F4.1 / R10 (estrategias en Docker)
 
-`core` usa `Dockerfile.core` sobre **Debian bookworm** (glibc) para que `@xenova/transformers` funcione con la estrategia `semantic`. La estrategia se elige con `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY` (`keyword` | `semantic` | `llm`). Si no se define en Compose, aplica el default del código: **`semantic`**.
+`core` usa `Dockerfile.core` sobre **Debian bookworm** (glibc) para que `@xenova/transformers` funcione con la estrategia `semantic`. La estrategia se elige con `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY` (`keyword` | `semantic` | `llm`). Si no se define en Compose, aplica el default del código: **`keyword`**.
 
 | Estrategia | `COMPOSE_PROFILES` | Cómo levantar | Notas |
 | ---------- | ------------------ | ------------- | ----- |

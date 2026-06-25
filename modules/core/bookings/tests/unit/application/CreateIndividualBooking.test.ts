@@ -20,16 +20,7 @@ const PAST_DATE = new Date('2025-06-01T12:00:00Z');
 let repository: InMemoryBookingRepository;
 let operatorNotifier: InMemoryOperatorNotifier;
 let sequence: number;
-const eventPublisher = { publish: async () => {} };
-const categorySnapshotProvider = {
-    snapshotsForCategoryIds: async (categoryIds: readonly string[]) =>
-        categoryIds.map((categoryId) => ({
-            categoryId,
-            requiresRefrigeration: false,
-            allowedVehicleTypes: [] as string[],
-            generatesAlerts: false,
-        })),
-};
+const categorySnapshotProvider = {};
 
 function build(classifier = createStubClassifier({ 'a monitor': '56' })): CreateIndividualBooking {
     return new CreateIndividualBooking({
@@ -38,8 +29,6 @@ function build(classifier = createStubClassifier({ 'a monitor': '56' })): Create
         classifier,
         repository,
         operatorNotifier,
-        eventPublisher,
-        categorySnapshotProvider,
         quoteBooking: new QuoteBooking({
             repository,
             surchargeResolver: { maxSurchargePercentForCategoryIds: async () => 0 },
@@ -72,6 +61,8 @@ describe('CreateIndividualBooking', () => {
         expect(booking.inferredCategoryId).toBe('56');
         expect(booking.goods[0]?.categoryId).toBe('56');
         expect(booking.cost).toBeGreaterThan(0);
+        expect(booking.createdAt).toBeInstanceOf(Date);
+        expect(booking.updatedAt).toEqual(booking.createdAt);
         expect(operatorNotifier.pending).toHaveLength(0);
         await expect(repository.findById(booking.id)).resolves.toMatchObject({
             status: BookingStatus.ReadyForPayment,

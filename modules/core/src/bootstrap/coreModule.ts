@@ -28,6 +28,7 @@ import {
     type ServiceObservability,
 } from '@move/shared/infrastructure';
 
+import { HttpPaymentServiceClient } from '../infrastructure/http/HttpPaymentServiceClient';
 import { createBookingCategorySnapshotProvider } from './bookingCategorySnapshotProvider';
 import { createCoreCategorySurchargeResolver } from './coreCategorySurchargeResolver';
 import { createBookingsModule, type BookingsModule } from './bookingsModule';
@@ -38,6 +39,7 @@ import { createFrequentCustomerRankingWiring } from './frequentCustomerRanking';
 import { createPrometheusCompanyBookingObserver } from './prometheusCompanyBookingObserver';
 import { registerCustomerRejectionHandler } from './customerRejectionHandler';
 import { registerTransferAssignedHandler } from './transferAssignedHandler';
+import { registerPaymentUpdatedHandler } from './PaymentUpdatedSubscriber';
 import { ObservedLlmProvider } from '../infrastructure/ObservedLlmProvider';
 import { OllamaLlmProvider } from '@move/filters';
 
@@ -48,7 +50,9 @@ export interface CreateCoreModuleOptions {
     databaseUrl?: string;
     /** Cross-container events consumed by core (e.g. transfers.assigned via RabbitMQ). */
     eventSubscriber?: EventSubscriber;
+    crossContainerEventPublisher?: any;
     assignedResourcesStore?: AssignedResourcesStore;
+    paymentsUrl?: string;
     observability?: ServiceObservability;
 }
 
@@ -84,15 +88,17 @@ export async function createCoreModule(
 
     const rabbitMqUrl = resolveRabbitMqUrl();
     const rabbitPublisher = rabbitMqUrl ? new RabbitMqEventPublisher(rabbitMqUrl) : undefined;
-    const crossContainerEventPublisher: EventPublisher = rabbitPublisher
-        ? options.observability
-            ? new ObservedEventPublisher(
-                  rabbitPublisher,
-                  options.observability.logger,
-                  options.observability.metrics
-              )
-            : rabbitPublisher
-        : { publish: async () => {} };
+    const crossContainerEventPublisher: EventPublisher =
+        options.crossContainerEventPublisher ??
+        (rabbitPublisher
+            ? options.observability
+                ? new ObservedEventPublisher(
+                      rabbitPublisher,
+                      options.observability.logger,
+                      options.observability.metrics
+                  )
+                : rabbitPublisher
+            : { publish: async () => {} });
 
     const customerNotifier = new InMemoryCustomerNotifier();
     const assignedResourcesStore =
@@ -154,6 +160,9 @@ export async function createCoreModule(
                   catalogModule.catalogReader
               ),
               surchargeResolver: createCoreCategorySurchargeResolver(catalogModule.catalogReader),
+              paymentClient: new HttpPaymentServiceClient(
+                  options.paymentsUrl ?? process.env.PAYMENTS_URL ?? 'http://payments:3300'
+              ),
           });
 
     if (!options.bookingsModule) {
@@ -163,6 +172,17 @@ export async function createCoreModule(
             );
         };
         await refreshClassifierCategories();
+    }
+
+    if (options.eventSubscriber) {
+        // Now that catalogModule is guaranteed to exist, re-register or actually we should register here!
+        // Wait, registering handlers twice or passing wrong dependency. Let's fix it by only registering here!
+        registerPaymentUpdatedHandler(
+            options.eventSubscriber,
+            bookingRepository,
+            crossContainerEventPublisher,
+            createBookingCategorySnapshotProvider(catalogModule.catalogReader)
+        );
     }
 
     return {

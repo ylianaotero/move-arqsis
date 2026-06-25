@@ -58,6 +58,8 @@ export class StripePaymentAdapter implements PaymentGateway {
             if (request.paymentMethodId) {
                 params.payment_method = request.paymentMethodId;
                 params.confirm = true;
+                params.payment_method_types = ['card'];
+            } else {
                 params.automatic_payment_methods = {
                     enabled: true,
                     allow_redirects: 'never',

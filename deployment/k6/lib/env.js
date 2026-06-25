@@ -85,9 +85,8 @@ export function companyBookingPayload(customerId, goodId) {
     });
 }
 
-export function individualBookingPayload(customerId) {
+export function individualBookingPayload() {
     return JSON.stringify({
-        customerId,
         origin: GEO.centro,
         destination: GEO.pocitos,
         date: futureIsoDate(),

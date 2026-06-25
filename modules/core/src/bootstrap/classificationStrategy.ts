@@ -14,9 +14,9 @@ import { deriveKeywords } from './deriveKeywords';
 
 export type ClassificationStrategyId = 'keyword' | 'semantic' | 'llm';
 
-/** F4.1 (cliente particular): clasifica por descripción; prioriza precisión (presupuesto holgado, R1/R10). */
+/** F4.1 (cliente particular): clasifica por descripción; default keyword (R10 benchmark). */
 export const INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR = 'MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY';
-export const DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID: ClassificationStrategyId = 'semantic';
+export const DEFAULT_INDIVIDUAL_CLASSIFICATION_STRATEGY_ID: ClassificationStrategyId = 'keyword';
 
 const VALID_STRATEGY_IDS: readonly ClassificationStrategyId[] = ['keyword', 'semantic', 'llm'];
 

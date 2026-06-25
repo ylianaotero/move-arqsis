@@ -40,7 +40,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const apiEnv = loadDotEnv(path.join(root, 'modules/api/.env'));
 const collection = path.join(root, 'docs/postman/MOVE API.postman_collection.json');
 const environment = path.join(root, 'docs/postman/MOVE API.docker.postman_environment.json');
-const report = path.join(root, 'deployment/newman-report.json');
 const authPassword =
     process.env.MOVE_AUTH_PASSWORD ||
     process.env.authPassword ||
@@ -69,9 +68,7 @@ const newmanArgs = [
     '--color',
     'off',
     '--reporters',
-    'cli,json',
-    '--reporter-json-export',
-    report,
+    'cli',
 ];
 
 const localNewman = path.join(root, 'node_modules/.bin/newman');

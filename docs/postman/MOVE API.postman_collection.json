@@ -2119,7 +2119,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
+                  "raw": "{\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2238,7 +2238,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus imposible de clasificar\" }\n  ]\n}"
+                  "raw": "{\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus imposible de clasificar\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2583,7 +2583,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"customerId\": \"cust-reject\",\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus imposible de clasificar reject-f19\" }\n  ]\n}"
+                  "raw": "{\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"xyzzy qwerty plumbus imposible de clasificar reject-f19\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -2747,6 +2747,7 @@
                       "    pm.expect(body.goods[0].size).to.eql(3);",
                       "  });",
                       "  pm.collectionVariables.set('bookingId', body.id);",
+                      "  pm.collectionVariables.set('f12BookingId', body.id);",
                       "}"
                     ]
                   }
@@ -2773,7 +2774,7 @@
                     "bookings"
                   ]
                 },
-                "description": "[Requiere: POST preregistrar bien frecuente] Usa `{{preRegisteredGoodId}}`. Setea `bookingId`.\n\nUsa el bien preregistrado creado en F3. Antes de correr este request, ejecutar el POST de preregistro (Catalog). Al quedar READY_FOR_PAYMENT, core publica bookings.created (requiere RabbitMQ) y transfers abre el traslado."
+                "description": "[Requiere: POST preregistrar bien frecuente] Usa `{{preRegisteredGoodId}}`. Setea `bookingId` y `f12BookingId`.\n\nUsa el bien preregistrado creado en F3. Tras `READY_FOR_PAYMENT`, pagar en **Pago (F6)**; con pago aprobado core publica `bookings.ready_for_transfer` y transfers abre el traslado."
               },
               "response": [
                 {
@@ -3093,6 +3094,70 @@
           ]
         },
         {
+          "name": "Pago (F6)",
+          "item": [
+            {
+              "name": "POST pagar reserva empresa (F6)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('payment processed', () => pm.expect(body.status).to.eql('APPROVED'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authRole', 'Company');",
+                      "const __moveToken = pm.environment.get('companyAccessToken');",
+                      "if (__moveToken) {",
+                      "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                      "} else {",
+                      "  pm.request.headers.remove('Authorization');",
+                      "  console.warn('Falta companyAccessToken. Ejecutá POST login Company en Auth.');",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{userId}}\",\n  \"paymentMethodId\": \"{{paymentMethodId}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/bookings/{{f12BookingId}}/payments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bookings",
+                    "{{f12BookingId}}",
+                    "payments"
+                  ]
+                },
+                "description": "[Requiere: POST empresa con bien preregistrado] Usa `{{f12BookingId}}`. Auth: Company.\n\nF6: `POST /bookings/:bookingId/payments`. Cobra una reserva `READY_FOR_PAYMENT`. Tras `payment.updated` aprobado (RabbitMQ), core publica `bookings.ready_for_transfer` y transfers crea el traslado (F12)."
+              },
+              "response": []
+            }
+          ],
+          "description": "F6 — pago de reserva. Requiere servicio **payments** y RabbitMQ. El traslado se crea solo después del pago aprobado (`bookings.ready_for_transfer`)."
+        },
+        {
           "name": "Validaciones",
           "item": [
             {
@@ -3135,7 +3200,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"2020-01-01T00:00:00.000Z\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
+                  "raw": "{\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"2020-01-01T00:00:00.000Z\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/bookings",
@@ -4063,35 +4128,53 @@
                       "    || transfers.find(t => t.bookingId === bookingId);",
                       "}",
                       "function __movePollTransferForBooking(bookingId, done) {",
-                      "  const baseUrl = pm.environment.get('transfersBaseUrl') || pm.environment.get('baseUrl');",
+                      "  const baseUrl = pm.environment.get('baseUrl');",
+                      "  const transfersBaseUrl = pm.environment.get('transfersBaseUrl') || baseUrl;",
                       "  const token = pm.environment.get('operatorAccessToken');",
-                      "  const maxAttempts = 12;",
+                      "  const maxAttempts = 20;",
                       "  const delayMs = 500;",
                       "  let attempt = 0;",
                       "  function tryOnce() {",
                       "    attempt += 1;",
                       "    pm.sendRequest({",
-                      "      url: baseUrl + '/transfers',",
+                      "      url: baseUrl + '/bookings/' + bookingId,",
                       "      method: 'GET',",
                       "      header: { Authorization: 'Bearer ' + token }",
                       "    }, (err, res) => {",
                       "      pm.expect(err).to.eql(null);",
-                      "      pm.expect(res.code).to.eql(200);",
-                      "      const match = __moveFindTransferForBooking(res.json().transfers || [], bookingId);",
-                      "      if (match || attempt >= maxAttempts) {",
-                      "        if (match) { pm.collectionVariables.set('transferId', match.id); }",
-                      "        pm.expect(match, 'transfer for bookingId ' + bookingId).to.be.an('object');",
-                      "        done();",
+                      "      const paid = res.code === 200 && res.json().status === 'PAID';",
+                      "      if (!paid) {",
+                      "        if (attempt >= maxAttempts) {",
+                      "          pm.expect(res.json().status, 'booking paid before transfer').to.eql('PAID');",
+                      "          done();",
+                      "          return;",
+                      "        }",
+                      "        setTimeout(tryOnce, delayMs);",
                       "        return;",
                       "      }",
-                      "      setTimeout(tryOnce, delayMs);",
+                      "      pm.sendRequest({",
+                      "        url: transfersBaseUrl + '/transfers',",
+                      "        method: 'GET',",
+                      "        header: { Authorization: 'Bearer ' + token }",
+                      "      }, (err2, res2) => {",
+                      "        pm.expect(err2).to.eql(null);",
+                      "        pm.expect(res2.code).to.eql(200);",
+                      "        const match = __moveFindTransferForBooking(res2.json().transfers || [], bookingId);",
+                      "        if (match || attempt >= maxAttempts) {",
+                      "          if (match) { pm.collectionVariables.set('transferId', match.id); }",
+                      "          pm.expect(match, 'transfer for bookingId ' + bookingId).to.be.an('object');",
+                      "          done();",
+                      "          return;",
+                      "        }",
+                      "        setTimeout(tryOnce, delayMs);",
+                      "      });",
                       "    });",
                       "  }",
                       "  tryOnce();",
                       "}",
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
-                      "const bookingId = pm.collectionVariables.get('bookingId');",
+                      "const bookingId = pm.collectionVariables.get('f12BookingId') || pm.collectionVariables.get('bookingId');",
                       "const transfers = body.transfers || [];",
                       "pm.test('transfer for booking', function (done) {",
                       "  if (!bookingId || bookingId === 'reemplazar-con-id-de-reserva') {",
@@ -4205,7 +4288,7 @@
                     "{{transferId}}"
                   ]
                 },
-                "description": "[Requiere: reserva READY_FOR_PAYMENT + vehículo + GET /transfers] `transferId`, `vehicleId`. Happy path setea `f13TransferId`.\n\nF12: asignar vehículo y conductor. Valida capacidad, conflictos de agenda y reglas F8 del snapshot embebido en el transfer (desde bookings.created). Ejecutar GET /transfers antes para obtener transferId. Si la regla exige van, el vehículo debe ser van o truck."
+                "description": "[Requiere: reserva pagada + vehículo + GET /transfers] `transferId`, `vehicleId`. Happy path setea `f13TransferId`.\n\nF12: asignar vehículo y conductor. Valida reglas F8 del snapshot embebido en el transfer (desde `bookings.ready_for_transfer`). Ejecutar **Pago (F6)** y GET /transfers antes para obtener transferId."
               },
               "response": []
             },
@@ -4231,16 +4314,16 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/bookings/{{bookingId}}",
+                  "raw": "{{baseUrl}}/bookings/{{f12BookingId}}",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "bookings",
-                    "{{bookingId}}"
+                    "{{f12BookingId}}"
                   ]
                 },
-                "description": "[Requiere: PATCH F12 assign] Usa `{{bookingId}}`. Comprueba proyección F7.\n\nF7: verifica que assignedResources se proyectó tras transfers.assigned (requiere RabbitMQ entre core y transfers)."
+                "description": "[Requiere: PATCH F12 assign] Usa `{{f12BookingId}}`. Comprueba proyección F7.\n\nF7: verifica que assignedResources se proyectó tras transfers.assigned (requiere RabbitMQ entre core y transfers)."
               },
               "response": []
             },
@@ -4352,7 +4435,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"customerId\": \"cust-1\",\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
+                      "raw": "{\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Pocitos\",\"latitude\":-34.923056,\"longitude\":-56.159444},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor\" }\n  ]\n}"
                     },
                     "url": {
                       "raw": "{{baseUrl}}/bookings",
@@ -4363,7 +4446,65 @@
                         "bookings"
                       ]
                     },
-                    "description": "[Requiere: paso 1] Setea `bookingId`. Auth: Individual.\n\nReserva clasificada como categoría 56. Esperar unos segundos si transfers aún no creó el traslado."
+                    "description": "[Requiere: paso 1] Setea `bookingId`. Auth: Individual.\n\nReserva clasificada como categoría 56. Luego pagar (paso 2b) para que transfers reciba `bookings.ready_for_transfer`."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "2b POST pagar reserva (F6)",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('status 200', () => pm.response.to.have.status(200));",
+                          "const body = pm.response.json();",
+                          "pm.test('payment processed', () => pm.expect(body.status).to.eql('APPROVED'));"
+                        ]
+                      }
+                    },
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.collectionVariables.set('authRole', 'Individual');",
+                          "const __moveToken = pm.environment.get('individualAccessToken');",
+                          "if (__moveToken) {",
+                          "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                          "} else {",
+                          "  pm.request.headers.remove('Authorization');",
+                          "  console.warn('Falta individualAccessToken. Ejecutá POST login Individual en Auth.');",
+                          "}"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"paymentMethodId\": \"{{paymentMethodId}}\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings/{{bookingId}}/payments",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings",
+                        "{{bookingId}}",
+                        "payments"
+                      ]
+                    },
+                    "description": "[Requiere: paso 2] Auth: Individual. `POST /bookings/:bookingId/payments`.\n\nEl `customerId` se toma del usuario autenticado (`x-user-id` / JWT); la reserva del paso 2 se creó con el mismo usuario."
                   },
                   "response": []
                 },
@@ -4380,38 +4521,56 @@
                           "    || transfers.find(t => t.bookingId === bookingId);",
                           "}",
                           "function __movePollTransferForBooking(bookingId, done) {",
-                          "  const baseUrl = pm.environment.get('transfersBaseUrl') || pm.environment.get('baseUrl');",
+                          "  const baseUrl = pm.environment.get('baseUrl');",
+                          "  const transfersBaseUrl = pm.environment.get('transfersBaseUrl') || baseUrl;",
                           "  const token = pm.environment.get('operatorAccessToken');",
-                          "  const maxAttempts = 12;",
+                          "  const maxAttempts = 20;",
                           "  const delayMs = 500;",
                           "  let attempt = 0;",
                           "  function tryOnce() {",
                           "    attempt += 1;",
                           "    pm.sendRequest({",
-                          "      url: baseUrl + '/transfers',",
+                          "      url: baseUrl + '/bookings/' + bookingId,",
                           "      method: 'GET',",
                           "      header: { Authorization: 'Bearer ' + token }",
                           "    }, (err, res) => {",
                           "      pm.expect(err).to.eql(null);",
-                          "      pm.expect(res.code).to.eql(200);",
-                          "      const match = __moveFindTransferForBooking(res.json().transfers || [], bookingId);",
-                          "      if (match || attempt >= maxAttempts) {",
-                          "        if (match) { pm.collectionVariables.set('transferId', match.id); }",
-                          "        pm.expect(match, 'transfer for bookingId ' + bookingId).to.be.an('object');",
-                          "        done();",
+                          "      const paid = res.code === 200 && res.json().status === 'PAID';",
+                          "      if (!paid) {",
+                          "        if (attempt >= maxAttempts) {",
+                          "          pm.expect(res.json().status, 'booking paid before transfer').to.eql('PAID');",
+                          "          done();",
+                          "          return;",
+                          "        }",
+                          "        setTimeout(tryOnce, delayMs);",
                           "        return;",
                           "      }",
-                          "      setTimeout(tryOnce, delayMs);",
+                          "      pm.sendRequest({",
+                          "        url: transfersBaseUrl + '/transfers',",
+                          "        method: 'GET',",
+                          "        header: { Authorization: 'Bearer ' + token }",
+                          "      }, (err2, res2) => {",
+                          "        pm.expect(err2).to.eql(null);",
+                          "        pm.expect(res2.code).to.eql(200);",
+                          "        const match = __moveFindTransferForBooking(res2.json().transfers || [], bookingId);",
+                          "        if (match || attempt >= maxAttempts) {",
+                          "          if (match) { pm.collectionVariables.set('transferId', match.id); }",
+                          "          pm.expect(match, 'transfer for bookingId ' + bookingId).to.be.an('object');",
+                          "          done();",
+                          "          return;",
+                          "        }",
+                          "        setTimeout(tryOnce, delayMs);",
+                          "      });",
                           "    });",
                           "  }",
                           "  tryOnce();",
                           "}",
                           "pm.test('status 200', () => pm.response.to.have.status(200));",
                           "const body = pm.response.json();",
-                          "const bookingId = pm.collectionVariables.get('bookingId');",
-                          "const transfers = body.transfers || [];",
-                          "pm.test('transfer for booking', function (done) {",
-                          "  pm.expect(bookingId, 'bookingId from step 2').to.be.a('string');",
+                      "const bookingId = pm.collectionVariables.get('bookingId');",
+                      "const transfers = body.transfers || [];",
+                      "pm.test('transfer for booking', function (done) {",
+                      "  pm.expect(bookingId, 'bookingId from step 2').to.be.a('string');",
                           "  let match = __moveFindTransferForBooking(transfers, bookingId);",
                           "  if (match) {",
                           "    pm.collectionVariables.set('transferId', match.id);",
@@ -4737,7 +4896,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"customerId\": \"cust-2\",\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Cordón\",\"latitude\":-34.9095,\"longitude\":-56.1752},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor para frio\" }\n  ]\n}"
+                      "raw": "{\n  \"origin\": {\"label\":\"Centro\",\"latitude\":-34.9058944,\"longitude\":-56.1913092},\n  \"destination\": {\"label\":\"Cordón\",\"latitude\":-34.9095,\"longitude\":-56.1752},\n  \"date\": \"{{futureDate}}\",\n  \"goods\": [\n    { \"description\": \"un monitor para frio\" }\n  ]\n}"
                     },
                     "url": {
                       "raw": "{{baseUrl}}/bookings",
@@ -4749,6 +4908,64 @@
                       ]
                     },
                     "description": "[Requiere: paso 8] Auth: Individual. Nueva reserva + snapshot.\n\nNueva reserva cat. 56 con snapshot requiresRefrigeration: true del paso 8."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "9b POST pagar reserva refrigeración (F6)",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('status 200', () => pm.response.to.have.status(200));",
+                          "const body = pm.response.json();",
+                          "pm.test('payment processed', () => pm.expect(body.status).to.eql('APPROVED'));"
+                        ]
+                      }
+                    },
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.collectionVariables.set('authRole', 'Individual');",
+                          "const __moveToken = pm.environment.get('individualAccessToken');",
+                          "if (__moveToken) {",
+                          "  pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + __moveToken });",
+                          "} else {",
+                          "  pm.request.headers.remove('Authorization');",
+                          "  console.warn('Falta individualAccessToken. Ejecutá POST login Individual en Auth.');",
+                          "}"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"paymentMethodId\": \"{{paymentMethodId}}\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/bookings/{{bookingId}}/payments",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "bookings",
+                        "{{bookingId}}",
+                        "payments"
+                      ]
+                    },
+                    "description": "[Requiere: paso 9] Auth: Individual. Pago antes de buscar el transfer de refrigeración."
                   },
                   "response": []
                 },
@@ -4765,37 +4982,55 @@
                           "    || transfers.find(t => t.bookingId === bookingId);",
                           "}",
                           "function __movePollTransferForBooking(bookingId, done) {",
-                          "  const baseUrl = pm.environment.get('transfersBaseUrl') || pm.environment.get('baseUrl');",
+                          "  const baseUrl = pm.environment.get('baseUrl');",
+                          "  const transfersBaseUrl = pm.environment.get('transfersBaseUrl') || baseUrl;",
                           "  const token = pm.environment.get('operatorAccessToken');",
-                          "  const maxAttempts = 12;",
+                          "  const maxAttempts = 20;",
                           "  const delayMs = 500;",
                           "  let attempt = 0;",
                           "  function tryOnce() {",
                           "    attempt += 1;",
                           "    pm.sendRequest({",
-                          "      url: baseUrl + '/transfers',",
+                          "      url: baseUrl + '/bookings/' + bookingId,",
                           "      method: 'GET',",
                           "      header: { Authorization: 'Bearer ' + token }",
                           "    }, (err, res) => {",
                           "      pm.expect(err).to.eql(null);",
-                          "      pm.expect(res.code).to.eql(200);",
-                          "      const match = __moveFindTransferForBooking(res.json().transfers || [], bookingId);",
-                          "      if (match || attempt >= maxAttempts) {",
-                          "        if (match) { pm.collectionVariables.set('transferId', match.id); }",
-                          "        pm.expect(match, 'transfer for bookingId ' + bookingId).to.be.an('object');",
-                          "        done();",
+                          "      const paid = res.code === 200 && res.json().status === 'PAID';",
+                          "      if (!paid) {",
+                          "        if (attempt >= maxAttempts) {",
+                          "          pm.expect(res.json().status, 'booking paid before transfer').to.eql('PAID');",
+                          "          done();",
+                          "          return;",
+                          "        }",
+                          "        setTimeout(tryOnce, delayMs);",
                           "        return;",
                           "      }",
-                          "      setTimeout(tryOnce, delayMs);",
+                          "      pm.sendRequest({",
+                          "        url: transfersBaseUrl + '/transfers',",
+                          "        method: 'GET',",
+                          "        header: { Authorization: 'Bearer ' + token }",
+                          "      }, (err2, res2) => {",
+                          "        pm.expect(err2).to.eql(null);",
+                          "        pm.expect(res2.code).to.eql(200);",
+                          "        const match = __moveFindTransferForBooking(res2.json().transfers || [], bookingId);",
+                          "        if (match || attempt >= maxAttempts) {",
+                          "          if (match) { pm.collectionVariables.set('transferId', match.id); }",
+                          "          pm.expect(match, 'transfer for bookingId ' + bookingId).to.be.an('object');",
+                          "          done();",
+                          "          return;",
+                          "        }",
+                          "        setTimeout(tryOnce, delayMs);",
+                          "      });",
                           "    });",
                           "  }",
                           "  tryOnce();",
                           "}",
                           "pm.test('status 200', () => pm.response.to.have.status(200));",
                           "const body = pm.response.json();",
-                          "const bookingId = pm.collectionVariables.get('bookingId');",
-                          "const transfers = body.transfers || [];",
-                          "pm.test('transfer for refrigeration booking', function (done) {",
+                      "const bookingId = pm.collectionVariables.get('bookingId');",
+                      "const transfers = body.transfers || [];",
+                      "pm.test('transfer for refrigeration booking', function (done) {",
                           "  let match = __moveFindTransferForBooking(transfers, bookingId);",
                           "  if (match) {",
                           "    pm.collectionVariables.set('transferId', match.id);",
@@ -4927,7 +5162,7 @@
               ]
             }
           ],
-          "description": "**Uso manual:** Flujo: reserva + vehículo → GET transfers → PATCH assign.\n\nF12 — asignar vehículo y conductor. Requiere transfer en status requested (vía bookings.created + RabbitMQ). Valida reglas F8 del snapshot. Happy path: GET listar → GET detalle → PATCH assign → GET booking assignedResources.",
+          "description": "**Uso manual:** Flujo: reserva → pago (F6) → vehículo → GET transfers → PATCH assign.\n\nF12 — asignar vehículo y conductor. Requiere transfer `requested` (vía pago aprobado + `bookings.ready_for_transfer` + RabbitMQ).",
           "event": [
             {
               "listen": "prerequest",
@@ -5419,13 +5654,15 @@
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
                       "pm.test('alerts array', () => pm.expect(body.alerts).to.be.an('array'));",
-                      "const expectedTransferId = pm.collectionVariables.get('transferId');",
-                      "body.alerts.forEach((alert) => {",
-                      "  pm.test('active filter', () => pm.expect(alert.status).to.eql('active'));",
-                      "  if (expectedTransferId) {",
+                      "const expectedTransferId = pm.collectionVariables.get('transferId') || pm.collectionVariables.get('f13TransferId');",
+                      "if (expectedTransferId) {",
+                      "  body.alerts.forEach((alert) => {",
+                      "    pm.test('active filter', () => pm.expect(alert.status).to.eql('active'));",
                       "    pm.test('transfer filter', () => pm.expect(alert.transferId).to.eql(expectedTransferId));",
-                      "  }",
-                      "});"
+                      "  });",
+                      "} else {",
+                      "  pm.test('transferId set for filtered alerts', () => pm.expect.fail('transferId missing; run F12 payment + assign first'));",
+                      "}"
                     ]
                   }
                 },
@@ -5699,6 +5936,8 @@
           "  role = 'Administrator';",
           "} else if (url.includes('/classify') || url.includes('/reject')) {",
           "  role = 'Operator';",
+          "} else if (url.includes('/bookings') && url.includes('/payments')) {",
+          "  role = pm.collectionVariables.get('authRole') || 'Company';",
           "} else if (url.includes('/bookings') && pm.request.method === 'POST' && pm.request.body?.raw) {",
           "  const body = pm.request.body.raw;",
           "  if (body.includes('preRegisteredGoodId') || body.includes('\"goodId\"')) {",
@@ -5769,6 +6008,14 @@
     {
       "key": "bookingId",
       "value": ""
+    },
+    {
+      "key": "f12BookingId",
+      "value": ""
+    },
+    {
+      "key": "paymentMethodId",
+      "value": "pm_card_visa"
     },
     {
       "key": "pendingRejectBookingId",

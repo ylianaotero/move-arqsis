@@ -65,7 +65,6 @@ describe('createCoreApp', () => {
             method: 'POST',
             headers: jsonAuthHeaders(Role.Individual),
             body: JSON.stringify({
-                customerId: 'cust-1',
                 origin: CENTRO,
                 destination: POCITOS,
                 date: futureIsoDate(),
@@ -77,7 +76,7 @@ describe('createCoreApp', () => {
 
         expect(response.status).toBe(201);
         expect(body).toMatchObject({
-            customerId: 'cust-1',
+            customerId: 'test-user',
             origin: CENTRO,
             destination: POCITOS,
             inferredCategoryId: '56',
@@ -97,7 +96,6 @@ describe('createCoreApp', () => {
             method: 'POST',
             headers: jsonAuthHeaders(Role.Individual),
             body: JSON.stringify({
-                customerId: 'cust-1',
                 origin: CENTRO,
                 destination: POCITOS,
                 date: '2020-01-01T00:00:00.000Z',
@@ -269,11 +267,10 @@ describe('createCoreApp', () => {
             (
                 await fetch(`${baseUrl}/bookings`, {
                     method: 'POST',
-                    headers: jsonAuthHeaders(Role.Individual),
+                    headers: jsonAuthHeaders(Role.Individual, customerId),
                     body: JSON.stringify({
-                        customerId,
                         origin: CENTRO,
-                destination: POCITOS,
+                        destination: POCITOS,
                         date: futureIsoDate(),
                         goods: [{ description }],
                     }),
@@ -306,9 +303,8 @@ describe('createCoreApp', () => {
     it('lists all bookings without customerId (paginated)', async () => {
         await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
-            headers: jsonAuthHeaders(Role.Individual),
+            headers: jsonAuthHeaders(Role.Individual, 'cust-op-global-1'),
             body: JSON.stringify({
-                customerId: 'cust-op-global-1',
                 origin: CENTRO,
                 destination: POCITOS,
                 date: futureIsoDate(),
@@ -317,9 +313,8 @@ describe('createCoreApp', () => {
         });
         await fetch(`${baseUrl}/bookings`, {
             method: 'POST',
-            headers: jsonAuthHeaders(Role.Individual),
+            headers: jsonAuthHeaders(Role.Individual, 'cust-op-global-2'),
             body: JSON.stringify({
-                customerId: 'cust-op-global-2',
                 origin: CENTRO,
                 destination: AEROPUERTO,
                 date: futureIsoDate(),
@@ -346,11 +341,10 @@ describe('createCoreApp', () => {
         const created = await (
             await fetch(`${baseUrl}/bookings`, {
                 method: 'POST',
-                headers: jsonAuthHeaders(Role.Individual),
+                headers: jsonAuthHeaders(Role.Individual, 'cust-op'),
                 body: JSON.stringify({
-                    customerId: 'cust-op',
                     origin: CENTRO,
-                destination: POCITOS,
+                    destination: POCITOS,
                     date: futureIsoDate(),
                     goods: [{ description: 'xyzzy qwerty plumbus' }],
                 }),
@@ -378,11 +372,10 @@ describe('createCoreApp', () => {
         const created = await (
             await fetch(`${baseUrl}/bookings`, {
                 method: 'POST',
-                headers: jsonAuthHeaders(Role.Individual),
+                headers: jsonAuthHeaders(Role.Individual, 'cust-op-2'),
                 body: JSON.stringify({
-                    customerId: 'cust-op-2',
                     origin: CENTRO,
-                destination: POCITOS,
+                    destination: POCITOS,
                     date: futureIsoDate(),
                     goods: [{ description: 'xyzzy qwerty plumbus' }],
                 }),
@@ -421,11 +414,10 @@ describe('createCoreApp', () => {
         const rejectCandidate = await (
             await fetch(`${baseUrl}/bookings`, {
                 method: 'POST',
-                headers: jsonAuthHeaders(Role.Individual),
+                headers: jsonAuthHeaders(Role.Individual, 'cust-op-3'),
                 body: JSON.stringify({
-                    customerId: 'cust-op-3',
                     origin: CENTRO,
-                destination: POCITOS,
+                    destination: POCITOS,
                     date: futureIsoDate(),
                     goods: [{ description: 'otro bien irreconocible' }],
                 }),
@@ -452,11 +444,10 @@ describe('createCoreApp', () => {
         const created = await (
             await fetch(`${baseUrl}/bookings`, {
                 method: 'POST',
-                headers: jsonAuthHeaders(Role.Individual),
+                headers: jsonAuthHeaders(Role.Individual, 'cust-7'),
                 body: JSON.stringify({
-                    customerId: 'cust-7',
                     origin: CENTRO,
-                destination: POCITOS,
+                    destination: POCITOS,
                     date: futureIsoDate(),
                     goods: [{ description: 'dos monitores' }],
                 }),
@@ -490,11 +481,10 @@ describe('createCoreApp', () => {
         const created = await (
             await fetch(`${baseUrl}/bookings`, {
                 method: 'POST',
-                headers: jsonAuthHeaders(Role.Individual),
+                headers: jsonAuthHeaders(Role.Individual, 'cust-assign'),
                 body: JSON.stringify({
-                    customerId: 'cust-assign',
                     origin: CENTRO,
-                destination: POCITOS,
+                    destination: POCITOS,
                     date: futureIsoDate(),
                     goods: [{ description: 'dos monitores' }],
                 }),

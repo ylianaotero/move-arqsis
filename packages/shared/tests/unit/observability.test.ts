@@ -1,7 +1,7 @@
 import express, { type Request } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
-import { BOOKING_CREATED, TELEMETRY_ALERT_TRIGGERED } from '../../domain/events';
+import { BOOKING_READY_FOR_TRANSFER, TELEMETRY_ALERT_TRIGGERED } from '../../domain/events';
 import { InMemoryEventBus } from '../../infrastructure/InMemoryEventBus';
 import { createMetricsRegistry } from '../../infrastructure/observability/createMetricsRegistry';
 import { httpMetricsMiddleware, normalizeRouteLabel } from '../../infrastructure/observability/httpMetricsMiddleware';
@@ -108,7 +108,7 @@ describe('registerDomainEventObserver', () => {
         registerDomainEventObserver(bus, logger, metrics);
 
         await bus.publish({
-            topic: BOOKING_CREATED,
+            topic: BOOKING_READY_FOR_TRANSFER,
             occurredAt: new Date('2026-01-01T00:00:00.000Z'),
             payload: {
                 bookingId: 'b1',
@@ -141,7 +141,7 @@ describe('registerDomainEventObserver', () => {
 
         const body = await metrics.registry.metrics();
         expect(body).toContain('move_domain_events_total');
-        expect(body).toContain('topic="bookings.created"');
+        expect(body).toContain('topic="bookings.ready_for_transfer"');
         expect(body).toContain('category_id="10"');
         expect(body).toContain('category_id="20"');
         expect(body).toContain('type="zone_exit"');

@@ -98,6 +98,8 @@ describe('CreateCompanyBooking', () => {
         expect(booking.status).toBe(BookingStatus.ReadyForPayment);
         expect(booking.inferredCategoryId).toBe('56');
         expect(booking.cost).toBeGreaterThan(0);
+        expect(booking.createdAt).toBeInstanceOf(Date);
+        expect(booking.updatedAt).toEqual(booking.createdAt);
         expect(booking.goods).toEqual([
             { description: 'Monitor HP', value: 500, size: 2, categoryId: '56' },
             { description: 'Silla', value: undefined, size: undefined, categoryId: '166' },

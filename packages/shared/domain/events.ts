@@ -1,6 +1,6 @@
 import type { GeoLocation } from './GeoLocation';
 
-export const BOOKING_CREATED = 'bookings.created';
+export const BOOKING_READY_FOR_TRANSFER = 'bookings.ready_for_transfer';
 export const BOOKING_REQUIRES_CLASSIFICATION = 'bookings.requires_classification';
 export const BOOKING_REJECTED = 'bookings.rejected';
 export const TRANSFER_ASSIGNED = 'transfers.assigned';
@@ -18,7 +18,7 @@ export interface BookingCreatedGoodPayload {
     categoryId: string;
 }
 
-/** F8 rule snapshot for one MOVE category, embedded in {@link BOOKING_CREATED}. */
+/** F8 rule snapshot for one MOVE category, embedded in {@link BOOKING_READY_FOR_TRANSFER}. */
 export interface BookingCategorySnapshot {
     categoryId: string;
     requiresRefrigeration: boolean;
@@ -28,10 +28,10 @@ export interface BookingCategorySnapshot {
 }
 
 /**
- * Payload of {@link BOOKING_CREATED}. `categories` carries F8 snapshots (one per unique category in
+ * Payload of {@link BOOKING_READY_FOR_TRANSFER}. `categories` carries F8 snapshots (one per unique category in
  * the booking). Schedule and goods snapshot support F12 validation in transfers without cross-service reads.
  */
-export interface BookingCreatedPayload {
+export interface BookingReadyForTransferPayload {
     bookingId: string;
     customerId: string;
     categories: BookingCategorySnapshot[];

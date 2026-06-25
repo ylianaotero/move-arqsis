@@ -78,8 +78,14 @@ export function createBookingsRouter(
                     return;
                 }
 
+                const userId = resolveUserId(req);
+                if (!userId) {
+                    res.status(401).json({ error: 'Unauthorized' });
+                    return;
+                }
+
                 const booking = await bookings.createIndividualBooking.execute(
-                    parseCreateIndividualBooking(req.body)
+                    parseCreateIndividualBooking(req.body, userId)
                 );
                 res.status(201).json(
                     await serializeBookingDetail(
@@ -133,6 +139,36 @@ export function createBookingsRouter(
                         assignedResourcesStore
                     )
                 );
+            })
+        )
+        .all((_req: Request, res: Response) => {
+            methodNotAllowed(res, ['POST']);
+        });
+
+    router
+        .route('/:bookingId/payments')
+        .post(
+            requireRole([Role.Company, Role.Individual]) as any,
+            asyncHandler(async (req: Request, res: Response) => {
+                const role = resolveUserRole(req);
+                const customerId = role === Role.Company ? req.body.customerId : resolveUserId(req);
+
+                if (!customerId && role === Role.Individual) {
+                    res.status(401).json({ error: 'Unauthorized' });
+                    return;
+                }
+
+                if (!req.body.paymentMethodId || typeof req.body.paymentMethodId !== 'string') {
+                    res.status(400).json({ error: 'paymentMethodId string is required' });
+                    return;
+                }
+
+                const response = await bookings.processBookingPayment.execute({
+                    bookingId: req.params.bookingId,
+                    customerId: role === Role.Company ? req.body.customerId : customerId!,
+                    paymentMethodId: req.body.paymentMethodId,
+                });
+                res.status(200).json(response);
             })
         )
         .all((_req: Request, res: Response) => {
@@ -256,7 +292,18 @@ function resolveUserRole(req: Request): Role {
     return (req.headers['x-user-role'] as Role) || localUser?.role || Role.Individual;
 }
 
-function parseCreateIndividualBooking(rawBody: unknown): {
+function resolveUserId(req: Request): string | undefined {
+    const headerId = req.headers['x-user-id'];
+    if (typeof headerId === 'string' && headerId.trim().length > 0) {
+        return headerId.trim();
+    }
+    return (req as { localUser?: { id?: string } }).localUser?.id;
+}
+
+function parseCreateIndividualBooking(
+    rawBody: unknown,
+    customerId: string
+): {
     customerId: string;
     origin: GeoLocation;
     destination: GeoLocation;
@@ -266,7 +313,7 @@ function parseCreateIndividualBooking(rawBody: unknown): {
     const body = (rawBody ?? {}) as Record<string, unknown>;
     const { origin, destination } = parseRouteGeoLocations(body);
     return {
-        customerId: requireString(body.customerId, 'customerId'),
+        customerId,
         origin,
         destination,
         date: parseDate(body.date, 'date'),

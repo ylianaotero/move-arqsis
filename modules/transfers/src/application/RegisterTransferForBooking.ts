@@ -1,5 +1,5 @@
 import type { Clock, IdGenerator } from '@move/shared/application';
-import type { BookingCreatedPayload } from '@move/shared/domain';
+import type { BookingReadyForTransferPayload } from '@move/shared/domain';
 import { formatGeoLocationLabel } from '@move/shared/domain';
 
 import { TransferStatus, type Transfer } from '../domain/Transfer';
@@ -19,7 +19,7 @@ export interface RegisterTransferForBookingDeps {
 export class RegisterTransferForBooking {
     constructor(private readonly deps: RegisterTransferForBookingDeps) {}
 
-    async fromBooking(payload: BookingCreatedPayload): Promise<Transfer> {
+    async fromBooking(payload: BookingReadyForTransferPayload): Promise<Transfer> {
         const existing = await this.deps.repository.findByBookingId(payload.bookingId);
         if (existing) {
             return existing;

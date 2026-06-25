@@ -136,6 +136,7 @@ services:
       - RABBITMQ_CONNECT_DELAY_MS=2000
       - OLLAMA_BASE_URL=http://ollama:11434
       - OLLAMA_MODEL=llama3.2:1b
+      - PAYMENTS_URL=http://payments:3300
     networks:
       - internal
     restart: unless-stopped
@@ -388,6 +389,7 @@ services:
       - "3300:3300"
     networks:
       - internal
+      - edge
     depends_on:
       migrate-payments:
         condition: service_completed_successfully

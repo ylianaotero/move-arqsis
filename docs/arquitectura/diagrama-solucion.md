@@ -299,8 +299,7 @@ intercambiable (`keyword` | `semantic` | `llm`), elegida **por caso de uso** por
 latencia/precisión difiere (R1/R10):
 
 - **Reserva de cliente particular (F4.1)** → `MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY`
-(default `semantic`): clasifica por descripción con presupuesto holgado (R1: 5–10 s), prioriza
-precisión.
+(default `keyword`, elegida tras benchmark R10): heurística rápida sobre keywords del CSV; `semantic` y `llm` disponibles vía env para comparar precisión/latencia (R1 acepta 5–10 s en F4.1).
 - **Reserva de cliente empresa (F4.2)** → no usa el pipeline: cada bien es un `goodId` preregistrado
 (F3); la categoría viene del catálogo.
 

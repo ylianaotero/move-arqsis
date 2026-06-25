@@ -15,7 +15,6 @@ import type { BookingRepository } from './ports/BookingRepository';
 import type { MoveCategoryValidator } from './ports/MoveCategoryValidator';
 import type { BookingCategorySnapshotProvider } from './ports/BookingCategorySnapshotProvider';
 import type { QuoteBooking } from './QuoteBooking';
-import { publishBookingCreated } from './publishBookingCreated';
 
 export interface GoodClassificationAssignment {
     /** Índice del bien en booking.goods (0-based). */
@@ -103,12 +102,6 @@ export class ClassifyBookingByOperator {
         booking.status = BookingStatus.ReadyForPayment;
         await this.deps.repository.save(booking);
         await this.deps.quoteBooking.execute(booking);
-
-        await publishBookingCreated(
-            this.deps.eventPublisher,
-            booking,
-            this.deps.categorySnapshotProvider
-        );
 
         return booking;
     }

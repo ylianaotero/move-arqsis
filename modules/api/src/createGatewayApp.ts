@@ -17,6 +17,13 @@ export interface GatewayTargets {
     transfers: string;
     /** Base URL of the telemetry service (GPS + alerts). */
     telemetry: string;
+    /** Base URL of the payments service. */
+    payments: string;
+}
+
+export interface GatewayAppResult {
+    app: Express;
+    observability: ServiceObservability;
 }
 
 export interface GatewayAppResult {
@@ -59,6 +66,12 @@ export function createGatewayApp(
     app.use('/catalog', authMiddleware, createPrefixProxy(targets.core, '/catalog'));
     app.use('/transfers', authMiddleware, createPrefixProxy(targets.transfers, '/transfers'));
     app.use('/telemetry', createPrefixProxy(targets.telemetry, '/telemetry'));
+
+    // Webhook for Stripe (no auth required)
+    app.post('/payments/webhook/stripe', createProxyMiddleware({
+        target: targets.payments,
+        changeOrigin: true,
+    }));
 
     app.use((err: any, _req: Request, res: Response, _next: express.NextFunction) => {
         if (err.name === 'UnauthorizedError') {

@@ -7,7 +7,7 @@ export { VEHICLE_TYPES, isVehicleType, vehicleTypeRank } from './VehicleTypes';
 export type { VehicleType } from './VehicleTypes';
 export { Role } from './Role';
 export {
-    BOOKING_CREATED,
+    BOOKING_READY_FOR_TRANSFER,
     BOOKING_REQUIRES_CLASSIFICATION,
     BOOKING_REJECTED,
     TRANSFER_ASSIGNED,
@@ -22,7 +22,7 @@ export {
 export type {
     BookingCategorySnapshot,
     BookingCreatedGoodPayload,
-    BookingCreatedPayload,
+    BookingReadyForTransferPayload,
     BookingRequiresClassificationPayload,
     BookingRejectedPayload,
     TransferAssignedPayload,

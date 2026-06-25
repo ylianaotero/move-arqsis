@@ -22,6 +22,7 @@ interface BookingDetailRow {
     status: string;
     cost: string | null;
     created_at: Date;
+    updated_at: Date;
 }
 
 interface BookingListRow {
@@ -38,6 +39,7 @@ interface BookingListRow {
     status: string;
     cost: string | null;
     created_at: Date;
+    updated_at: Date;
     goods_count: number;
 }
 
@@ -63,9 +65,9 @@ export class PostgresBookingRepository implements BookingRepository {
                     id, customer_id,
                     origin_label, origin_latitude, origin_longitude,
                     destination_label, destination_latitude, destination_longitude,
-                    date, inferred_category_id, status, cost, created_at
+                    date, inferred_category_id, status, cost, created_at, updated_at
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
                 ON CONFLICT (id) DO UPDATE SET
                     customer_id = EXCLUDED.customer_id,
                     origin_label = EXCLUDED.origin_label,
@@ -78,7 +80,8 @@ export class PostgresBookingRepository implements BookingRepository {
                     inferred_category_id = EXCLUDED.inferred_category_id,
                     status = EXCLUDED.status,
                     cost = EXCLUDED.cost,
-                    created_at = EXCLUDED.created_at
+                    created_at = EXCLUDED.created_at,
+                    updated_at = EXCLUDED.updated_at
                 `,
                 [
                     booking.id,
@@ -94,6 +97,7 @@ export class PostgresBookingRepository implements BookingRepository {
                     booking.status,
                     booking.cost,
                     booking.createdAt,
+                    booking.updatedAt,
                 ]
             );
 
@@ -134,7 +138,7 @@ export class PostgresBookingRepository implements BookingRepository {
             SELECT id, customer_id,
                    origin_label, origin_latitude, origin_longitude,
                    destination_label, destination_latitude, destination_longitude,
-                   date, inferred_category_id, status, cost, created_at
+                   date, inferred_category_id, status, cost, created_at, updated_at
             FROM bookings
             WHERE id = $1
             `,
@@ -181,7 +185,7 @@ export class PostgresBookingRepository implements BookingRepository {
             SELECT b.id, b.customer_id,
                    b.origin_label, b.origin_latitude, b.origin_longitude,
                    b.destination_label, b.destination_latitude, b.destination_longitude,
-                   b.date, b.inferred_category_id, b.status, b.cost, b.created_at,
+                   b.date, b.inferred_category_id, b.status, b.cost, b.created_at, b.updated_at,
                    (
                        SELECT COUNT(*)::int
                        FROM booking_goods bg
@@ -266,6 +270,7 @@ function mapBookingRow(row: BookingDetailRow, goods: Good[]): Booking {
         status: row.status as BookingStatus,
         cost: row.cost !== null ? Number(row.cost) : null,
         createdAt: row.created_at,
+        updatedAt: row.updated_at,
     };
 }
 

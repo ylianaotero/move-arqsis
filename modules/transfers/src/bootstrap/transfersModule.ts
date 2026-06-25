@@ -1,5 +1,5 @@
 import type { EventPublisher, EventSubscriber } from '@move/shared/application';
-import { BOOKING_CREATED, type BookingCreatedPayload } from '@move/shared/domain';
+import { BOOKING_READY_FOR_TRANSFER, type BookingReadyForTransferPayload } from '@move/shared/domain';
 import {
     createPgPool,
     RabbitMqEventPublisher,
@@ -128,7 +128,7 @@ export function createTransfersModule(options: CreateTransfersModuleOptions = {}
         clock,
     });
 
-    options.eventSubscriber?.subscribe<BookingCreatedPayload>(BOOKING_CREATED, async (event) => {
+    options.eventSubscriber?.subscribe<BookingReadyForTransferPayload>(BOOKING_READY_FOR_TRANSFER, async (event) => {
         await registerTransferForBooking.fromBooking(event.payload);
     });
 

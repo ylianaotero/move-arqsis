@@ -4,6 +4,7 @@ export {
     BookingStatus,
     allGoodsClassified,
     inferBookingCategoryFromGoods,
+    markAsPaid,
 } from './domain/Booking';
 export type { Booking } from './domain/Booking';
 export {
@@ -53,6 +54,17 @@ export type {
 } from './application/RejectBookingByOperator';
 export { QuoteBooking } from './application/QuoteBooking';
 export type { QuoteBookingDeps } from './application/QuoteBooking';
+export { ProcessBookingPayment } from './application/ProcessBookingPayment';
+export type {
+    ProcessBookingPaymentInput,
+    ProcessBookingPaymentDeps,
+} from './application/ProcessBookingPayment';
+export { publishBookingReadyForTransfer } from './application/publishBookingReadyForTransfer';
+export type {
+    PaymentServiceClient,
+    ProcessPaymentInput,
+    ProcessPaymentResponse,
+} from './application/ports/PaymentServiceClient';
 export type { CategorySurchargeResolver } from './application/ports/CategorySurchargeResolver';
 export type { FrequentCustomerRanking } from './application/ports/FrequentCustomerRanking';
 export type {

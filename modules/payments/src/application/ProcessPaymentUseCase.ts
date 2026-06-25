@@ -1,7 +1,10 @@
+import type { EventPublisher } from '@move/shared/application';
+import { randomUUID } from 'crypto';
+
 import { Payment, PaymentStatus } from '../domain/Payment';
 import { PaymentGateway } from '../domain/PaymentGateway';
 import { PaymentRepository } from '../domain/PaymentRepository';
-import { randomUUID } from 'crypto';
+import { publishPaymentUpdated } from './publishPaymentUpdated';
 
 export interface ProcessPaymentCommand {
     amount: number;
@@ -21,7 +24,8 @@ export interface ProcessPaymentResponse {
 export class ProcessPaymentUseCase {
     constructor(
         private readonly paymentRepository: PaymentRepository,
-        private readonly paymentGateway: PaymentGateway
+        private readonly paymentGateway: PaymentGateway,
+        private readonly eventPublisher?: EventPublisher
     ) {}
 
     async execute(command: ProcessPaymentCommand): Promise<ProcessPaymentResponse> {
@@ -65,6 +69,7 @@ export class ProcessPaymentUseCase {
 
             // 4. Guardar el estado final/actualizado en BD
             await this.paymentRepository.update(payment);
+            await publishPaymentUpdated(this.eventPublisher, payment);
 
             return {
                 id: payment.id,

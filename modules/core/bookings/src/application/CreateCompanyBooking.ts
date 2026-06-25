@@ -15,7 +15,6 @@ import type { PreRegisteredGoodsProvider } from './ports/PreRegisteredGoodsProvi
 import type { BookingCategorySnapshotProvider } from './ports/BookingCategorySnapshotProvider';
 import { validateDistinctGeoLocations, validateGeoLocation } from '../domain/geoValidation';
 import type { QuoteBooking } from './QuoteBooking';
-import { publishBookingCreated } from './publishBookingCreated';
 
 export interface CreateCompanyBookingInput {
     /** Company user ID. */
@@ -78,6 +77,7 @@ export class CreateCompanyBooking {
             status: BookingStatus.ReadyForPayment,
             cost: null,
             createdAt: this.deps.clock.now(),
+            updatedAt: this.deps.clock.now(),
         };
         await this.deps.repository.save(booking);
         await this.deps.frequentCustomerRanking?.recordCompanyBooking(
@@ -85,10 +85,9 @@ export class CreateCompanyBooking {
             booking.createdAt
         );
         await this.deps.quoteBooking.execute(booking);
-        await publishBookingCreated(
-            this.deps.eventPublisher,
-            booking,
-            this.deps.categorySnapshotProvider
+        this.deps.companyBookingObserver?.recordCompanyBooking(
+            performance.now() - started,
+            tier
         );
         this.deps.companyBookingObserver?.recordCompanyBooking(
             performance.now() - started,

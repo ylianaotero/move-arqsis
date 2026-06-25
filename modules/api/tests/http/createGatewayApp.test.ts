@@ -14,7 +14,7 @@ const stubUserRepository: UserRepository = {
     findAll: async () => [],
     findById: async () => null,
     findByEmail: async () => null,
-    save: async () => {},
+    save: async () => { },
     update: async () => null,
     softDelete: async () => false,
 };
@@ -28,6 +28,7 @@ beforeEach(async () => {
             core: 'http://127.0.0.1:3000',
             transfers: 'http://127.0.0.1:3100',
             telemetry: 'http://127.0.0.1:3200',
+            payments: 'http://127.0.0.1:3300',
         },
         stubUserRepository
     ).app;
@@ -70,6 +71,7 @@ describe('createGatewayApp', () => {
                     core: `http://127.0.0.1:${corePort}`,
                     transfers: 'http://127.0.0.1:3100',
                     telemetry: 'http://127.0.0.1:3200',
+                    payments: 'http://127.0.0.1:3300',
                 },
                 stubUserRepository
             ).app

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import Stripe from 'stripe';
 import type { Logger } from '@move/shared/application';
+import { publishPaymentUpdated } from '../../application/publishPaymentUpdated';
 import { PaymentRepository } from '../../domain/PaymentRepository';
 import { PaymentStatus } from '../../domain/Payment';
 import { EventPublisher } from '@move/shared/application';
@@ -78,18 +79,6 @@ export class StripeWebhookController {
         }
 
         await this.paymentRepository.update(payment);
-
-        // Publish event to RabbitMQ for core/bookings to know
-        await this.eventBus.publish({
-            topic: 'payment.updated', 
-            payload: {
-                paymentId: payment.id,
-                customId: payment.customId,
-                status: payment.status,
-                externalId: payment.externalId,
-                operationMessage: payment.operationMessage
-            },
-            occurredAt: new Date()
-        });
+        await publishPaymentUpdated(this.eventBus, payment);
     }
 }

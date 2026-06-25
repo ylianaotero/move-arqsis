@@ -223,7 +223,7 @@ export function createIndividualBooking() {
     const customerId = `loadtest-writer-${__VU}`;
     const res = http.post(
         `${baseUrl}/bookings`,
-        individualBookingPayload(customerId),
+        individualBookingPayload(),
         {
             headers: jsonAuthHeaders('Individual', customerId),
             tags: { scenario: 'write_individual_bookings' },
