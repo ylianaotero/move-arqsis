@@ -52,12 +52,18 @@ Cada servicio **solo escribe en sus tablas** (schema `core` o `transfers`). Lo q
 
 | Evento | Productor | Consumidor | Proyección persistida | Uso principal |
 | ------ | --------- | ---------- | --------------------- | ------------- |
-| `bookings.created` | `core` | `transfers` | Snapshot de categorías/reglas F8 en el transfer (`categories[]`) | Registrar traslado (F11) y validar asignación F12 sin llamar a `catalog` |
+| `bookings.ready_for_transfer` | `core` | `transfers` | Snapshot de categorías/reglas F8, ruta y bienes en el transfer | Abrir traslado tras pago aprobado (F6) y validar F12 sin llamar a `catalog` |
 | `transfers.assigned` | `transfers` | `core` | Columnas `assigned_*` en `core.bookings` | F7 `assignedResources` (`transferId`, `vehicleId`, `driverId`, `assignedAt`); la fecha programada sigue en `booking.date` |
 
-Patrón análogo en otro límite de servicio: `telemetry` publica alertas y `transfers` proyecta `projected_active_alerts` (F18), también por evento y sin lectura cross-schema.
+`core` publica `bookings.ready_for_transfer` solo cuando F6 confirma el pago; el snapshot F8 se congela en ese momento. Patrón análogo en otro límite de servicio: `telemetry` publica alertas y `transfers` proyecta `projected_active_alerts` (F18), también por evento y sin lectura cross-schema (detalle en [ADR 006](006-telemetry-y-transfers.md)).
 
 Si en el futuro `bookings` y `catalog` se separaran en contenedores distintos, el guard F8 pasaría de consulta in-process a evento o API; las proyecciones `core` ↔ `transfers` seguirían el mismo criterio: evento + tabla propia del consumidor.
+
+### Módulo `transfers`
+
+`transfers` es dueño del ciclo operativo del traslado (F9–F10, F12–F13, F17–F18): vehículos, zonas, asignación, inicio y cierre. Su entrada desde reservas es **solo por evento**; no consulta tablas de `core` ni de `catalog`. El traslado sigue estados `requested` → `assigned` → `in_progress` → `completed`.
+
+F12 valida capacidad, disponibilidad del vehículo y reglas F8 contra el snapshot embebido en el transfer. Para el conductor, el puerto `AssignableDriverLookup` consulta read-only la BD de usuarios de `api` (rol `Driver`, activo) sin escribir en tablas ajenas. La disponibilidad del vehículo (`available`) la gestiona el propio módulo: pasa a `false` en F12 y vuelve a `true` al completar en F17.
 
 ## Justificación
 
