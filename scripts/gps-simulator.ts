@@ -73,6 +73,8 @@ interface SimulatorConfig {
     movementMode: 'route' | 'drift' | 'line';
     routeSpeedMeters: number;
     logLevel: 'debug' | 'info' | 'warn';
+    operatorEmail: string;
+    authPassword: string;
 }
 
 function loadConfig(): SimulatorConfig {
@@ -85,6 +87,12 @@ function loadConfig(): SimulatorConfig {
         rawMode === 'drift' ? 'drift' : rawMode === 'line' ? 'line' : 'route';
     const logLevel = process.env.LOG_LEVEL === 'debug' ? 'debug' : 'info';
 
+    const authPassword =
+        process.env.MOVE_AUTH_PASSWORD ??
+        process.env.GPS_AUTH_PASSWORD ??
+        process.env.AUTH_PASSWORD ??
+        '';
+
     return {
         baseUrl: (process.env.BASE_URL ?? DEFAULT_BASE_URL).replace(/\/$/, ''),
         intervalMs: GPS_INTERVAL_MS,
@@ -95,6 +103,8 @@ function loadConfig(): SimulatorConfig {
             DEFAULT_ROUTE_SPEED_METERS
         ),
         logLevel,
+        operatorEmail: process.env.GPS_OPERATOR_EMAIL ?? 'operator@move.com',
+        authPassword,
     };
 }
 
@@ -234,22 +244,56 @@ function advancePosition(config: SimulatorConfig, state: DeviceState): DeviceSta
     return advanceDrift(state);
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
-    const response = await fetch(url);
+async function fetchJson<T>(url: string, accessToken?: string): Promise<T> {
+    const headers: Record<string, string> = {};
+    if (accessToken) {
+        headers.Authorization = `Bearer ${accessToken}`;
+    }
+    const response = await fetch(url, { headers });
     if (!response.ok) {
         throw new Error(`HTTP ${response.status} for ${url}`);
     }
     return (await response.json()) as T;
 }
 
+async function loginOperator(config: SimulatorConfig): Promise<string | undefined> {
+    if (!config.authPassword) {
+        log(
+            config,
+            'warn',
+            'Sin MOVE_AUTH_PASSWORD/GPS_AUTH_PASSWORD: GET /transfers y /transfers/vehicles pueden fallar vía gateway'
+        );
+        return undefined;
+    }
+
+    const response = await fetch(`${config.baseUrl}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            email: config.operatorEmail,
+            password: config.authPassword,
+        }),
+    });
+    if (!response.ok) {
+        throw new Error(`Operator login failed HTTP ${response.status}`);
+    }
+    const body = (await response.json()) as { access_token?: string };
+    if (!body.access_token) {
+        throw new Error('Operator login response missing access_token');
+    }
+    return body.access_token;
+}
+
 class GpsSimulator {
     private readonly deviceStates = new Map<string, DeviceState>();
     private vehiclesCache: VehicleRow[] | null = null;
     private vehiclesCachedAt = 0;
+    private operatorAccessToken?: string;
 
     constructor(private readonly config: SimulatorConfig) {}
 
     async run(): Promise<void> {
+        this.operatorAccessToken = await loginOperator(this.config);
         log(
             this.config,
             'info',
@@ -284,7 +328,8 @@ class GpsSimulator {
 
     private async discoverActiveDevices(): Promise<ActiveDevice[]> {
         const { transfers } = await fetchJson<{ transfers: TransferRow[] }>(
-            `${this.config.baseUrl}/transfers`
+            `${this.config.baseUrl}/transfers`,
+            this.operatorAccessToken
         );
         const inProgress = transfers.filter(
             (transfer) => transfer.status === 'in_progress' && transfer.vehicleId
@@ -326,7 +371,10 @@ class GpsSimulator {
             return this.vehiclesCache;
         }
 
-        const vehicles = await fetchJson<VehicleRow[]>(`${this.config.baseUrl}/transfers/vehicles`);
+        const vehicles = await fetchJson<VehicleRow[]>(
+            `${this.config.baseUrl}/transfers/vehicles`,
+            this.operatorAccessToken
+        );
         this.vehiclesCache = vehicles;
         this.vehiclesCachedAt = now;
         log(this.config, 'debug', `Refreshed vehicles cache (${vehicles.length} vehicles)`);

@@ -1,8 +1,8 @@
 import type { Channel, ChannelModel } from 'amqplib';
-import amqp from 'amqplib';
 
 import type { DomainEvent, EventPublisher } from '../application/EventBus';
 
+import { connectAmqpWithRetry } from './amqpConnect';
 import { MOVE_EVENTS_EXCHANGE } from './rabbitMqConfig';
 
 interface SerializedDomainEvent {
@@ -51,7 +51,7 @@ export class RabbitMqEventPublisher implements EventPublisher {
             return this.channel;
         }
 
-        this.connection = await amqp.connect(this.url);
+        this.connection = await connectAmqpWithRetry(this.url);
         this.connection.on('error', (error) => {
             console.error('[rabbitmq] publisher connection error', error);
         });

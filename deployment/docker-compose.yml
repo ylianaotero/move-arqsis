@@ -1,14 +1,20 @@
 # Deployment topology (ADR 002, ADR 005):
-#   - api       -> HTTP gateway
-#   - core      -> bookings + catalog
-#   - transfers -> transfers service
-#   - telemetry -> GPS ingest + alerts (postgres-telemetry)
-#   - postgres  -> BD1 (PostgreSQL)
-#   - migrate / migrate-telemetry -> migraciones one-shot (una por BD); exit 0, restart: "no"
+#   - api       -> HTTP gateway (único puerto publicado al host: 8080)
+#   - core      -> bookings + catalog (solo red internal)
+#   - transfers -> transfers service (solo red internal)
+#   - telemetry -> GPS ingest + alerts (solo red internal)
+#   - gps-simulator -> cliente externo simulado (red edge, solo habla con api)
 #
 #   docker compose -f deployment/docker-compose.yml up --build
 #
 #   Clasificación LLM (R10): COMPOSE_PROFILES=llm MOVE_INDIVIDUAL_CLASSIFICATION_STRATEGY=llm docker compose up --build
+
+networks:
+  edge:
+    # Clientes del gateway (host, gps-simulator, k6, Postman vía localhost:8080).
+  internal:
+    internal: true
+    # Servicios de aplicación e infraestructura, sin ruta al host ni a internet.
 
 services:
   postgres:
@@ -17,10 +23,10 @@ services:
       POSTGRES_USER: move
       POSTGRES_PASSWORD: move
       POSTGRES_DB: move
-    ports:
-      - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    networks:
+      - internal
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U move -d move"]
       interval: 3s
@@ -33,6 +39,8 @@ services:
       dockerfile: deployment/Dockerfile.migrate
     environment:
       DATABASE_URL: postgres://move:move@postgres:5432/move
+    networks:
+      - internal
     depends_on:
       postgres:
         condition: service_healthy
@@ -44,10 +52,10 @@ services:
       POSTGRES_USER: move
       POSTGRES_PASSWORD: move
       POSTGRES_DB: move
-    ports:
-      - "5434:5432"
     volumes:
       - postgres-users-data:/var/lib/postgresql/data
+    networks:
+      - internal
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U move -d move"]
       interval: 3s
@@ -61,6 +69,8 @@ services:
     environment:
       DATABASE_URL: postgres://move:move@postgres-users:5432/move
       MIGRATIONS_DIR: /app/deployment/migrations_api
+    networks:
+      - internal
     depends_on:
       postgres-users:
         condition: service_healthy
@@ -82,15 +92,31 @@ services:
       - ../modules/api/.env
     ports:
       - "8080:8080"
+    networks:
+      - edge
+      - internal
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
     depends_on:
       migrate-api:
         condition: service_completed_successfully
       core:
-        condition: service_started
+        condition: service_healthy
       transfers:
-        condition: service_started
+        condition: service_healthy
       telemetry:
-        condition: service_started
+        condition: service_healthy
       payments:
         condition: service_started
 
@@ -106,10 +132,25 @@ services:
       - REDIS_URL=redis://redis:6379
       - PG_POOL_MAX=10
       - RABBITMQ_URL=amqp://move:move@rabbitmq:5672
+      - RABBITMQ_CONNECT_RETRIES=30
+      - RABBITMQ_CONNECT_DELAY_MS=2000
       - OLLAMA_BASE_URL=http://ollama:11434
       - OLLAMA_MODEL=llama3.2:1b
-    ports:
-      - "3000:3000"
+    networks:
+      - internal
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -122,13 +163,13 @@ services:
         required: false
 
   # this container runs ollama, it is used to run the llm model for the classification strategy
-  ollama: 
+  ollama:
     image: ollama/ollama:latest
     profiles: [llm]
-    ports:
-      - "11434:11434"
     volumes:
       - ollama-data:/root/.ollama
+    networks:
+      - internal
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 5s
@@ -143,6 +184,8 @@ services:
     environment:
       OLLAMA_HOST: http://ollama:11434
     entrypoint: ["ollama", "pull", "llama3.2:1b"]
+    networks:
+      - internal
     depends_on:
       ollama:
         condition: service_healthy
@@ -157,8 +200,23 @@ services:
       - DATABASE_URL=postgres://move:move@postgres:5432/move
       - PG_POOL_MAX=5
       - RABBITMQ_URL=amqp://move:move@rabbitmq:5672
-    ports:
-      - "3100:3100"
+      - RABBITMQ_CONNECT_RETRIES=30
+      - RABBITMQ_CONNECT_DELAY_MS=2000
+    networks:
+      - internal
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3100/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -170,19 +228,24 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: move
       RABBITMQ_DEFAULT_PASS: move
-    ports:
-      - "5672:5672"
-      - "15672:15672"
+    networks:
+      - internal
+    restart: unless-stopped
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test:
+        [
+          "CMD-SHELL",
+          "rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_listener 5672",
+        ]
       interval: 5s
-      timeout: 5s
-      retries: 10
+      timeout: 10s
+      retries: 12
+      start_period: 30s
 
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
+    networks:
+      - internal
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
@@ -195,10 +258,10 @@ services:
       POSTGRES_USER: move
       POSTGRES_PASSWORD: move
       POSTGRES_DB: move_telemetry
-    ports:
-      - "5433:5432"
     volumes:
       - postgres-telemetry-data:/var/lib/postgresql/data
+    networks:
+      - internal
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U move -d move_telemetry"]
       interval: 3s
@@ -211,6 +274,8 @@ services:
       dockerfile: deployment/Dockerfile.migrate-telemetry
     environment:
       TELEMETRY_DATABASE_URL: postgres://move:move@postgres-telemetry:5432/move_telemetry
+    networks:
+      - internal
     depends_on:
       postgres-telemetry:
         condition: service_healthy
@@ -225,30 +290,52 @@ services:
       - TELEMETRY_DATABASE_URL=postgres://move:move@postgres-telemetry:5432/move_telemetry
       - TRANSFERS_URL=http://transfers:3100
       - RABBITMQ_URL=amqp://move:move@rabbitmq:5672
+      - RABBITMQ_CONNECT_RETRIES=30
+      - RABBITMQ_CONNECT_DELAY_MS=2000
       - PG_POOL_MAX=5
-    ports:
-      - "3200:3200"
+    networks:
+      - internal
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3200/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
     depends_on:
       migrate-telemetry:
         condition: service_completed_successfully
       transfers:
-        condition: service_started
+        condition: service_healthy
       core:
-        condition: service_started
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
 
+  # Cliente simulado red edge, solo accede a gateway.
   gps-simulator:
     build:
       context: ..
       dockerfile: deployment/Dockerfile.gps-simulator
     environment:
       - BASE_URL=http://api:8080
+      - GPS_OPERATOR_EMAIL=operator@move.com
       - MOVEMENT_MODE=route
       - ROUTE_SPEED_METERS=500
       - LOG_LEVEL=info
+    env_file:
+      - ../modules/api/.env
+    networks:
+      - edge
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     restart: unless-stopped
 
   postgres-payments:

@@ -132,13 +132,22 @@ async function assertStackMatchesCollection() {
     const bookingsProbe = await fetch('http://localhost:8080/bookings?pageSize=1', {
         headers: { Authorization: `Bearer ${operatorToken}` },
     });
+    const bookingsDetail = (await bookingsProbe.text()).slice(0, 400);
+    if (bookingsProbe.status === 504) {
+        console.error(`Bookings responde HTTP 504 (gateway no alcanza core).`);
+        console.error('Esperá a que core/transfers/telemetry estén healthy o revisá:');
+        console.error('  docker compose -f deployment/docker-compose.yml ps');
+        console.error('  docker compose -f deployment/docker-compose.yml up -d');
+        console.error('  docker logs deployment-core-1');
+        if (bookingsDetail) console.error(bookingsDetail);
+        process.exit(1);
+    }
     if (bookingsProbe.status >= 500) {
-        const detail = (await bookingsProbe.text()).slice(0, 400);
         console.error(`Bookings responde HTTP ${bookingsProbe.status} (esperado 200).`);
         console.error('Posible desincronización core/BD (migración 019_user_owned_preregistration.sql).');
         console.error('  docker compose -f deployment/docker-compose.yml up --build -d');
         console.error('  docker logs deployment-core-1');
-        if (detail) console.error(detail);
+        if (bookingsDetail) console.error(bookingsDetail);
         process.exit(1);
     }
     console.log('Stack compatible con la colección (F3 users/goods + bookings OK)');
