@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vitest';
 
 import { INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR } from '../../src/bootstrap/classificationStrategy';
 import { createBookingsModule } from '../../src/bootstrap/bookingsModule';
-import { createStubLlmProvider } from '../doubles/stubProviders';
+import {
+    createStubEmbeddingProvider,
+    createStubLlmProvider,
+    createStubPaymentClient,
+} from '../doubles/stubProviders';
 import { CENTRO, POCITOS } from '../fixtures/geoLocations';
 
 const CATEGORIES: MoveCategory[] = [
@@ -16,11 +20,13 @@ const FUTURE_DATE = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 const PRE_REGISTERED_GOODS_PROVIDER: PreRegisteredGoodsProvider = {
     findById: async () => null,
 };
+const STUB_PAYMENT_CLIENT = createStubPaymentClient();
 describe('createBookingsModule', () => {
     it('wires individual booking with classification strategy', async () => {
         const mod = await createBookingsModule({
             categories: CATEGORIES,
             individualStrategyId: 'keyword',
+            paymentClient: STUB_PAYMENT_CLIENT,
             preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
         });
 
@@ -46,7 +52,11 @@ describe('createBookingsModule', () => {
             env: {
                 [INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR]: 'llm',
             },
-            providers: { llmProvider: createStubLlmProvider('56') },
+            paymentClient: STUB_PAYMENT_CLIENT,
+            providers: {
+                embeddingProvider: createStubEmbeddingProvider(),
+                llmProvider: createStubLlmProvider('56'),
+            },
             preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
         });
 
@@ -58,6 +68,7 @@ describe('createBookingsModule', () => {
             createBookingsModule({
                 categories: CATEGORIES,
                 env: { [INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR]: 'no-existe' },
+                paymentClient: STUB_PAYMENT_CLIENT,
                 preRegisteredGoods: PRE_REGISTERED_GOODS_PROVIDER,
             })
         ).rejects.toThrow(INDIVIDUAL_CLASSIFICATION_STRATEGY_ENV_VAR);

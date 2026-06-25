@@ -2,6 +2,13 @@ import type { EmbeddingProvider } from './EmbeddingProvider';
 
 const DEFAULT_MODEL = 'Xenova/paraphrase-multilingual-MiniLM-L12-v2';
 
+type TransformersModule = typeof import('@xenova/transformers');
+
+/** Loads the ESM-only @xenova/transformers package from compiled CommonJS output. */
+function loadTransformersModule(): Promise<TransformersModule> {
+    return new Function('return import("@xenova/transformers")')() as Promise<TransformersModule>;
+}
+
 type FeatureExtractionPipeline = (
     text: string,
     options: { pooling: 'mean'; normalize: boolean }
@@ -24,7 +31,7 @@ export class TransformersEmbeddingProvider implements EmbeddingProvider {
     private getPipeline(): Promise<FeatureExtractionPipeline> {
         if (!this.pipelinePromise) {
             this.pipelinePromise = (async () => {
-                const { pipeline } = await import('@xenova/transformers');
+                const { pipeline } = await loadTransformersModule();
                 return pipeline('feature-extraction', this.modelId) as Promise<FeatureExtractionPipeline>;
             })();
         }

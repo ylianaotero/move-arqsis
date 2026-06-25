@@ -75,6 +75,7 @@ describe('buildClassificationStrategy', () => {
 
     it('construye la estrategia de LLM local con el provider inyectado', async () => {
         const strategy = await buildClassificationStrategy('llm', CATEGORIES, {
+            embeddingProvider: createStubEmbeddingProvider(),
             llmProvider: createStubLlmProvider('56'),
         });
         expect(strategy).toBeInstanceOf(LocalLlmClassificationStrategy);
@@ -103,6 +104,7 @@ describe('refreshClassificationStrategy', () => {
 
     it('actualiza la estrategia llm con categorías nuevas', async () => {
         const strategy = await buildClassificationStrategy('llm', CATEGORIES, {
+            embeddingProvider: createStubEmbeddingProvider(),
             llmProvider: createStubLlmProvider('999'),
         });
 
